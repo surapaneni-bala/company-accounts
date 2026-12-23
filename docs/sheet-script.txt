@@ -75,7 +75,7 @@ const SHAPES = {
   A: d => SAFE_ID.test(d.worker) && DATE_RE.test(d.date) && (d.note === undefined || str_(d.note)),
   W: d => str_(d.name) && num_(d.wage) && d.wage >= 0 && CURS.indexOf(d.cur) >= 0 && DATE_RE.test(d.start)
     && ['active', 'left'].indexOf(d.status || 'active') >= 0 && (!d.left || DATE_RE.test(d.left)) && (d.openingAmount === undefined || num_(d.openingAmount))
-    && (!d.clearedTo || DATE_RE.test(d.clearedTo)),
+    && (!d.clearedTo || DATE_RE.test(d.clearedTo)) && (d.repay === undefined || (num_(d.repay) && d.repay >= 0)), // repay: an advance from before the app, taken back this much a month
   F: d => /^[A-Za-z0-9_-]{10,100}$/.test(d.fileId) && str_(d.name) && FILE_MIMES.indexOf(d.mime) >= 0 && SAFE_ID.test(d.for) && FILE_TYPES.indexOf(d.type) >= 0,
   G: d => str_(d.name) && str_(d.paidTo) && num_(d.amount) && d.amount > 0 && CURS.indexOf(d.cur) >= 0 && EVERY_MONTHS.indexOf(d.every) >= 0 && DATE_RE.test(d.first)
     && (d.mode === undefined || ACCOUNTS.indexOf(d.mode) >= 0) && (d.project === undefined || str_(d.project)),
@@ -152,6 +152,7 @@ const extras_ = d => (d.rate === undefined || (num_(d.rate) && d.rate > 0)) && (
   && (d.from === undefined || SAFE_ID.test(d.from)) && (d.received === undefined || DATE_RE.test(d.received)) // goods taken from an advance
   && (d.trip === undefined || SAFE_ID.test(d.trip)) && (d.need === undefined || SAFE_ID.test(d.need)) // a buying trip's cost, an item bought
   && (d.repay === undefined || (num_(d.repay) && d.repay >= 0)) // an employee's advance, taken back this much a month (0: all at once)
+  && (d.back === undefined || (num_(d.back) && d.back >= 0)) // what came off a salary for an advance
   && (d.imp === undefined || SAFE_ID.test(d.imp)) && (d.dn === undefined || SAFE_ID.test(d.dn)); // a cost of an import (goods received), of a delivery
 const str_ = v => typeof v === 'string';
 const isObj_ = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -165,7 +166,7 @@ const FIX_KINDS_ = ['date', 'amount', 'project', 'payee', 'receipt', 'twice', 'c
 const FIX_TEXT_ = { date: 'wrong date', amount: 'wrong amount', project: 'wrong project or place', payee: 'wrong person paid or reason', receipt: 'receipt missing', twice: 'entered twice', check: 'please check' };
 const MAX_BIG_RECORD = 40000; // a stock count, an invoice or a delivery note may list many items (review, 2 Nov 2026)
 const LOCK_WAIT_MS = 25000;
-const VERSION = 27; // shown when the web app link is opened in a browser
+const VERSION = 29; // shown when the web app link is opened in a browser
 const FMT = {
   USD: '"$"#,##0.00;[Red]-"$"#,##0.00',
   SSP: '"SSP "#,##0.00;[Red]-"SSP "#,##0.00',
@@ -224,6 +225,7 @@ function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Bad request' }); }
   if (!req || typeof req !== 'object') return json_({ ok: false, error: 'Bad request' });
+  if (req.op === 'linkWait' && !linkYes_(req)) return json_(linkAsking_(req)); // a computer waiting for its QR code to be scanned holds nobody up
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(LOCK_WAIT_MS)) return json_({ ok: false, error: 'The Google Sheet is busy. It will retry by itself.' });
   try {
@@ -284,7 +286,7 @@ function sync_(req) {
 // Who is asking: a signed-in person (token), or a phone with the company code (no login, full access as before).
 function who_(req) {
   if (req.token) {
-    const u = sessionUser_(String(req.token));
+    const u = sessionUser_(String(req.token), req.device);
     return u ? { user: u } : { error: SIGNED_OUT, code: 'LOGIN' };
   }
   const key = PropertiesService.getScriptProperties().getProperty('KEY');
@@ -299,13 +301,18 @@ function who_(req) {
 // and change requests
 function view_(user, rec, hidden, threads) {
   if (!user || user.role === 'admin') return rec;
-  if (rec.k === 'Q') return threads && threads[rec.d.re || rec.id] ? rec : null; // a question and its replies: to who asked and who was asked
+  if (rec.k === 'Q') return threads && threads[rec.d.re || rec.id] ? threadView_(rec) : null; // a question and its replies: to who asked and who was asked
   if (rec.k === 'S') return { id: rec.id, k: rec.k, u: rec.u, d: { company: rec.d.company } };
   if (rec.k === 'B') return rec; // the company's bank details are for everyone to give to clients (no balances)
   if (user.role === 'manager' && rec.k === 'I' && hidden && hidden[rec.id]) return saleStub_(rec); // someone else's: only what left the stock
   if (user.role === 'manager') return (rec.k === 'V' && rec.d.kind === 'personal') || (hidden && hidden[rec.k === 'F' ? rec.d.for : rec.k === 'C' ? rec.d.target : rec.id]) ? null : managerView_(user, rec);
   if (rec.k === 'F' && BRAND_FILES.indexOf(rec.d.type) >= 0) return rec; // everyone's vouchers carry the letterhead and stamp
   return (rec.k === 'E' || rec.k === 'L' || rec.k === 'F') && rec.d.uid === user.id ? rec : null;
+}
+// a question an admin linked to the company's money tells anyone else which kind of entry it is, not how much
+function threadView_(rec) {
+  const a = aboutsOf_(rec.d);
+  return a.some(x => MONEY_WORD_[x.k]) ? Object.assign({}, rec, { d: Object.assign({}, rec.d, { about: a.map(x => (MONEY_WORD_[x.k] ? { k: x.k, id: x.id, what: MONEY_WORD_[x.k] } : x)) }) }) : rec;
 }
 // the questions a login was asked, or asked (admins get every one): their ids map to true
 function threadsFor_(rows, user) {
@@ -323,6 +330,7 @@ function threadsFor_(rows, user) {
 // no cash ↔ bank moves, no project values, no files or change requests about those, and only her own Change Log lines
 // (the log names amounts received). Without money in and moves, no balance can be worked out from what she holds.
 const MONEY_KINDS = ['R', 'T', 'X'];
+const MONEY_WORD_ = { R: 'Money received', T: 'Cash and bank', X: 'Dollars and pounds' }; // how a question names one to her: never the amount
 // Her expenses are her own (owner, 12 Oct 2026): she gets the ones she entered, and an admin's only when it pays an employee
 // or a regular payment (rent…), for the Employees and Regular payments screens — and what an admin lets her see besides
 // (owner, 1 Nov 2026): every payment, or those of some projects, places or people (seesE_). Personal documents in the vault (IDs,
@@ -380,6 +388,11 @@ function managerView_(user, rec) {
   return rec;
 }
 // What each login may change. before = the stored copy (null for a new record).
+const PAID_TILL_DAYS = 10;
+function paidTillOpen_(w, id, out) {
+  const days = (Date.parse(today_()) - Date.parse(String(w.createdAt || '').slice(0, 10))) / 864e5; // no date, or one from the future: closed
+  return days >= -1 && days <= PAID_TILL_DAYS && !out.some(r => r[1] === 'E' && r[4].indexOf('"worker":' + JSON.stringify(id)) >= 0 && (d => d.pay === 'salary' && !d.deleted)(JSON.parse(r[4])));
+}
 function allowed_(user, p, before) {
   if (!user || user.role === 'admin') return true;
   if (before) return false; // only admins change what is already there (an office manager's edit is a change request)
@@ -513,6 +526,13 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
   let changed = false;
   const refused = [], touched = [], trash = [], behind = [];
   const limited = !!user && user.role !== 'admin', now = Date.now(), cap = now; // no copy is stamped later than the sheet's own clock
+  // an approval that comes after another admin already decided the request is not taken, and neither is the change it made to
+  // its entry (they arrive together: the entry first)
+  const late = Object.create(null);
+  (Array.isArray(push) ? push : []).forEach(p => {
+    const i = p && p.k === 'C' && isObj_(p.d) && p.d.status === 'approved' ? index[p.id] : undefined;
+    if (i !== undefined && typeof p.b === 'number' && Number(out[i][2]) > p.b && out[i][4] !== JSON.stringify(p.d)) late[p.d.target] = true;
+  });
   (Array.isArray(push) ? push : []).forEach((p, n) => {
     if (!p || typeof p.id !== 'string' || !p.id || KINDS.indexOf(p.k) < 0 || typeof p.u !== 'number' || !isObj_(p.d)) return;
     if (!SAFE_ID.test(p.id) || (p.k !== 'S' && (p.k === 'L' ? p.d.lid : p.d.id) !== p.id) || !SHAPES[p.k](p.d)) { refused.push(p.id); return; }
@@ -531,7 +551,7 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     if (limited && i !== undefined && !receipt) { if (out[i][4] !== JSON.stringify(d)) refused.push(p.id); return; }
     // an edit made from an older copy than the sheet's (b: the copy it started from): the entry changed on another phone
     // meanwhile, so this one would undo that change — not stored; the sheet's copy goes back and that phone says so
-    if (i !== undefined && typeof p.b === 'number' && sane > p.b && out[i][4] !== JSON.stringify(d)) { behind.push(i); return; }
+    if (i !== undefined && ((typeof p.b === 'number' && sane > p.b) || late[p.id]) && out[i][4] !== JSON.stringify(d)) { behind.push(i); return; }
     if (i !== undefined && sane > u) { behind.push(i); return; }
     if (i !== undefined && sane === u) { if (out[i][4] === JSON.stringify(d)) return; u = sane + 1; } // a different copy at the same instant is the later one
     const before = i === undefined ? null : JSON.parse(out[i][4]);
@@ -541,6 +561,13 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     if (t === undefined || (p.k === 'C' && out[t][1] !== p.d.kind)) { refused.push(p.id); return; } // a change request needs its entry
     // an edit must leave its entry valid: approving it can never produce a record the sheet would refuse
     if (p.k === 'C' && !p.d.action && !SHAPES[p.d.kind](Object.assign(JSON.parse(out[t][4]), p.d.after))) { refused.push(p.id); return; }
+    // Where an employee's salary count starts ("cleared up to") is no way to record a salary: an office manager may ask to correct it
+    // for 10 days after the employee was added, until the first salary is paid here; then only an admin can (owner, 23 Dec 2026). The
+    // same value as stored passes: an older app sends every box of the form, changed or not.
+    if (p.k === 'C' && limited && p.d.kind === 'W' && !p.d.action) {
+      const w = JSON.parse(out[t][4]), a = p.d.after, txt = v => (v === undefined || v === null ? '' : String(v));
+      if (!paidTillOpen_(w, p.d.target, out) && (('clearedTo' in a && txt(a.clearedTo) !== txt(w.clearedTo)) || ('openingNote' in a && txt(a.openingNote) !== txt(w.openingNote)) || ('openingAmount' in a && (Number(a.openingAmount) || 0) !== (Number(w.openingAmount) || 0)))) { refused.push(p.id); return; }
+    }
     // a file record may only name a file this script uploaded (else it could fetch any file in the owner's Drive),
     // and a non-admin only one they uploaded themselves
     const up = p.k === 'F' ? (uploads || {})[p.d.fileId] : '';
@@ -579,12 +606,17 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
 // An admin pastes the Firebase project's web settings and Web Push key and picks its service-account key file in the app (Settings
 // → Phone notifications); they are kept in this script's properties, never in the app's public code. Phones that allow
 // notifications register (tab _push). Only what needs someone is sent, and only to them: a question or an answer; changes and
-// prices waiting for approval (admins); a decision on what they asked; a delivery received short or goods written off by staff
-// (admins); and at 7 one line for admins saying how many things the morning email lists. At any hour, day or night (owner, 9 Nov
-// 2026: "they should run anytime 24/7"), at most 6 a day a person, one kind replacing the last on the phone (tag); the lock
-// screen says what kind of thing, never amounts or names. Run allowPush once in the editor so the script may reach Google's notification service.
-const PUSH_TAB = '_push', PUSH_COLS = ['token', 'uid', 'device', 'createdAt', 'seen'];
-const PUSH_DAY_MAX = 6, PUSH_PER_USER = 10;
+// prices waiting for approval (admins); a decision on what they asked; a large payment, what staff paid employees, a delivery received short or goods written
+// off by staff (admins); a line at 7 with what to see to, and one at 7 pm with what was spent (admins). At any hour (owner, 9 Nov
+// 2026: "they should run anytime 24/7"). Each says who, what and how much (owner, 23 Dec 2026: "professional notifications like
+// high end apps") and opens that very thing; what one sync brings is one notification a kind, and a conversation replaces its own
+// last one (tag). Each person chooses the kinds, and may hide the details from the lock screen (PUSH_PREFS). Never a balance or
+// money received. Run allowPush once in the editor so the script may reach Google's notification service.
+const PUSH_TAB = '_push', PUSH_COLS = ['token', 'uid', 'device', 'createdAt', 'seen', 'sess'];
+const PUSH_DAY_MAX = 60, PUSH_PER_USER = 10; // a day from one login to one person: only a brake if something goes wrong
+const PUSH_OLD_MS = 8 * 864e5;
+const PUSH_KINDS = { ask: 'A question or an answer', ok: 'An approval', money: 'A payment to check', stock: 'The warehouse', day: 'Your summary' };
+const BIG_USD = 5000;
 const PUSH_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const KIND_WORD_ = { E: 'a payment', R: 'money received', I: 'an invoice', Y: 'goods received', O: 'goods out', D: 'a delivery note', W: 'an employee' };
 function allowPush() { // run once from the editor: Google asks the owner to allow "connect to an external service"
@@ -624,33 +656,50 @@ function pushSetup_(req) {
   CacheService.getScriptCache().remove('PUSH_AT');
   return { ok: true, push: pushPublic_() };
 }
+// The phones that may be told anything: those whose sign-in (sess, its hash) still stands. So every way of signing out — on the
+// phone, from the list, a new password, a closed login, by age — silences the phone too (security review, 23 Dec 2026). A row
+// from before script 29 has no sess: it counts while it is fresh and its person is signed in somewhere; phones register weekly.
+function pushRows_() {
+  const live = Object.create(null), signedIn = Object.create(null), now = Date.now();
+  rowsOf_(SESSIONS_TAB, SESSION_COLS).forEach(s => { if (alive_(s)) { live[String(s.token)] = String(s.uid); signedIn[String(s.uid)] = true; } });
+  return rowsOf_(PUSH_TAB, PUSH_COLS).filter(r => (r.sess ? live[String(r.sess)] === String(r.uid) : signedIn[String(r.uid)] && now - Number(r.seen) <= PUSH_OLD_MS));
+}
 // a phone that allowed notifications: its token, for the login signed in on it (a phone used by someone else moves to them)
 function pushTokenSave_(me, req) {
   const token = String(req.fcm || ''), device = String(req.device || '').slice(0, 60); // req.token is the sign-in
   if (!/^[A-Za-z0-9_:-]{20,4096}$/.test(token)) return { ok: false, error: 'Bad request' };
-  const now = Date.now(), rows = rowsOf_(PUSH_TAB, PUSH_COLS).filter(r => String(r.token) !== token);
+  const now = Date.now(), rows = pushRows_().filter(r => String(r.token) !== token);
   const mine = rows.filter(r => String(r.uid) === me.id).sort((a, b) => Number(b.seen) - Number(a.seen)).slice(0, PUSH_PER_USER - 1), others = rows.filter(r => String(r.uid) !== me.id);
-  saveRows_(PUSH_TAB, PUSH_COLS, others.concat(mine, [{ token: token, uid: me.id, device: device, createdAt: now, seen: now }]));
+  saveRows_(PUSH_TAB, PUSH_COLS, others.concat(mine, [{ token: token, uid: me.id, device: device, createdAt: now, seen: now, sess: sha_(String(req.token)) }]));
+  if (me.role === 'admin') eveningOn_(); // the evening summary starts with the first admin's phone
   return { ok: true };
 }
 // a test from the app says exactly what stands in the way (owner, 9 Nov 2026: none arrived and nothing said why)
 function pushTest_(me) {
   if (!pushPublic_()) return { ok: false, error: 'Phone notifications are not set up yet: an admin does it in Settings → Phone notifications.' };
-  const r = push_([me.id], { title: 'Brookfield', body: 'Phone notifications work on this phone ✓', tag: 'test' }, true);
+  const r = push_([me.id], { title: 'Notifications are working', body: 'This is how Brookfield reaches you, even when the app is closed.', tag: 'test', kind: 'day' }, true);
   if (!r.phones) return { ok: false, error: 'No phone of yours is registered yet: on this phone allow notifications, wait a few seconds, and try again.' };
   if (!r.sent) return { ok: false, error: 'Google did not deliver it: ' + (r.failed[0] || 'no reason given') };
   return { ok: true, sent: r.sent, phones: r.phones };
 }
 // for the set-up screen: is it on, which of my phones are registered, and how many in all (admins)
-function pushStatus_(me) {
-  const rows = rowsOf_(PUSH_TAB, PUSH_COLS);
-  return { ok: true, set: !!pushPublic_(), mine: rows.filter(r => String(r.uid) === me.id).map(r => ({ device: String(r.device), since: Number(r.createdAt) })),
-    all: me.role === 'admin' ? rows.length : undefined };
+function pushStatus_(me, req) {
+  const rows = pushRows_(), here = sha_(String(req.token));
+  return { ok: true, set: !!pushPublic_(), mine: rows.filter(r => String(r.uid) === me.id).map(r => ({ device: String(r.device), since: Number(r.createdAt), here: String(r.sess) === here })),
+    all: me.role === 'admin' ? rows.length : undefined, prefs: pushPrefs_()[me.id] || {} };
+}
+// which kinds a person switched off, and whether the lock screen may show the details
+function pushPrefs_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('PUSH_PREFS') || '{}'); } catch (err) { return {}; } }
+function pushPrefsSave_(me, req) {
+  const all = pushPrefs_();
+  all[me.id] = { off: (Array.isArray(req.off) ? req.off : []).filter(k => Object.keys(PUSH_KINDS).indexOf(k) >= 0), hide: !!req.hide };
+  PropertiesService.getScriptProperties().setProperty('PUSH_PREFS', JSON.stringify(all));
+  return { ok: true, prefs: all[me.id] };
 }
 // why Google refused one: its own words when it gives them
 const googleWhy_ = x => { try { return JSON.parse(x.getContentText()).error.message || 'Google answered ' + x.getResponseCode(); } catch (err) { return 'Google answered ' + x.getResponseCode(); } };
 // one notification to each person (by login id), within the daily limit; force (a test) skips it.
-// Says how it went: sent, phones = the registered phones it tried, failed = Google's reasons
+// The limit counts what one login caused (n.from), so nobody can use up another's. Says how it went: sent, phones = the registered phones it tried, failed = Google's reasons
 function push_(uids, n, force) {
   const props = PropertiesService.getScriptProperties();
   const none = { sent: 0, phones: 0, failed: [] };
@@ -659,13 +708,14 @@ function push_(uids, n, force) {
   try { count = JSON.parse(props.getProperty('PUSH_COUNT') || '{}'); } catch (err) { /* a new day */ }
   if (count.day !== today_()) count = { day: today_() };
   const active = users_().filter(u => u.active).map(u => u.id); // a closed login gets nothing, even on a phone it registered
-  const want = uids.filter((u, i) => uids.indexOf(u) === i && active.indexOf(u) >= 0 && (force || (count[u] || 0) < PUSH_DAY_MAX));
-  const rows = rowsOf_(PUSH_TAB, PUSH_COLS), targets = rows.filter(r => want.indexOf(String(r.uid)) >= 0);
+  const by = u => u + '|' + (n.from || ''), prefs = pushPrefs_(), off = u => ((prefs[u] || {}).off || []).indexOf(n.kind) >= 0, hidden = u => !force && (prefs[u] || {}).hide;
+  const want = uids.filter((u, i) => uids.indexOf(u) === i && active.indexOf(u) >= 0 && (force || (!off(u) && (count[by(u)] || 0) < PUSH_DAY_MAX)));
+  const rows = pushRows_(), targets = rows.filter(r => want.indexOf(String(r.uid)) >= 0);
   if (!targets.length) return none;
   const project = JSON.parse(props.getProperty('PUSH_KEY')).project_id, access = pushAccess_();
   const res = UrlFetchApp.fetchAll(targets.map(r => ({ url: 'https://fcm.googleapis.com/v1/projects/' + project + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + access },
-    payload: JSON.stringify({ message: { token: String(r.token), data: { title: n.title, body: n.body, tag: n.tag, url: n.url || '/?bell=1' }, webpush: { headers: { TTL: '43200', Urgency: 'high' } } } }) })));
+    payload: JSON.stringify({ message: { token: String(r.token), data: { title: hidden(String(r.uid)) ? PUSH_KINDS[n.kind] || 'Brookfield' : cut_(n.title, 120), body: hidden(String(r.uid)) ? 'Open Brookfield to see it.' : String(n.body).slice(0, 400), tag: n.tag, url: n.go ? '/?go=' + encodeURIComponent(n.go) : '/?bell=1' }, webpush: { headers: { TTL: '43200', Urgency: 'high' } } } }) })));
   let sent = 0;
   const gone = [], failed = [];
   res.forEach((x, i) => {
@@ -675,64 +725,116 @@ function push_(uids, n, force) {
     else { failed.push(googleWhy_(x)); console.error('Notification not sent (' + code + '): ' + x.getContentText().slice(0, 300)); }
   });
   if (gone.length) saveRows_(PUSH_TAB, PUSH_COLS, rows.filter(r => gone.indexOf(String(r.token)) < 0));
-  if (!force) { want.forEach(u => { count[u] = (count[u] || 0) + 1; }); props.setProperty('PUSH_COUNT', JSON.stringify(count)); }
+  if (!force) { want.forEach(u => { count[by(u)] = (count[by(u)] || 0) + 1; }); props.setProperty('PUSH_COUNT', JSON.stringify(count)); }
   return { sent: sent, phones: targets.length, failed: failed };
 }
 // what a sync changed that someone must hear about now (before = the rows as they were, for what an edit changed)
+const amt_ = (n, cur) => { const p = String(Math.round(Number(n) * 100) / 100).split('.'); return (cur === 'SSP' ? 'SSP ' : '$') + p[0].replace(/\B(?=(\d{3})+$)/g, ',') + (p[1] ? '.' + (p[1] + '0').slice(0, 2) : ''); };
+const worth_ = d => (d.cur === 'SSP' ? (Number(d.rate) > 0 ? d.amount / d.rate : 0) : Number(d.amount) || 0);
+const month_ = ym => { const m = MONTHS_[+String(ym).slice(5, 7) - 1] || ''; return m.charAt(0) + m.slice(1).toLowerCase() + ' ' + String(ym).slice(0, 4); }; // '2026-10' → October 2026
+const dayWord_ = d => +String(d).slice(8, 10) + ' ' + month_(d);
+const cut_ = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1).trim() + '…' : x; };
+// what a question is about; the company's money is named without its amount (MONEY_WORD_), wherever it stands in the list
+const aboutLine_ = d => { const a = aboutsOf_(d), money = a.filter(x => MONEY_WORD_[x.k])[0]; return a.length ? (money ? MONEY_WORD_[money.k] : cut_(a[0].what, 70)) + (a.length > 1 ? ' and ' + (a.length - 1) + ' more' : '') : ''; };
 function pushFor_(before, result, user, roles) {
   if (!PropertiesService.getScriptProperties().getProperty('PUSH_KEY')) return;
   const was = Object.create(null), now = Object.create(null), sender = user ? user.id : '';
   const ids = Object.create(null);
   result.touched.forEach(id => { ids[id] = true; });
   before.forEach(r => { if (ids[r[0]]) try { was[r[0]] = JSON.parse(r[4]); } catch (err) { /* new */ } });
-  result.rows.forEach(r => { if (ids[r[0]] && ['Q', 'C', 'I', 'D', 'O'].indexOf(r[1]) >= 0) try { now[r[0]] = { k: r[1], d: JSON.parse(r[4]) }; } catch (err) { /* skip */ } });
+  result.rows.forEach(r => { if (ids[r[0]] && ['Q', 'C', 'I', 'D', 'O', 'E'].indexOf(r[1]) >= 0) try { now[r[0]] = { k: r[1], d: JSON.parse(r[4]) }; } catch (err) { /* skip */ } });
+  const find = id => { const r = result.rows.filter(x => x[0] === id)[0]; try { return r ? JSON.parse(r[4]) : null; } catch (err) { return null; } };
   const admins = Object.keys(roles || {}).filter(id => roles[id].role === 'admin'), others = list => list.filter(u => u && u !== sender);
-  const waitingCount = () => result.rows.filter(r => (r[1] === 'C' || r[1] === 'I') && /"(status|ok)":"waiting"/.test(r[4]) && !/"deleted":true/.test(r[4])).length;
-  const send = [], add = (uids, title, body, tag) => { if (others(uids).length) send.push([others(uids), { title: title, body: body, tag: tag }]); };
-  let approvals = false;
+  const send = [], add = (uids, kind, title, body, tag, go, n) => others(uids).forEach(u => send.push([u, { kind: kind, title: title, body: body, tag: tag, go: go, n: n || 1 }]));
+  const asks = [], prices = [], big = [], wages = [], staff = !!user && user.role !== 'admin';
   Object.keys(now).forEach(id => {
     const k = now[id].k, d = now[id].d, old = was[id] || null;
     if (d.deleted) return;
-    const by = (user && user.id === d.uid ? user.name : d.by) || 'Someone'; // the login that sent it (an admin's record carries no stamp)
+    const by = cut_((user && user.id === d.uid ? user.name : d.by) || 'Someone', 40); // the login that sent it (an admin's record carries no stamp)
+    if (k === 'E' && !old && !d.worker && worth_(d) >= BIG_USD) big.push([id, d, by]);
+    if (k === 'E' && !old && d.worker && staff) wages.push([id, d, by]);
     if (k === 'Q' && !old) {
-      if (d.re === undefined && d.fix) add(d.to === 'admins' ? admins : [d.to], 'Please fix', by + ' asked you to fix ' + (aboutsOf_(d).length === 1 ? 'an entry' : aboutsOf_(d).length + ' entries') + ' (' + FIX_TEXT_[d.fix] + ')', 'q');
-      else if (d.re === undefined) add(d.to === 'admins' ? admins : [d.to], 'A question for you', by + ' asked you a question' + (aboutsOf_(d).length > 1 ? ' about ' + aboutsOf_(d).length + ' entries' : aboutsOf_(d).length && KIND_WORD_[aboutsOf_(d)[0].k] ? ' about ' + KIND_WORD_[aboutsOf_(d)[0].k] : ''), 'q');
+      const n = aboutsOf_(d).length, about = aboutLine_(d);
+      if (d.re === undefined && d.fix) add(d.to === 'admins' ? admins : [d.to], 'ask', by + ' asked you to fix ' + (n === 1 ? 'an entry' : n + ' entries'), FIX_TEXT_[d.fix].charAt(0).toUpperCase() + FIX_TEXT_[d.fix].slice(1) + (about ? ': ' + about : ''), 'q-' + id, 'thread:' + id);
+      else if (d.re === undefined) add(d.to === 'admins' ? admins : [d.to], 'ask', by + ' has a question', cut_(d.text, 160) + (about ? '\nAbout: ' + about : ''), 'q-' + id, 'thread:' + id);
       else {
-        const root = result.rows.filter(r => r[0] === d.re).map(r => JSON.parse(r[4]))[0];
+        const root = find(d.re);
         if (!root) return;
         const to = root.to === 'admins' ? (d.uid === root.uid ? admins : [root.uid]) : (d.uid === root.to ? [root.uid] : [root.to]);
-        add(to, d.state === 'done' ? 'Marked as sorted' : 'An answer', by + (d.state === 'done' ? ' marked your question as sorted' : ' answered'), 'q');
+        if (d.state === 'done') add(to, 'ask', by + ' marked it as sorted', cut_(root.text, 120), 'q-' + d.re, 'thread:' + d.re);
+        else add(to, 'ask', by + ' replied', cut_(d.text, 160), 'q-' + d.re, 'thread:' + d.re);
       }
     }
-    if ((k === 'C' && d.status === 'waiting' && !old) || (k === 'I' && d.ok === 'waiting' && (!old || old.ok !== 'waiting'))) approvals = true;
-    if (k === 'C' && old && old.status === 'waiting' && (d.status === 'approved' || d.status === 'rejected')) add([d.uid], d.status === 'approved' ? 'Your change was approved' : 'Your change was refused', 'Open Brookfield to see it.', 'decided');
-    if (k === 'I' && old && old.ok === 'waiting' && (d.ok === 'approved' || d.ok === 'rejected')) add([d.uid], d.ok === 'approved' ? 'Your price was approved' : 'Your price was refused', 'Open Brookfield to see it.', 'decided');
-    if (k === 'D' && d.status === 'done' && (!old || old.status !== 'done') && d.lines.some(l => d.recv.lines.filter(g => g.m === l.m).reduce((a, g) => a + g.qty, 0) < l.qty)) add(admins, 'A delivery was received short', d.no + ' was received with less than was sent.', 'stock');
-    if (k === 'O' && !old && user && user.role !== 'admin' && (d.kind !== 'count' ? d.kind !== 'use' : d.lines.some(l => l.qty < 0))) add(admins, 'Goods written off', by + (d.kind === 'count' ? ' counted less than the books show' : d.kind === 'damage' ? ' recorded goods damaged or lost' : ' recorded goods returned'), 'stock');
+    if (k === 'C' && d.status === 'waiting' && !old) asks.push([id, d, by]);
+    if (k === 'I' && d.ok === 'waiting' && (!old || old.ok !== 'waiting')) prices.push([id, d, by]);
+    if (k === 'C' && old && old.status === 'waiting' && (d.status === 'approved' || d.status === 'rejected')) add([d.uid], 'ok', cut_(d.decidedBy || 'An admin', 40) + (d.status === 'approved' ? ' approved your change' : ' refused your change'), d.why ? '“' + cut_(d.why, 140) + '”' : cut_(d.text, 140) || 'Tap to see it.', 'c-' + id, 'bell');
+    if (k === 'I' && old && old.ok === 'waiting' && (d.ok === 'approved' || d.ok === 'rejected')) add([d.uid], 'ok', cut_(d.okBy || 'An admin', 40) + (d.ok === 'approved' ? ' approved your price' : ' refused your price'), 'On ' + cut_(d.no, 30) + '.', 'c-' + id, 'I:' + id);
+    if (k === 'D' && d.status === 'done' && (!old || old.status !== 'done') && d.lines.some(l => d.recv.lines.filter(g => g.m === l.m).reduce((a, g) => a + g.qty, 0) < l.qty)) add(admins, 'stock', 'Delivery received short', cut_(d.no, 30) + ' arrived with less than was sent.', 'd-' + id, 'D:' + id);
+    if (k === 'O' && !old && staff && (d.kind !== 'count' ? d.kind !== 'use' : d.lines.some(l => l.qty < 0))) add(admins, 'stock', d.kind === 'count' ? 'Stock count came up short' : d.kind === 'damage' ? 'Goods damaged or lost' : 'Goods returned to the supplier', 'Recorded by ' + by + '.', 'o-' + id, 'O:' + id);
   });
-  if (approvals) { const n = waitingCount(); add(admins, 'Waiting for your approval', n + (n === 1 ? ' change or price is' : ' changes or prices are') + ' waiting for you.', 'approvals'); }
-  send.forEach(x => push_(x[0], x[1], false));
+  // what one sync brings is one notification a kind
+  if (asks.length) {
+    const c = asks[0][1], t = find(c.target) || {}, name = t.name || t.paidTo || t.no || t.title || '', till = c.kind === 'W' && !c.action && c.after.clearedTo && c.after.clearedTo !== t.clearedTo;
+    if (asks.length === 1 && till) add(admins, 'ok', asks[0][2] + ' wants to mark a salary as paid', cut_(name, 60) + ', up to ' + dayWord_(c.after.clearedTo) + '. No payment was recorded.', 'approve-' + asks[0][0], 'approvals');
+    else add(admins, 'ok', asks[0][2] + (asks.length > 1 ? ' sent ' + asks.length + ' changes to approve' : c.action === 'delete' ? ' asks to delete an entry' : c.action === 'advance' ? ' asks to give an advance' : ' asks to change an entry'), cut_((name ? name + ' · ' : '') + (c.text || ''), 160) + (asks.length > 1 ? ' and ' + (asks.length - 1) + ' more' : ''), 'approve-' + asks[0][0], 'approvals', asks.length);
+  }
+  if (prices.length) add(admins, 'ok', prices[0][2] + ' asks for a lower price', prices.length > 1 ? prices.length + ' invoices are waiting for your approval.' : 'On ' + cut_(prices[0][1].no, 30) + '. It waits for your approval.', 'price-' + prices[0][0], 'approvals', prices.length);
+  if (big.length === 1) { const d = big[0][1]; add(admins, 'money', 'Large payment: ' + amt_(d.amount, d.cur), cut_(d.paidTo, 50) + ' · ' + cut_(d.reason, 60) + ' · entered by ' + big[0][2], 'e-' + big[0][0], 'E:' + big[0][0]); }
+  else if (big.length) add(admins, 'money', big.length + ' large payments: about ' + amt_(Math.round(big.reduce((a, x) => a + worth_(x[1]), 0)), 'USD'), 'Entered by ' + big[0][2] + ': ' + big.slice(0, 3).map(x => cut_(x[1].paidTo, 24) + ' ' + amt_(x[1].amount, x[1].cur)).join(', ') + (big.length > 3 ? '…' : ''), 'e-' + big[0][0], 'review');
+  // what staff paid employees (owner, 23 Dec 2026: "Mary paid this person's salary for this month")
+  if (wages.length === 1) {
+    const id = wages[0][0], d = wages[0][1], sum = amt_(d.amount, d.cur), name = cut_(d.paidTo, 50);
+    if (d.pay === 'advance') add(admins, 'money', wages[0][2] + ' gave ' + name + ' an advance', sum + (d.repay > 0 ? ' · comes off the salary a little each month' : ' · comes off the next salary'), 'e-' + id, 'E:' + id);
+    else add(admins, 'money', wages[0][2] + ' paid ' + name + '’s ' + (d.pay === 'settlement' ? 'final settlement' : 'salary'), (d.pay === 'salary' && d.month ? month_(d.month) + ' · ' : '') + sum, 'e-' + id, 'E:' + id);
+  } else if (wages.length) add(admins, 'money', wages[0][2] + (wages.every(x => x[1].pay === 'salary') ? ' paid ' + wages.length + ' salaries' : ' made ' + wages.length + ' payments to employees'), cut_(wages.slice(0, 5).map(x => cut_(x[1].paidTo, 24) + ' ' + amt_(x[1].amount, x[1].cur)).join(', '), 150) + (wages.length > 5 ? ' and ' + (wages.length - 5) + ' more' : ''), 'e-' + wages[0][0], 'review');
+  // what one sync brings a person is one notification a kind, and people told the same share one sending
+  const per = Object.create(null), told = Object.create(null);
+  send.forEach(x => { const key = x[0] + '|' + x[1].kind; (per[key] = per[key] || [x[0], []])[1].push(x[1]); });
+  Object.keys(per).forEach(key => { const n = Object.assign(asOne_(per[key][1], cut_(user ? user.name : 'Someone', 40)), { from: sender }), same = JSON.stringify(n); (told[same] = told[same] || [[], n])[0].push(per[key][0]); });
+  Object.keys(told).forEach(same => push_(told[same][0], told[same][1], false));
 }
+// several of one kind, told as one: how many, the first few, and where to see them all
+function asOne_(list, by) {
+  const a = list[0];
+  if (list.length === 1) return { kind: a.kind, title: a.title, body: a.body, tag: a.tag, go: a.go };
+  const count = list.reduce((t, x) => t + x.n, 0), go = list.every(x => x.go === a.go) ? a.go : { ask: 'bell', ok: 'bell', money: 'review', stock: 'review' }[a.kind];
+  const title = a.kind === 'ask' ? by + ' sent you ' + count + ' messages' : a.kind === 'stock' ? count + ' warehouse entries to look at' : a.kind === 'money' ? count + ' payments to look at'
+    : a.go === 'approvals' ? by + ' sent ' + count + ' things to approve' : by + ' answered ' + count + ' of your requests';
+  return { kind: a.kind, title: title, body: cut_(list.map(x => (a.kind === 'stock' || a.kind === 'money' ? x.title : x.body)).join(' · '), 160), tag: a.tag, go: go };
+}
+const adminIds_ = () => users_().filter(u => u.role === 'admin').map(u => u.id);
 function morningPush_() {
   if (!PropertiesService.getScriptProperties().getProperty('PUSH_KEY')) return;
-  const n = alertLines_(readAll_(syncTab_(SpreadsheetApp.getActive())).map(toRec_), today_()).length;
-  if (n) push_(users_().filter(u => u.role === 'admin').map(u => u.id), { title: 'Good morning', body: n + (n === 1 ? ' thing' : ' things') + ' to see to today — open Brookfield.', tag: 'morning' }, false);
+  const lines = alertLines_(readAll_(syncTab_(SpreadsheetApp.getActive())).map(toRec_), today_());
+  if (lines.length) push_(adminIds_(), { kind: 'day', title: 'Good morning: ' + lines.length + (lines.length === 1 ? ' thing' : ' things') + ' to see to', body: cut_(lines[0].replace(/^[^A-Za-z0-9]+/, ''), 150) + (lines.length > 1 ? ' and ' + (lines.length - 1) + ' more' : ''), tag: 'morning', go: 'bell' }, false);
 }
+// 7 pm: what was spent today, to the admins (never a balance); nothing on a day without payments
+function eveningPush() {
+  if (!PropertiesService.getScriptProperties().getProperty('PUSH_KEY')) return;
+  const day = Utilities.formatDate(new Date(), 'Africa/Juba', 'yyyy-MM-dd');
+  const paid = readAll_(syncTab_(SpreadsheetApp.getActive())).map(toRec_).filter(r => r.k === 'E' && !r.d.deleted && !r.d.stub && String(r.d.at).slice(0, 10) === day).map(r => r.d);
+  if (!paid.length) return;
+  const sum = c => paid.filter(d => d.cur === c).reduce((a, d) => a + Math.round(d.amount * 100), 0) / 100, top = paid.slice().sort((a, b) => worth_(b) - worth_(a))[0];
+  push_(adminIds_(), { kind: 'day', title: 'Today: ' + ['USD', 'SSP'].filter(sum).map(c => amt_(sum(c), c)).join(' and ') + ' spent', body: paid.length + (paid.length === 1 ? ' payment' : ' payments') + '. Largest: ' + amt_(top.amount, top.cur) + ' to ' + cut_(top.paidTo, 40) + ' for ' + cut_(top.reason, 50) + '.', tag: 'evening', go: 'today' }, false);
+}
+const hasEvening_ = () => ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'eveningPush');
+function eveningOn_() { try { if (!hasEvening_()) ScriptApp.newTrigger('eveningPush').timeBased().everyDays(1).atHour(19).inTimezone('Africa/Juba').create(); } catch (err) { console.error('Evening summary: ' + err.message); } }
 
 /* ---------- logins ---------- */
 const USERS_TAB = '_users';
 const SESSIONS_TAB = '_sessions';
 const USER_COLS = ['id', 'username', 'name', 'role', 'salt', 'hash', 'active', 'fails', 'lockUntil', 'createdAt', 'createdBy', 'lastLogin', 'sees', 'off'];
 const MAX_OFF = 50; // the most below the list price an admin can allow an office manager, %
-const SESSION_COLS = ['token', 'uid', 'createdAt', 'seen', 'device'];
+const SESSION_COLS = ['token', 'uid', 'createdAt', 'seen', 'device', 'via']; // via: 'qr' = a computer a phone said yes to; empty = signed in with the password (and every row from before this column)
 const ROLES = ['admin', 'manager', 'store']; // admin = everything · manager = staff, her own payments (and what she is given), asks for edits · store = own entries
 const PW_MIN = 8;
 const PW_ROUNDS = 1000; // ponytail: repeated SHA-256 (Apps Script has no PBKDF2) slows down guessing; raise it if signing in stays quick
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
-const SESSION_MS = 30 * 864e5; // signed out after 30 days without using the app
+const SESSION_MS = 180 * 864e5; // signed out after 180 days without using the app (owner, 23 Dec 2026: people should not have to sign in again; every opening asks for the code, and any device can be signed out from the list)
+const QR_SESSION_MS = 30 * 864e5; // a computer signed in with the phone: 30 days
 const SEEN_EVERY_MS = 864e5;   // "last used" is written at most once a day
-const MAX_SESSIONS = 10; // signed-in phones per person; the oldest is signed out
+const MAX_SESSIONS = 10; // signed-in devices per person; when full the computer unused the longest goes, a phone only when there is none
 const SIGNED_OUT = 'You have been signed out. Please sign in again.';
 // one message for every failure, so nobody learns which usernames exist or are locked
 const WRONG_LOGIN = 'Wrong username or password. After 5 wrong tries, wait 15 minutes.';
@@ -747,14 +849,21 @@ function account_(req) {
     return req.op === 'alerts' ? alerts_(req) : nextInvoiceNo_(who.user);
   }
   if (req.op === 'login') return login_(req);
+  if (req.op === 'linkWait') return linkWait_(req);
   if (req.op === 'setup') return setupLogins_(req);
-  const me = req.token ? sessionUser_(String(req.token)) : null;
+  const me = req.token ? sessionUser_(String(req.token), req.device) : null;
   if (!me) return { ok: false, error: SIGNED_OUT, code: 'LOGIN' };
   if (req.op === 'logout') { endSessions_('', sha_(String(req.token)), true); return { ok: true }; }
   if (req.op === 'password') return changePassword_(me, req);
+  if (req.op === 'checkPassword') return wrongPassword_(me, req.password) || { ok: true };
   if (req.op === 'pushToken') return pushTokenSave_(me, req);
   if (req.op === 'pushTest') return pushTest_(me);
-  if (req.op === 'pushStatus') return pushStatus_(me);
+  if (req.op === 'pushStatus') return pushStatus_(me, req);
+  if (req.op === 'pushPrefs') return pushPrefsSave_(me, req);
+  if (req.op === 'linkAsk') return linkAsk_(req);
+  if (req.op === 'linkOk') return linkOk_(me, req);
+  if (req.op === 'devices') return devices_(me, req);
+  if (req.op === 'endDevice') return endDevice_(me, req);
   if (me.role !== 'admin') return { ok: false, error: 'Only an admin can do this.' };
   if (req.op === 'pushSetup') return pushSetup_(req);
   if (req.op === 'users') return { ok: true, users: users_().map(public_), required: required_() };
@@ -1034,7 +1143,7 @@ function setupLogins_(req) {
   list[0].lastLogin = Date.now();
   saveUsers_(list);
   props.deleteProperty('SETUP_CODE');
-  readMe_().getRange(SETUP_ROW, 1, 2, 1).setValues([['Logins are set up. Admins give logins in the app: Sheet tab → Logins.'], ['']]);
+  readMe_().getRange(SETUP_ROW, 1, 2, 1).setValues([['Logins are set up. Admins give logins in the app: Settings → Logins.'], ['']]);
   return { ok: true, token: startSession_(list[0], req.device), me: public_(list[0]) };
 }
 const SETUP_ROW = 11;
@@ -1046,7 +1155,7 @@ function setupCode_() {
     code = Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase();
     props.setProperty('SETUP_CODE', code);
     const rm = readMe_();
-    rm.getRange(SETUP_ROW, 1, 2, 1).setValues([['Logins setup code — type it once in the app (Sheet tab → Logins → Set up logins). Only someone who can open this sheet can see it:'], [code]]);
+    rm.getRange(SETUP_ROW, 1, 2, 1).setValues([['Logins setup code — type it once in the app (Settings → Logins → Set up logins). Only someone who can open this sheet can see it:'], [code]]);
     rm.getRange(SETUP_ROW + 1, 1).setFontSize(22).setFontWeight('bold').setFontColor(COLOR.in);
   }
   return code;
@@ -1100,36 +1209,109 @@ function wrongTry_(list, u) {
   return { ok: false, error: WRONG_LOGIN };
 }
 
-function changePassword_(me, req) {
-  const list = users_();
-  const u = list.filter(x => x.id === me.id)[0];
+// the signed-in person's own password, typed again: null when it is right, otherwise what to answer (wrong tries count)
+function wrongPassword_(me, typed) {
+  const list = users_(), u = list.filter(x => x.id === me.id)[0], error = 'Your current password is wrong. After 5 wrong tries, wait 15 minutes.';
   if (u.lockUntil > Date.now()) return { ok: false, error: WRONG_LOGIN };
-  if (pwHash_(u.salt, String(req.old || '')) !== u.hash) return Object.assign(wrongTry_(list, u), { error: 'Your current password is wrong. After 5 wrong tries, wait 15 minutes.' });
-  const pw = String(req.password || '');
+  return pwHash_(u.salt, String(typed || '')) === u.hash ? null : Object.assign(wrongTry_(list, u), { error: error });
+}
+function changePassword_(me, req) {
+  const wrong = wrongPassword_(me, req.old), pw = String(req.password || '');
+  if (wrong) return wrong;
   if (pw.length < PW_MIN) return { ok: false, error: 'The new password needs at least ' + PW_MIN + ' characters.' };
+  const list = users_(), u = list.filter(x => x.id === me.id)[0];
   u.salt = newSecret_().slice(0, 32); u.hash = pwHash_(u.salt, pw);
   saveUsers_(list);
   endSessions_(u.id, sha_(String(req.token)), false); // other phones sign in again; this one stays
   return { ok: true };
 }
 
-/* sessions: one row per signed-in phone; the token itself is never stored, only its hash */
-function sessionUser_(token) {
+/* sessions: one row per signed-in device; the token itself is never stored, only its hash */
+const byQr_ = s => String(s.via) === 'qr';
+const alive_ = s => Date.now() - Number(s.seen) <= (byQr_(s) ? QR_SESSION_MS : SESSION_MS);
+const newest_ = (a, b) => Number(b.seen) - Number(a.seen);
+// what a device calls itself: "K7Q Chrome on Mac" (its code, then only words from this list: it is shown to people)
+const DEVICE_RE = /^[A-Z0-9]{3} (Brookfield app|Chrome|Edge|Firefox|Safari|Browser) on (iPhone|iPad|Android|Mac|Windows|computer)$/;
+const isPc_ = s => byQr_(s) || / on (Mac|Windows|computer)$/.test(String(s.device));
+function sessionUser_(token, device) {
   const h = sha_(token), now = Date.now();
   const sessions = rowsOf_(SESSIONS_TAB, SESSION_COLS);
   const s = sessions.filter(x => String(x.token) === h)[0];
-  if (!s || now - Number(s.seen) > SESSION_MS) return null;
+  if (!s || !alive_(s)) return null;
   const u = users_().filter(x => x.id === String(s.uid))[0];
   if (!u || !u.active) return null;
-  if (now - Number(s.seen) > SEEN_EVERY_MS) { s.seen = now; saveRows_(SESSIONS_TAB, SESSION_COLS, sessions); }
+  if (now - Number(s.seen) > SEEN_EVERY_MS) { s.seen = now; if (DEVICE_RE.test(String(device))) s.device = String(device); saveRows_(SESSIONS_TAB, SESSION_COLS, sessions); }
   return u;
 }
-function startSession_(u, device) {
-  const token = newSecret_(), now = Date.now();
-  const live = rowsOf_(SESSIONS_TAB, SESSION_COLS).filter(s => now - Number(s.seen) <= SESSION_MS);
-  const theirs = live.filter(s => String(s.uid) === u.id).sort((a, b) => Number(b.seen) - Number(a.seen)).slice(0, MAX_SESSIONS - 1);
-  const keep = live.filter(s => String(s.uid) !== u.id).concat(theirs);
-  saveRows_(SESSIONS_TAB, SESSION_COLS, keep.concat([{ token: sha_(token), uid: u.id, createdAt: now, seen: now, device: String(device || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20) }]));
+/* ---------- signing in a computer by scanning its QR code (owner, 23 Dec 2026: "like WhatsApp Web") ---------- */
+// The computer makes a secret and shows only its fingerprint (sha-256) in the QR code. It asks with the secret (linkWait): the
+// sheet notes which browser is asking. A signed-in phone scans the code, is told which browser that is (linkAsk) and says yes
+// (linkOk): kept for two minutes. The computer, which alone holds the secret, asks again and gets a sign-in of that person, once.
+// A photo of the code is worth nothing: the secret is not in it.
+const LINK_S = 120, ASK_S = 300, SECRET_RE = /^[A-Za-z0-9_-]{40,60}$/, CODE_RE = /^[A-Za-z0-9_-]{43}$/;
+const OLD_CODE = 'This code has run out. Look at the computer: it shows a new one.';
+const cache_ = () => CacheService.getScriptCache();
+const codeOf_ = secret => Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, secret, Utilities.Charset.UTF_8)).replace(/=+$/, '');
+const secretOf_ = req => (typeof req.secret === 'string' && SECRET_RE.test(req.secret) ? req.secret : '');
+const linkYes_ = req => (secretOf_(req) ? cache_().get('LINK_' + codeOf_(req.secret)) : null); // "user id|hash of the sign-in that said yes"
+function linkAsking_(req) {
+  if (!secretOf_(req)) return { ok: true, wait: true };
+  const key = 'ASK_' + codeOf_(req.secret), was = cache_().get(key);
+  if (!was) cache_().put(key, DEVICE_RE.test(String(req.device)) ? String(req.device).slice(4) : 'An unknown browser', ASK_S);
+  return was && was[0] === '!' ? { ok: true, wait: true, seen: true } : { ok: true, wait: true }; // seen: a phone is looking at it
+}
+function linkAsk_(req) {
+  const code = typeof req.code === 'string' && CODE_RE.test(req.code) ? req.code : '', device = code && cache_().get('ASK_' + code);
+  if (!code) return { ok: false, error: 'That is not a Brookfield sign-in code.' };
+  if (!device) return { ok: false, error: OLD_CODE };
+  cache_().put('ASK_' + code, '!' + device.replace(/^!/, ''), ASK_S);
+  return { ok: true, device: device.replace(/^!/, '') };
+}
+function linkOk_(me, req) {
+  const code = typeof req.code === 'string' && CODE_RE.test(req.code) ? req.code : '', mine = sha_(String(req.token));
+  if (!code) return { ok: false, error: 'That is not a Brookfield sign-in code.' };
+  // a computer that was let in by a phone lets nobody else in
+  if (rowsOf_(SESSIONS_TAB, SESSION_COLS).some(s => String(s.token) === mine && byQr_(s))) return { ok: false, error: 'Use your phone to sign in another computer.' };
+  const had = cache_().get('LINK_' + code);
+  if (had && had.split('|')[0] !== me.id) return { ok: false, error: 'Someone else already used this code. Show a new one on the computer.' };
+  if (!cache_().get('ASK_' + code)) return { ok: false, error: OLD_CODE };
+  cache_().put('LINK_' + code, me.id + '|' + mine, LINK_S);
+  return { ok: true };
+}
+function linkWait_(req) { // under the script lock, like every request that changes something
+  const yes = linkYes_(req);
+  if (!yes) return linkAsking_(req);
+  const code = codeOf_(req.secret), uid = yes.split('|')[0], by = yes.split('|')[1];
+  cache_().remove('LINK_' + code); cache_().remove('ASK_' + code); // once: gone before the sign-in is made
+  const u = users_().filter(x => x.id === uid)[0];
+  // the phone that said yes was signed out since (a new password, a closed login): its yes no longer counts
+  const still = rowsOf_(SESSIONS_TAB, SESSION_COLS).some(s => String(s.token) === by && String(s.uid) === uid && alive_(s));
+  if (!u || !u.active || !still) return { ok: false, code: 'LINK', error: 'The phone that scanned this code has been signed out since. Show a new code and scan it again.' };
+  const token = startSession_(u, req.device, 'qr');
+  try { // their phones are told; never at the cost of the sign-in
+    push_([u.id], { title: 'A computer was signed in to your account', body: (DEVICE_RE.test(String(req.device)) ? String(req.device).slice(4) : 'An unknown browser') + '. Not you? Open Linked devices and sign it out.', tag: 'linked' }, true);
+  } catch (err) { console.error('Telling the phones about a new computer: ' + err.message); }
+  return { ok: true, token: token, me: public_(u) };
+}
+// where I am signed in, newest first; signing one of them out
+function devices_(me, req) {
+  const here = sha_(String(req.token));
+  return { ok: true, devices: rowsOf_(SESSIONS_TAB, SESSION_COLS).filter(s => String(s.uid) === me.id && alive_(s)).sort(newest_)
+    .map(s => ({ id: String(s.token).slice(0, 16), device: String(s.device), since: Number(s.createdAt), seen: Number(s.seen), qr: byQr_(s), here: String(s.token) === here })) };
+}
+function endDevice_(me, req) {
+  const id = String(req.id || ''), rows = rowsOf_(SESSIONS_TAB, SESSION_COLS), left = rows.filter(s => !(id.length === 16 && String(s.uid) === me.id && String(s.token).slice(0, 16) === id));
+  if (left.length === rows.length) return { ok: false, error: 'It is already signed out.' };
+  saveRows_(SESSIONS_TAB, SESSION_COLS, left);
+  return devices_(me, req);
+}
+function startSession_(u, device, via) {
+  const token = newSecret_(), now = Date.now(), one = { token: sha_(token), uid: u.id, createdAt: now, seen: now, device: String(device || '').replace(/[^A-Za-z0-9 ]/g, '').slice(0, 40), via: via || '' };
+  const live = rowsOf_(SESSIONS_TAB, SESSION_COLS).filter(alive_), theirs = live.filter(s => String(s.uid) === u.id).sort(newest_);
+  // full: the computers unused the longest go first; a phone goes only to make room for another phone, never for a computer
+  const phones = theirs.filter(s => !isPc_(s)).slice(0, isPc_(one) ? MAX_SESSIONS : MAX_SESSIONS - 1);
+  const pcs = theirs.filter(isPc_).slice(0, Math.max(0, MAX_SESSIONS - 1 - phones.length));
+  saveRows_(SESSIONS_TAB, SESSION_COLS, live.filter(s => String(s.uid) !== u.id).concat(phones, pcs, [one]));
   return token;
 }
 // only = true: end just the session with this token hash. Otherwise end all of uid's sessions except that one.
