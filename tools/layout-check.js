@@ -1,12 +1,13 @@
 // Opens every screen of the built app in a real (headless) Chrome at phone widths and reports what would spoil it on a
 // phone: anything wider than the screen (the page then pans sideways or looks zoomed out), any text box whose text is
-// under 16px (an iPhone zooms in when it is tapped, and stays zoomed), and titles or buttons cut off or overlapping.
+// under 16px (an iPhone zooms in when it is tapped, and stays zoomed), titles or buttons cut off or overlapping, and
+// boxes that touch or boxes side by side that do not line up (the screen looks crowded).
 // Owner, 23 Oct 2026: "some pages are already zoomed", "the titles are misplaced".
 //
 // 1. Start Chrome:  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
 //                   --remote-debugging-port=9333 --user-data-dir=/tmp/chrome-layout about:blank &
 // 2. Serve the app: node tools/pages-like-server.js docs 8795 &
-// 3. Run:           node tools/layout-check.js http://127.0.0.1:8795/ [--shots DIR] [--widths 768,1024]
+// 3. Run:           node tools/layout-check.js http://127.0.0.1:8795/ [--shots DIR] [--widths 768,1024] [--only menu,accounts]
 //    --shots DIR    also saves a picture of every screen at every width (DIR/<width>-<nn>-<screen>.png)
 // Exits 1 when something is found; prints each screen, width and element.
 'use strict';
@@ -14,25 +15,26 @@ const fs = require('fs');
 const path = require('path');
 const args = process.argv.slice(2), url = args.find(a => /^https?:/.test(a)) || 'http://127.0.0.1:8795/';
 const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : '';
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : []; // --only menu,accounts: just these screens
 const WIDTHS = args.includes('--widths') ? args[args.indexOf('--widths') + 1].split(',').map(Number) : [300, 320, 360, 375, 412]; // 300: a 360px phone with large text (Android font size, also in the APK)
 
 // runs in the page: sample records for every screen; window.__show(i) opens screen i
 const SETUP = () => {
   unlock = async () => true; confirm = () => true;
-  const at = '2026-10-20T09:00', by = 'Bala', long = 'A very long name that keeps going without any break to see what happens';
+  const at = '2026-10-20T09:00', by = 'Amina', long = 'A very long name that keeps going without any break to see what happens';
   const E = (id, extra = {}) => ({ id, cur: 'USD', amount: 1250.5, paidTo: 'Sample Hardware Supplies Limited', reason: 'Cement 42.5, fifty bags for the slab of the second floor', location: 'Juba', project: 'P-1', mode: 'Cash', at, by, createdAt: at + ':00', ...extra });
   S = { v: 2, pass: null, ...noRecords(), kindsSeen: KINDS_SEEN, dev: 'TST', dirty: [], base: {}, settingsU: 1, createdAt: at + ':00', lastBackup: null, link: null, company: 'Brookfield Enterprises Limited', seq: {}, lastBy: by, lastRate: 4500,
     projects: [{ id: 'P-1', name: 'G+2 Villa project near Fire Tree', value: 250000, valueCur: 'USD', buyBudget: 50000 }],
-    expenses: [E('E-1'), E('E-2', { cur: 'SSP', amount: 18694000, rate: 4500 }), E('E-3', { reason: 'Exchange USD to SSP', paidTo: 'Not recorded' }), E('E-4', { by: 'Babu', reason: 'Cement 42.5', paidTo: 'Sample Hardware' }), E('E-6', { reason: 'Transfer ref TRX20261020000123456789000111', paidTo: 'SupercalifragilisticexpialidociousBuildingMaterialsLimited' }), E('E-5', { advance: true, advanceTotal: 2000 })],
+    expenses: [E('E-1'), E('E-2', { cur: 'SSP', amount: 18694000, rate: 4500 }), E('E-3', { reason: 'Exchange USD to SSP', paidTo: 'Not recorded' }), E('E-4', { by: 'Tomas', reason: 'Cement 42.5', paidTo: 'Sample Hardware' }), E('E-6', { reason: 'Transfer ref TRX20261020000123456789000111', paidTo: 'SupercalifragilisticexpialidociousBuildingMaterialsLimited' }), E('E-5', { advance: true, advanceTotal: 2000 })],
     credits: [{ id: 'R-1', cur: 'USD', amount: 100000, project: 'P-1', mode: 'Bank', at, by, createdAt: at + ':00' }],
-    workers: [{ id: 'W-1', name: 'Henry Carpenter', job: 'Carpenter', wage: 250, cur: 'USD', start: '2026-08-22', status: 'active' }, { id: 'W-2', name: 'Nabakooza Agnes Mary Long-Surname', job: 'Office manager and site accounts', wage: 400, cur: 'USD', start: '2026-07-01', status: 'active' }],
+    workers: [{ id: 'W-1', name: 'Henry Carpenter', job: 'Carpenter', wage: 250, cur: 'USD', start: '2026-08-22', status: 'active' }, { id: 'W-2', name: 'Nabakooza Rita Mary Long-Surname', job: 'Office manager and site accounts', wage: 400, cur: 'USD', start: '2026-07-01', status: 'active' }],
     regulars: [{ id: 'G-1', name: 'Internet', paidTo: 'Smart Network', cur: 'USD', amount: 100, every: 1, first: '2026-09-24', mode: 'Cash', project: '' }],
     banks: [{ id: 'B-1', bank: 'Sample Bank', accName: 'Brookfield Enterprises Ltd', number: '2000000000001', cur: 'SSP', branch: 'Main Branch, Juba, South Sudan' }, { id: 'B-2', bank: 'Sample Bank', accName: 'Brookfield Enterprises Ltd', number: '2000000000002', cur: 'USD', branch: 'Main Branch, Juba, South Sudan' }],
-    docs: [{ id: 'V-1', title: 'Trading licence', kind: 'company', owner: 'Brookfield', expires: '2026-11-01' }],
+    docs: [{ id: 'V-1', title: 'Trading licence', kind: 'company', owner: 'Brookfield', expires: '2026-11-01' }, { id: 'V-2', title: 'Tax clearance certificate', kind: 'company', owner: 'Sample Industries Ltd', expires: '2027-03-18' }, { id: 'V-3', title: 'Memorandum and articles (pages 1, 2, 26)', kind: 'company', owner: 'Sample Industries' }, { id: 'V-4', title: 'Insurance', kind: 'vehicle', owner: 'KAA 123B truck', expires: '2027-01-10' }],
     clients: [{ id: 'K-1', name: 'Sample Client Ltd', phone: '+211 000 000 000' }],
     invoices: [{ id: 'I-1', type: 'invoice', no: 'INV-0001', client: 'K-1', date: '2026-10-11', due: '2026-10-25', cur: 'USD', items: [{ t: 'Cement', qty: 20, unit: 'bags', price: 15 }], tax: 0 }],
     suppliers: [{ id: 'U-1', name: 'Factory One — sofas and beds', kind: 'factory', city: 'Foshan', country: 'China', phone: '+86 000 0000 0000', wechat: 'sample-wechat-id', market: 'Lecong furniture market, hall 3, shop 12' }],
-    trips: [{ id: 'J-1', to: 'Guangzhou & Foshan', country: 'China', who: ['Bala', 'Babu'], out: '2026-10-20', back: '2026-10-27', purpose: 'Furniture, lights and tiles for the villa', budget: 20000 }],
+    trips: [{ id: 'J-1', to: 'Guangzhou & Foshan', country: 'China', who: ['Amina', 'Tomas'], out: '2026-10-20', back: '2026-10-27', purpose: 'Furniture, lights and tiles for the villa', budget: 20000 }],
     exchanges: [{ id: 'X-1', at, usd: 1000, ssp: 4500000, from: 'Cash', to: 'Cash', with: 'Forex bureau' }],
     needs: [{ id: 'N-1', t: 'Sofa, L-shape', cat: 'Furniture & décor', status: 'ordered', qty: 3, unit: 'pcs', project: 'P-1', area: 'Living room', where: 'China', pri: 1, tags: ['villa'], trip: 'J-1',
       specs: [['Colour', 'Beige'], ['Size (L × W × H)', '3.2 m × 1.8 m × 0.85 m'], ['Seating arrangement', long]], notes: long, quotes: [{ id: 'q1', sup: 'U-1', price: 6800, cur: 'CNY', moq: '1 set', lead: '20 days', at: '2026-10-21' }],
@@ -48,12 +50,19 @@ const SETUP = () => {
       lines: [{ m: 'M-1', qty: 60 }], status: 'done', recv: { name: 'Peter', at: '2026-10-30T15:40', lines: [{ m: 'M-1', qty: 55 }], how: 'paper', note: '5 bars bent' }, check: 'AB12-CD34', by, createdAt: '2026-10-30T11:00:00' }],
   };
   S.invoices = [...S.invoices, { id: 'I-2', type: 'invoice', no: 'INV-0002', client: 'K-1', date: '2026-10-30', cur: 'USD', items: [{ t: 'Rebar 12 mm × 12 m', m: 'M-1', qty: 100, unit: 'bars', price: 13.5, list: 13.5 }, { t: 'Delivery to Gudele', qty: 1, unit: 'trip', price: 25, dlv: true }], tax: 0, dl: 'deliver', addr: 'Gudele block 3', check: 'X', by, createdAt: '2026-10-30T10:00:00' },
-    { id: 'I-3', type: 'invoice', no: 'REQ-TST-0001', client: 'K-1', date: '2026-11-01', cur: 'USD', items: [{ t: 'Rebar 16 mm × 12 m', m: 'M-2', qty: 10, unit: 'bars', price: 22, list: 24.02 }], tax: 0, ok: 'waiting', by: 'Agnes', createdAt: '2026-11-01T10:00:00' }];
+    { id: 'I-3', type: 'invoice', no: 'REQ-TST-0001', client: 'K-1', date: '2026-11-01', cur: 'USD', items: [{ t: 'Rebar 16 mm × 12 m', m: 'M-2', qty: 10, unit: 'bars', price: 22, list: 24.02 }], tax: 0, ok: 'waiting', by: 'Rita', createdAt: '2026-11-01T10:00:00' }];
+  // day wages: n people paid each of the last days, in pounds (the first of them already paid today); and a few typed in dollars by mistake
+  const NAMES = ['One', 'Two', 'Three', 'Four', 'Five with a very long second name', 'Six'], wage = (i, d, x = {}) => E(`E-W${i}-${d}`, { cur: 'SSP', amount: [35000, 35000, 45000, 70000, 35000, 45000][i % 6], rate: 7800, paidTo: `Sample Worker ${NAMES[i] || i + 1}`, reason: ['Daily work helper', 'Daily work mason', 'Carpenter'][i % 3], project: '', at: `${plusDays(today(), -d)}T17:00`, ...x });
+  const noWages = () => { S = { ...S, lastRate: 7800, expenses: S.expenses.filter(e => !/^E-[WX]\d/.test(e.id)) }; };
+  window.__crew = n => { noWages(); S = { ...S, expenses: [...S.expenses, ...[3, 2, 1].flatMap(d => Array.from({ length: n }, (_, i) => wage(i, d))), ...(n ? [wage(0, 0)] : [])] }; };
+  window.__wrong = n => { S = { ...S, expenses: [...S.expenses, ...Array.from({ length: n }, (_, i) => ({ ...wage(i, 1), id: `E-X${i}`, cur: 'USD', rate: undefined, reason: 'Salary and overtime' }))] }; };
   const main = t => () => { closeAll(); tab = t; render(); scrollTo(0, 0); };
+  const asRole = (role, draw) => { const was = session; session = { token: 't', user: { id: role === 'admin' ? 'U-0' : 'U-1', name: role === 'admin' ? 'Sample Admin' : 'Sample Manager', username: role, role } }; showMoney = role === 'admin'; draw(); session = was; };
+  const empties = draw => { const was = S; S = { ...S, ...noRecords() }; draw(); S = was; };
   const screens = [
     ['menu', main('menu')], ['accounts', main('home')], ['history', main('hist')], ['projects', main('proj')], ['employees', main('staff')], ['sheet tab', main('sheet')],
     ['add expense', () => expenseForm()], ['expense', () => detail('E', 'E-1')], ['money received', () => creditForm()], ['settings', () => settingsForm()],
-    ['regular payments', () => regularsSheet()], ['bank details', () => banksSheet()], ['bank form', () => bankForm()], ['documents', () => docsSheet()],
+    ['regular payments', () => regularsSheet()], ['bank details', () => banksSheet()], ['bank form', () => bankForm()], ['documents', () => docsSheet()], ['documents company', () => docGroup('co:sample')], ['document', () => docDetail('V-2')], ['document form', () => docForm(null, 'co:sample')],
     ['invoices', () => salesSheet()], ['invoice form', () => invoiceForm('invoice')], ['advances', () => advancesSheet()], ['employee', () => workerDetail('W-2')], ['employee form', () => workerForm(workerOf('W-1'))], ['new employee', () => workerForm()], ['profile photo', () => profileSheet('W-1')],
     ['buying', () => { buyView = { view: 'open', project: '', q: '' }; buyingSheet(); }], ['buying bought', () => { buyView = { view: 'bought', project: '', q: '' }; buyingSheet(); }],
     ['item', () => needDetail('N-1')], ['item form', () => needForm(needOf('N-1'))], ['new item', () => needForm()], ['quote', () => quoteForm('N-1')], ['order', () => orderForm('N-2')],
@@ -66,16 +75,17 @@ const SETUP = () => {
     ['project', () => projectDetail('P-1')], ['project form', () => projectForm()], ['assign', () => assignSheet('P-1')], ['regular', () => regularDetail('G-1')], ['regular form', () => regularForm()],
     ['bank', () => bankDetail('B-1')], ['document', () => docDetail('V-1')], ['document form', () => docForm(null, 'company')], ['renew', () => renewForm('V-1')],
     ['clients', () => clientsSheet()], ['client', () => clientDetail('K-1')], ['client form', () => clientForm()], ['invoice', () => invoiceDetail('I-1')],
-    ['ship', () => shipForm('N-1')], ['trip text', () => tripTextSheet('J-1')], ['account', () => { session = { user: { id: 'u1', name: 'Bala', role: 'admin', username: 'bala' } }; accountSheet(); }], ['alerts', () => alertsSheet()], ['approvals', () => approvalsSheet()],
+    ['ship', () => shipForm('N-1')], ['trip text', () => tripTextSheet('J-1')], ['account', () => { session = { user: { id: 'u1', name: 'Amina', role: 'admin', username: 'amina' } }; accountSheet(); }], ['alerts', () => alertsSheet()], ['approvals', () => approvalsSheet()],
     ['alerts (connected)', () => { const was = S.link; S = { ...S, link: { u: 'https://example.invalid/x', v: 22, since: 1, logins: true } }; callServer = async () => ({ ok: true, email: 'office@example.com', running: true }); alertsSheet().finally(() => { S = { ...S, link: was }; }); }],
-    ['logins (connected)', () => { S = { ...S, link: { u: 'https://example.invalid/x', v: 22, since: 1, logins: true } }; session = { token: 't', user: { id: 'U-0', name: 'Bala', username: 'bala', role: 'admin' } };
-      callServer = async () => ({ ok: true, required: false, users: [{ id: 'U-0', name: 'Bala', username: 'bala', role: 'admin', active: true, lastLogin: Date.now() }, { id: 'U-1', name: 'Agnes', username: 'agnes', role: 'manager', active: true, sees: { all: false, p: ['P-1'], l: ['juba'], u: [] } }, { id: 'U-2', name: 'Babu', username: 'babu', role: 'store', active: false }] });
+    ['logins (connected)', () => { S = { ...S, link: { u: 'https://example.invalid/x', v: 22, since: 1, logins: true } }; session = { token: 't', user: { id: 'U-0', name: 'Amina', username: 'amina', role: 'admin' } };
+      callServer = async () => ({ ok: true, required: false, users: [{ id: 'U-0', name: 'Amina', username: 'amina', role: 'admin', active: true, lastLogin: Date.now() }, { id: 'U-1', name: 'Rita', username: 'rita', role: 'manager', active: true, sees: { all: false, p: ['P-1'], l: ['juba'], u: [] } }, { id: 'U-2', name: 'Tomas', username: 'tomas', role: 'store', active: false }] });
       usersSheet().finally(() => { session = null; S = { ...S, link: null }; }); }],
     ['connect', () => connectForm()], ['import', () => importSheet()], ['invite', () => inviteSheet()], ['letterhead', () => letterheadSheet()], ['my signature', () => mySigSheet()], ['stamp', () => stampSheet()],
     ['sign in', () => signInSheet()], ['logins', () => setupLoginsSheet()], ['users', () => usersSheet()], ['user form', () => userForm()], ['sheet script', () => howUpdateSheet()],
-    ['manager login', () => { usersCache = [{ id: 'U-1', name: 'Agnes', username: 'agnes', role: 'manager', active: true, sees: { all: false, p: ['P-1'], l: [], u: [] } }, { id: 'U-2', name: 'Babu', username: 'babu', role: 'store', active: true }]; userForm('U-1'); }],
-    ['advance plan', () => { S = { ...S, expenses: [...S.expenses, { id: 'E-ADV', worker: 'W-1', pay: 'advance', repay: 100, cur: 'USD', amount: 1000, paidTo: 'Henry Carpenter', reason: 'Salary advance', location: '', project: '', mode: 'Cash', at: '2026-10-05T09:00', by: 'Bala', createdAt: '2026-10-05T09:00:00' }] }; workerDetail('W-1'); }],
-    ['warehouse', () => { stockQ = ''; goStock('stock', ''); }], ['warehouse category', () => { stockQ = ''; goStock('stock', 'Structure & civil'); }], ['warehouse search', () => { stockQ = 'rebar'; goStock('stock', ''); }],
+    ['manager login', () => { usersCache = [{ id: 'U-1', name: 'Rita', username: 'rita', role: 'manager', active: true, sees: { all: false, p: ['P-1'], l: [], u: [] } }, { id: 'U-2', name: 'Tomas', username: 'tomas', role: 'store', active: true }]; userForm('U-1'); }],
+    ['advance plan', () => { S = { ...S, expenses: [...S.expenses, { id: 'E-ADV', worker: 'W-1', pay: 'advance', repay: 100, cur: 'USD', amount: 1000, paidTo: 'Henry Carpenter', reason: 'Salary advance', location: '', project: '', mode: 'Cash', at: '2026-10-05T09:00', by: 'Amina', createdAt: '2026-10-05T09:00:00' }] }; workerDetail('W-1'); }],
+    ['employees owing', main('staff')], ['advances with employees', () => { closeAll(); advancesSheet(); }],
+    ['warehouse', () => { stockQ = ''; goStock('stock', ''); }], ['warehouse category', () => { stockQ = ''; goStock('stock', 'Steel'); }], ['warehouse running low', () => { stockQ = ''; goStock('stock', RUNNING_LOW); }], ['warehouse search', () => { stockQ = 'rebar'; goStock('stock', ''); }],
     ['link a payment', () => payPicker('Y-1', '0')], ['goods received links', () => receiptDetail('Y-1')], ['shop', () => { shopQ = ''; cart = {}; shopSheet(); }], ['shop with cart', () => { cart = { 'M-1': 100, 'M-3': 12 }; shopSheet(); }], ['checkout', () => { cart = { 'M-1': 100, 'M-3': 12 }; checkout(); }],
     ['stock item', () => itemDetail('M-1')], ['stock item form', () => { seesCost() && itemForm('M-1'); }], ['goods received form', () => receiveForm()], ['goods received edit', () => receiveForm('Y-1')],
     ['goods received', () => receiptDetail('Y-1')], ['received list', () => receivedList()], ['goods out form', () => outForm('M-2')], ['goods out', () => outDetail('O-1')], ['out list', () => outList()],
@@ -83,18 +93,53 @@ const SETUP = () => {
     ['delivery receipt', () => { S = { ...S, deliveries: [...S.deliveries, { ...S.deliveries[0], id: 'D-2', no: 'DN-TST-0002', status: 'out', recv: undefined }] }; receiveDelivery('D-2'); }],
     ['price waiting', () => invoiceDetail('I-3')], ['approvals with price', () => approvalsSheet()], ['invoice from stock', () => invoiceDetail('I-2')],
     ['advance form', () => payForm('W-1', 'advance')], ['salary with plan', () => payForm('W-1', 'salary')], ['repay form', () => repayForm('W-1')],
-    ['notifications', () => { session = { token: 't', user: { id: 'U-0', name: 'Bala', username: 'bala', role: 'admin' } }; usersCache = [{ id: 'U-1', name: 'Agnes Office-Manager-With-A-Long-Name', active: true }];
+    ['notifications', () => { session = { token: 't', user: { id: 'U-0', name: 'Amina', username: 'amina', role: 'admin' } }; usersCache = [{ id: 'U-1', name: 'Rita Office-Manager-With-A-Long-Name', active: true }];
       S = { ...S, link: { u: 'https://example.invalid/x', v: 24, since: 1, logins: true }, questions: [
-        { id: 'Q-1', to: 'U-1', text: 'Which site was the cement for? The receipt in the photo does not show the delivery address and the amount differs from the quotation we approved last week.', about: { k: 'E', id: 'E-1', what: 'Payment of $1,250.50 to Sample Hardware Supplies Limited, 20 Oct 2026' }, by: 'Bala', uid: 'U-0', createdAt: '2026-11-02T09:00:00' },
-        { id: 'Q-2', re: 'Q-1', text: 'Gudele block 3 — I will attach the delivery note today.', by: 'Agnes', uid: 'U-1', createdAt: '2026-11-02T10:30:00' },
+        { id: 'Q-1', to: 'U-1', text: 'Which site was the cement for? The receipt in the photo does not show the delivery address and the amount differs from the quotation we approved last week.', about: { k: 'E', id: 'E-1', what: 'Payment of $1,250.50 to Sample Hardware Supplies Limited, 20 Oct 2026' }, by: 'Amina', uid: 'U-0', createdAt: '2026-11-02T09:00:00' },
+        { id: 'Q-2', re: 'Q-1', text: 'Gudele block 3 — I will attach the delivery note today.', by: 'Rita', uid: 'U-1', createdAt: '2026-11-02T10:30:00' },
         { id: 'Q-3', to: 'admins', text: 'The cement store roof is leaking over the bags', by: 'Store One', uid: 'U-2', createdAt: '2026-11-03T07:10:00' },
-        { id: 'Q-4', to: 'U-1', text: 'These were paid yesterday, 8 Nov — please change their dates.', fix: 'date', about: [{ k: 'E', id: 'E-1', what: 'Payment of $1,250.50 to Sample Hardware Supplies Limited, 20 Oct 2026' }, { k: 'E', id: 'E-4', what: 'Payment of $1,250.50 to Sample Hardware, 20 Oct 2026' }, { k: 'I', id: 'I-1', what: 'Invoice INV-0001' }], by: 'Bala', uid: 'U-0', createdAt: '2026-11-02T08:00:00' }] }; bellSheet(); }],
+        { id: 'Q-4', to: 'U-1', text: 'These were paid yesterday, 8 Nov — please change their dates.', fix: 'date', about: [{ k: 'E', id: 'E-1', what: 'Payment of $1,250.50 to Sample Hardware Supplies Limited, 20 Oct 2026' }, { k: 'E', id: 'E-4', what: 'Payment of $1,250.50 to Sample Hardware, 20 Oct 2026' }, { k: 'I', id: 'I-1', what: 'Invoice INV-0001' }], by: 'Amina', uid: 'U-0', createdAt: '2026-11-02T08:00:00' }] }; bellSheet(); }],
     ['question thread', () => threadSheet('Q-1')], ['fix request', () => threadSheet('Q-4')], ['ask a question', () => askForm('E', 'E-1')], ['messages', () => messagesSheet()], ['entries to check', () => reviewSheet()], ['entry with questions', () => detail('E', 'E-1')],
+    ['approvals explained', () => { const w = S.workers[0], full = { name: w.name, job: w.job, phone: w.phone || '', wage: w.wage, cur: w.cur, start: w.start, idNo: w.idNo || '' }, ask = (id, extra) => ({ id, kind: 'W', target: w.id, before: {}, after: {}, text: 'x', by: 'Rita Office-Manager', uid: 'U-1', at: '2026-11-14T09:21', createdAt: '2026-11-14T09:21:00', status: 'waiting', ...extra });
+      S = { ...S, lastRate: 7800, changes: [ask('C-90', { before: { ...full, openingAmount: '', clearedTo: w.clearedTo || '' }, after: { ...full, openingAmount: 0, clearedTo: '2026-10-30' } }), ask('C-91', { action: 'advance', after: { amount: 50000, cur: 'USD' } }),
+        ask('C-92', { kind: 'E', target: 'E-1', before: { amount: 1250.5, at: '2026-10-20T09:00' }, after: { amount: 125.05, at: '2026-09-20T09:00' } }), ask('C-93', { kind: 'E', target: 'E-4', action: 'delete', status: 'approved', decidedBy: 'Amina', decidedAt: stampSec() }),
+        ask('C-94', { kind: 'E', target: 'E-1', before: { reason: 'Cement' }, after: { reason: S.expenses[0].reason }, status: 'approved', decidedBy: 'Amina', decidedAt: stampSec() })],
+        log: [...S.log, ...['Change asked', 'Edited', 'Deleted', 'Advance asked'].map((action, i) => ({ lid: `L-x${i}`, at: `${today()}T0${i + 7}:15:00`, action, id: i === 1 ? 'E-1' : w.id, text: 'Before the app: (empty) → $0 ; Salary cleared up to: 30 Sep 2026 → 30 Oct 2026 — waiting for an admin', by: 'Rita Office-Manager' }))] }; approvalsSheet(); }],
+    ['decided with undo', () => { approvalsSheet(); const d = document.querySelector('#sheet details.more'); if (d) { d.open = true; d.scrollIntoView(); } }],
+    ['what everyone did', () => activitySheet(7)],
+    ['employee form (manager)', () => { const was = session; session = { token: 't', user: { id: 'U-1', name: 'Rita', username: 'rita', role: 'manager' } }; workerForm(S.workers[0]); session = was; }],
+    ['what everyone did, a full day', () => { S = { ...S, expenses: [...S.expenses, ...[[60, 'Sample Transport'], [1250.5, 'Sample Hardware Supplies Limited, Juba branch']].map(([amount, paidTo], i) => ({ id: `E-1-08${i}`, cur: 'USD', amount, paidTo, reason: 'Cement 42.5, fifty bags', location: '', project: '', mode: 'Cash', at: `${today()}T0${8 + i}:00`, by: 'Mary Sample', uid: 'U-1', createdAt: `${today()}T0${8 + i}:05:00` }))] }; activitySheet(2); }],
+    ['notification settings', () => { S = { ...S, link: { ...S.link, v: 29, push: { web: { projectId: 'sample' } } } }; callServer = async () => ({ ok: true, prefs: { off: ['stock'], hide: false }, all: 7, mine: [{ device: 'iPhone', since: 1.79e12, here: true }, { device: 'Computer', since: 1.79e12 }] }); return notifySettings(); }],
+    ['a banner from the top', () => { closeAll(); render(); goNext = ''; needed = new Map(); news(); }],
+    ['daily wages', () => { __crew(6); wagesSheet(); const f = document.querySelector('#sheet form'); document.querySelector('[data-act=wageSame]').click(); }], ['daily wages many', () => { __crew(40); wagesSheet(); }], ['daily wages none', () => { __crew(0); wagesSheet(); }],
+    ['wrong money', () => { __crew(6); __wrong(4); wrongSheet(); }], ['wrong money question', () => { __crew(6); closeAll(); rightMoney([{ cur: 'USD', amount: 45000, paidTo: 'Sample Worker Two', reason: 'Daily work helper', location: '', project: '', mode: 'Cash', at: stamp() }]); }],
+    ['wrong money large', () => { document.querySelectorAll('.askbox').forEach(d => d.close()); closeAll(); rightMoney([{ cur: 'USD', amount: 120000, paidTo: 'Sample Steel Mill', reason: 'Rebar for the slab', location: '', project: '', mode: 'Cash', at: stamp() }]); }], ['wrong money closed', () => { document.querySelectorAll('.askbox').forEach(d => d.close()); closeAll(); }],
     ['turn on notifications', () => { closeAll(); tab = 'menu'; render(); }],
     ['phone notifications set-up', () => { unlock = async () => true; S = { ...S, link: { ...S.link, v: 25, push: { web: { projectId: 'brookfield-a1b2c' } } } }; return pushSheet(); }],
     ['old android app', () => { closeAll(); S = { ...S, apk: 1 }; tab = 'menu'; render(); }],
+    // Accounts with payments of this month and amounts of nine digits; as an admin with the balances shown and hidden, and as an office manager
+    ['accounts full', () => { S = { ...S, credits: [...S.credits, { id: 'R-3', cur: 'SSP', amount: 987654321, rate: 4500, project: '', mode: 'Cash', at: `${today()}T08:00`, by, createdAt: `${today()}T08:00:00` }], transfers: [{ id: 'T-1', cur: 'SSP', amount: 187654321, from: 'Cash', to: 'Bank', note: 'Deposit at the bank', at: `${today()}T08:30`, by, createdAt: `${today()}T08:30:00` }],
+      expenses: [...S.expenses, ...[0, 0, 1, 3, 4, 9, 16, 22].map((d, i) => E(`E-7${i}`, { at: `${plusDays(today(), -d)}T0${i + 1}:00`, uid: 'U-1', by: 'Sample Manager', project: '', ...(i % 2 ? { cur: 'SSP', amount: 123456789 / (i + 1), rate: 4500 } : { amount: 1234.5 * (i + 1) }) })), ...[1, 2, 3].map(i => E(`E-8${i}`, { at: `${today()}T1${i}:00`, reason: 'Daily work helper', paidTo: `Sample Helper ${i}`, amount: 45000 }))] }; asRole('admin', main('home')); }],
+    ['accounts hidden', () => { asRole('admin', () => { showMoney = false; main('home')(); showMoney = true; }); }], ['accounts more', () => asRole('admin', homeMore)],
+    ['expense filled', () => { expenseForm(); const b = document.querySelector('.quick button'); if (b) b.click(); document.querySelector('#sheet details.more').open = true; }], ['expense edit', () => expenseForm(S.expenses.find(e => e.id === 'E-6'))],
+    ['entry long reference', () => detail('E', 'E-6')], ['entry received', () => detail('R', 'R-3')], ['entry moved', () => detail('T', 'T-1')],
+    ['history received', () => { histKind = 'R'; main('hist')(); histKind = 'E'; }], ['history moved', () => { histKind = 'T'; main('hist')(); histKind = 'E'; }], ['history nothing found', () => { histQuery = 'zzz'; main('hist')(); histQuery = ''; }],
+    ['menu manager', () => asRole('manager', main('menu'))], ['accounts manager', () => asRole('manager', main('home'))], ['accounts more manager', () => asRole('manager', homeMore)], ['entry manager', () => asRole('manager', () => detail('E', 'E-70'))],
+    ['empty accounts', () => empties(main('home'))], ['empty menu', () => empties(main('menu'))], ['empty history', () => empties(main('hist'))], ['empty projects', () => empties(main('proj'))],
+    ['nothing needs you', () => { const was = S; S = { ...S, ...noRecords(), lost: [], link: null }; bellSheet('What this was about is no longer here: it was deleted, or it is not yours to see.'); S = was; }],
+    // signing in and getting around
+    ['settings page', () => { callServer = async () => ({ devices: [{ id: 'd1', device: 'Brookfield app on iPhone', seen: stampSec(), here: true }, { id: 'd2', device: 'Chrome on Windows', seen: '2026-11-02T08:00:00', qr: true }, { id: 'd3', device: '', seen: '2026-10-02T08:00:00' }] }); S = { ...S, link: { u: 'https://example.invalid/x', v: 20, since: 1, logins: true, sheet: 'https://example.invalid/sheet' }, dirty: ['E-1', 'E-2'] }; session = { token: 't', check: null, user: { id: 'U-0', name: 'Amina', username: 'amina', role: 'admin' } }; main('sheet')(); }],
+    ['settings page (manager)', () => { const was = session; session = { token: 't', user: { id: 'U-1', name: 'Rita Office-Manager With-A-Long-Name', username: 'rita', role: 'manager' } }; main('sheet')(); session = was; }],
+    ['my account', () => accountSheet()], ['change password', () => passwordSheet()], ['check a paper', () => checkPaperSheet()], ['install app', () => installSheet()],
+    ['linked devices', () => devicesSheet()],
+    ['link a computer', () => { S = { ...S, link: { ...S.link, v: NEWEST_SCRIPT } }; scanSheet(); }], ['find', () => findSheet()], ['find results', async () => { await findSheet(); const i = document.querySelector('#findQ'); i.value = 'sample'; i.dispatchEvent(new Event('input', { bubbles: true })); }],
+    ['find nothing', async () => { await findSheet(); const i = document.querySelector('#findQ'); i.value = 'zzzz'; i.dispatchEvent(new Event('input', { bubbles: true })); }],
+    ['code pad', () => { closeAll(); session = { ...session, quick: { salt: 'x', hash: 'x', len: 4, tries: 0, cred: 'x' } }; main('home')(); lockApp(); pinKey('1'); pinKey('2'); }], ['password at the lock', () => pinKey('pass')],
+    ['sign in page', () => { pinDone(false); localStorage.removeItem(WHO_KEY); session = { out: true }; closeAll(); render(); }],
+    ['welcome back', () => { rememberHere({ name: 'Tomas Sample', username: 'tomas' }); rememberHere({ name: 'Rita Office-Manager With-A-Long-Name', username: 'rita' }); session = { out: true, why: 'You were signed out from another device.' }; asWho = null; render(); }],
+    ['welcome', () => { window.__S = S; S = null; session = null; setupMode = ''; render(); }], ['new company', () => { setupMode = 'new'; render(); }],
   ];
-  window.__show = i => { screens[i][1](); const d = document.querySelector('#sheet[open]'); if (d) d.scrollTop = 0; };
+  window.__show = i => { if (!screens[i][0].startsWith('wrong money')) document.querySelectorAll('.askbox').forEach(d => d.close()); screens[i][1](); const d = document.querySelector('#sheet[open]'); if (d) d.scrollTop = 0; };
   return screens.map(s => s[0]);
 };
 // runs in the page after a screen opened: what does not fit
@@ -104,7 +149,7 @@ const CHECK = () => {
   const text = el => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const shown = el => el.getClientRects().length && !el.closest('[hidden]');
   // wider than the screen: the outermost such element only, skipping what scrolls sideways on purpose
-  const wide = [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.subnav, .thumbs, .mini') && el.getBoundingClientRect().right > W + 0.5);
+  const wide = [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.subnav, .thumbs, .quick, .cat-row, .mini') && el.getBoundingClientRect().right > W + 0.5);
   wide.filter(el => !wide.includes(el.parentElement)).slice(0, 3).forEach(el => out.push(`${name(el)} is ${Math.round(el.getBoundingClientRect().right - W)}px wider than the screen ("${text(el)}")`));
   // text boxes an iPhone zooms into
   [...root.querySelectorAll('input, select, textarea')].filter(el => !['radio', 'checkbox', 'hidden', 'file', 'range'].includes(el.type) && shown(el) && parseFloat(getComputedStyle(el).fontSize) < 16)
@@ -127,56 +172,78 @@ const CHECK = () => {
   });
   cut.slice(0, 3).forEach(el => out.push(`${name(el)} shows its text cut with "…" ("${text(el)}")`));
   if (split.size) out.push(`words split over two lines: ${[...split].slice(0, 6).join(', ')}`);
+  // crowded: a card, note or button right against the next one; two boxes side by side at different heights
+  const boxed = el => { const c = getComputedStyle(el), p = getComputedStyle(el.parentElement); return c.display !== 'inline' && c.position !== 'absolute' && c.position !== 'fixed' && ((c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== p.backgroundColor) || c.boxShadow !== 'none' || (parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0)) && el.offsetHeight > 24 && el.offsetWidth > 60; };
+  const tight = [];
+  [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.list, .group, .seg, .curseg, .subnav, nav, table, svg, .askbox') && boxed(el)).forEach(el => {
+    let n = el.nextElementSibling; while (n && !shown(n)) n = n.nextElementSibling;
+    if (!n) return;
+    const box = boxed(n) ? n : [...n.children].find(c => shown(c) && boxed(c)); if (!box) return;
+    const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(), gap = b.top - a.bottom;
+    if (gap > -2 && gap < 7.5 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 20) tight.push(`${name(el)} is ${Math.round(gap)}px from ${name(box)} ("${text(el)}" / "${text(box)}")`);
+  });
+  tight.slice(0, 4).forEach(t => out.push(t));
+  [...root.querySelectorAll('.two')].filter(el => shown(el) && el.checkVisibility()).forEach(el => { const [a, b] = [...el.querySelectorAll(':scope > .fld')].map(f => f.querySelector('input:not([type=hidden]), select')).filter(i => i && shown(i)).map(i => i.getBoundingClientRect()); if (a && b && a.right <= b.left && Math.abs(a.bottom - b.bottom) > 2) out.push(`boxes side by side do not line up ("${text(el)}")`); });
   // the sheet's title row: the title must not run under the close button
   const h = sheet && sheet.querySelector('.sh-head'), x = h && h.querySelector('.close'), t = h && h.querySelector('h2');
   if (t && x && t.getBoundingClientRect().right > x.getBoundingClientRect().left + 0.5) out.push(`the title runs under the close button ("${text(t)}")`);
   return out;
 };
 
-(async () => {
-  const list = await (await fetch('http://127.0.0.1:9333/json/list')).json();
-  const page = list.find(x => x.type === 'page') || await (await fetch(`http://127.0.0.1:9333/json/new?${url}`, { method: 'PUT' })).json();
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
+// every width in its own private window (a browser context), all at the same time: a minute instead of five
+const DEBUG = 'http://127.0.0.1:9333';
+async function privateTab(browser, w) {
+  const { result: { browserContextId } } = await browser.call('Target.createBrowserContext');
+  const { result: { targetId } } = await browser.call('Target.createTarget', { url: 'about:blank', browserContextId });
+  const tab = await connect(`ws://127.0.0.1:9333/devtools/page/${targetId}`);
+  await tab.call('Emulation.setDeviceMetricsOverride', { width: w, height: w < 1024 ? 844 : 900, deviceScaleFactor: 2, mobile: w < 1024 });
+  if (w < 1024) await tab.call('Emulation.setTouchEmulationEnabled', { enabled: true }); // a phone: (pointer: coarse)
+  return { ...tab, close: async () => { tab.ws.close(); await browser.call('Target.disposeBrowserContext', { browserContextId }); } };
+}
+async function connect(address) {
+  const ws = new WebSocket(address), waiting = {};
   let id = 0;
-  const waiting = {};
   const call = (method, params = {}) => new Promise(res => { waiting[++id] = res; ws.send(JSON.stringify({ id, method, params })); });
   const run = async expr => { const r = await call('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result && r.result.result ? r.result.result.value : undefined; };
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && waiting[d.id]) waiting[d.id](d); };
   await new Promise(r => (ws.onopen = r));
+  return { ws, call, run };
+}
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const SHARES = 3; // each width is shared over three tabs, a run of neighbouring screens each (a few follow on from the one before)
+async function checkWidth(browser, w, newest, share) {
+  const tab = await privateTab(browser, w), problems = [];
+  await tab.call('Page.navigate', { url });
+  let ready = false;
+  for (let t = 0; t < 80 && !ready; t++) { await pause(250); ready = await tab.run(`typeof APP_VERSION === 'string' && APP_VERSION === ${JSON.stringify(newest)} && typeof noRecords === 'function' && document.readyState === 'complete'`); }
+  const names = ready ? await tab.run(`(${SETUP})()`) : null;
+  if (!Array.isArray(names)) problems.push(ready ? 'could not set up the screens' : `the page never showed build ${newest}`);
+  const all = (names || []).length;
+  for (let i = Math.floor(all * share / SHARES); i < Math.floor(all * (share + 1) / SHARES); i++) {
+    if (only.length && !only.some(o => names[i].includes(o))) continue;
+    const opened = await tab.run(`(() => { try { __show(${i}); return 'ok'; } catch (e) { return e.message; } })()`);
+    await pause(150);
+    // measured once the sheet has stopped moving: mid-slide (the desktop panel comes in from the right) it pokes past the edge
+    await tab.run(`Promise.race([new Promise(r => setTimeout(r, 900)), Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))])`);
+    if (opened !== 'ok') { problems.push(`${names[i]}: could not open (${opened})`); continue; }
+    (await tab.run(`(${CHECK})()`) || []).forEach(p => problems.push(`${names[i]}: ${p}`));
+    if (shots) {
+      const shot = await tab.call('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(path.join(shots, `${w}-${String(i).padStart(2, '0')}-${names[i].replace(/\W+/g, '-')}.png`), Buffer.from(shot.result.data, 'base64'));
+    }
+  }
+  const wider = await tab.run('document.documentElement.scrollWidth - innerWidth');
+  if (wider > 0) problems.push(`page: ${wider}px wider than the screen`);
+  await tab.close();
+  return problems;
+}
+
+(async () => {
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const newest = (await (await fetch(new URL('version.json', url))).json()).version;
-  let found = 0;
-  for (const w of WIDTHS) {
-    await call('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 2, mobile: true });
-    await call('Page.navigate', { url });
-    // wait for the newest build itself: after a new build the offline copy updates and reloads the page; until then the
-    // page is the build before (the check would look at old screens)
-    let ready = false;
-    for (let t = 0; t < 60 && !ready; t++) {
-      await new Promise(r => setTimeout(r, 500));
-      ready = t >= 4 && await run(`typeof APP_VERSION === 'string' && APP_VERSION === ${JSON.stringify(newest)} && typeof noRecords === 'function' && document.readyState === 'complete'`);
-      if (!ready && t % 12 === 11) await call('Page.reload', { ignoreCache: true });
-    }
-    if (!ready) { console.log(`— ${w}px: the page never showed build ${newest}`); found++; continue; }
-    const names = await run(`(${SETUP})()`);
-    if (!Array.isArray(names)) { console.log(`— ${w}px: could not set up the screens`); found++; continue; }
-    const problems = [];
-    for (let i = 0; i < names.length; i++) {
-      const opened = await run(`(() => { try { __show(${i}); return 'ok'; } catch (e) { return e.message; } })()`);
-      await new Promise(r => setTimeout(r, 150));
-      if (opened !== 'ok') { problems.push(`${names[i]}: could not open (${opened})`); continue; }
-      (await run(`(${CHECK})()`) || []).forEach(p => problems.push(`${names[i]}: ${p}`));
-      if (shots) {
-        const shot = await call('Page.captureScreenshot', { format: 'png' });
-        fs.writeFileSync(path.join(shots, `${w}-${String(i).padStart(2, '0')}-${names[i].replace(/\W+/g, '-')}.png`), Buffer.from(shot.result.data, 'base64'));
-      }
-    }
-    const wider = await run('document.documentElement.scrollWidth - innerWidth');
-    if (wider > 0) problems.push(`page: ${wider}px wider than the screen`);
-    console.log(`— ${w}px: ${problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : 'all screens fit'}`);
-    problems.forEach(p => console.log('   ' + p));
-    found += problems.length;
-  }
-  ws.close();
-  process.exit(found ? 1 : 0);
+  const browser = await connect((await (await fetch(`${DEBUG}/json/version`)).json()).webSocketDebuggerUrl);
+  const results = await Promise.all(WIDTHS.map(async w => (await Promise.all([...Array(SHARES).keys()].map(s => checkWidth(browser, w, newest, s)))).flat()));
+  results.forEach((problems, i) => { console.log(`— ${WIDTHS[i]}px: ${problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : 'all screens fit'}`); problems.forEach(p => console.log('   ' + p)); });
+  browser.ws.close();
+  process.exit(results.some(p => p.length) ? 1 : 0);
 })().catch(e => { console.error('layout-check failed:', e.message, '(is Chrome running with --remote-debugging-port=9333?)'); process.exit(2); });

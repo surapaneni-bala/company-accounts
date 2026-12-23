@@ -172,7 +172,7 @@ async function specPicked(row, file) {
     specPics = { ...specPics, [row.dataset.key]: { ...p, url: URL.createObjectURL(file) } };
     row.querySelector('[name=sf]').value = '';
     row.querySelector('.spec-pic').outerHTML = specPicBox('', row.dataset.key);
-  } catch (e) { alert(e.message); }
+  } catch (e) { await say(e.message); }
 }
 const specChips = cat => `<div class="spec-sugg">${((catOf(cat) || BUY_CATS[BUY_CATS.length - 1])[3]).map(k => `<button type="button" class="chip-btn" data-act="addSpec" data-k="${esc(k)}">＋ ${esc(k)}</button>`).join('')}</div>`;
 const listFrom = (id, values) => `<datalist id="${id}">${[...new Set(values.filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
@@ -219,7 +219,6 @@ const tagsFrom = v => [...new Set(String(v || '').split(',').map(t => clean(t).r
 const NEED_LABELS = { t: 'Item', cat: 'Category', sub: 'Sub-category', project: 'Project', area: 'Area', qty: 'Quantity', unit: 'Unit', specs: 'Details', notes: 'Notes', link: 'Link', target: 'Target price', cur: 'Currency', where: 'Where', pri: 'Priority', tags: 'Tags' };
 const changedOf = (a, b, labels) => Object.keys(labels).filter(k => k in b && JSON.stringify(a[k] ?? '') !== JSON.stringify(b[k] ?? '')).map(k => labels[k]);
 async function saveNeed(f) {
-  if (f.dataset.saving) return; // a second tap while the photos are being kept
   const v = Object.fromEntries(new FormData(f)), old = needOf(f.dataset.id), rows = specsFrom(f);
   const cat = v.cat === '__new' ? clean(v.newCat) : v.cat, qty = v.qty.trim() ? parseAmount(v.qty) : undefined, target = v.target.trim() ? parseAmount(v.target) : undefined;
   if (!clean(v.t)) return formErr(f, 't', 'What is it?');
@@ -240,7 +239,6 @@ async function saveNeed(f) {
   }
   // the photos picked on the form: kept with the item, each line then holds its file
   if (pending.length) {
-    f.dataset.saving = '1';
     const failed = [];
     for (const x of pending) {
       const p = specPics[x.key];
@@ -248,7 +246,7 @@ async function saveNeed(f) {
     }
     specPics = {};
     update({ needs: S.needs.map(n => (n.id === id ? { ...n, specs: specList(rows), editedAt: stampSec(), editedBy: by } : n)) });
-    if (failed.length) alert(`The item is saved, but ${failed.length === 1 ? 'a photo' : 'some photos'} could not be kept on this phone:\n${failed.join('\n')}\n\nOpen the item and add ${failed.length === 1 ? 'it' : 'them'} again.`);
+    if (failed.length) await say(`The item is saved, but ${failed.length === 1 ? 'a photo' : 'some photos'} could not be kept on this phone:\n${failed.join('\n')}\n\nOpen the item and add ${failed.length === 1 ? 'it' : 'them'} again.`);
   }
   needDetail(id);
 }
@@ -265,7 +263,7 @@ function paintThumbs() {
     thumbUrls.get(id).then(u => { img.src = u; }).catch(() => { thumbUrls.delete(id); img.alt = 'Not on this phone yet'; });
   });
 }
-const facts = rows => `<dl class="facts">${rows.filter(r => r[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
+const facts = rows => { const said = rows.filter(r => r[1]); return said.length ? `<dl class="facts">${said.map(([a, b, cls]) => `<div><dt>${a}</dt><dd${cls ? ` class="${cls}"` : ''}>${esc(b)}</dd></div>`).join('')}</dl>` : ''; }; // nb: a figure, kept on one line
 // where an item stands: to buy → bought → checked → on the way → received
 const STEPS = [['tobuy', 'To buy'], ['ordered', 'Bought'], ['inspected', 'Checked'], ['shipped', 'On the way'], ['received', 'Received']];
 const dayMonth = d => fmtDate(d).replace(/ \d{4}$/, '');
@@ -337,7 +335,7 @@ function needStep(id, to) {
 async function deleteNeed(id) {
   const n = needOf(id);
   if (!n || !await unlock('Enter the password to delete this item.')) return;
-  const by = confirmBy(`Delete "${n.t}" from the buying list?${live(S.expenses).some(e => e.need === id) ? '\n\nWhat was paid for it stays in the accounts.' : ''}`);
+  const by = await confirmBy(`Delete "${n.t}" from the buying list?${live(S.expenses).some(e => e.need === id) ? '\n\nWhat was paid for it stays in the accounts.' : ''}`);
   if (!by) return;
   update({ needs: S.needs.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Buying list: ${n.t}`]], by) });
   toast('Deleted ✓'); closeAll(); buyingSheet();
@@ -388,9 +386,9 @@ function saveQuote(f) {
   toast('Quote saved ✓');
   needDetail(n.id);
 }
-function deleteQuote(id, qid) {
+async function deleteQuote(id, qid) {
   const n = needOf(id), q = n && (n.quotes || []).find(x => x.id === qid);
-  if (!q || !confirm(`Remove the quote of ${cost(q.price, q.cur)}?`)) return;
+  if (!q || !await sure(`Remove the quote of ${cost(q.price, q.cur)}?`, 'Remove', true)) return;
   const by = myName() || S.lastBy || '';
   update({ needs: S.needs.map(x => (x.id === id ? { ...x, quotes: x.quotes.filter(y => y.id !== qid), editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', id, `${n.t}: quote ${cost(q.price, q.cur)} removed`]], by) });
   needDetail(id);

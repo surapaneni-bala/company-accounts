@@ -1,0 +1,10 @@
+/* ---------- documents: one tile a company, vehicles, personal (vault.js) ---------- */
+.doc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: 12px; margin: 4px 0 18px; }
+.doc-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 158px; padding: 16px 14px; border: 0; border-radius: var(--r-l, 18px); background: var(--card); box-shadow: 0 0 0 1px var(--line), var(--shadow); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .18s var(--ease), box-shadow .18s; }
+.doc-tile:active { transform: scale(.975); } .doc-tile .ntile { margin-bottom: auto; }
+.doc-logo { display: block; height: 68px; max-width: 100%; margin: 0 0 auto; object-fit: contain; object-position: left center; }
+.doc-tile b { margin-top: 14px; font-size: 16px; font-weight: 600; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+.doc-n { color: var(--muted); font-size: 14px; } .doc-w { font-size: 13px; line-height: 1.35; color: var(--muted); }
+.doc-w.warn { color: var(--warn); font-weight: 500; } .doc-w.gone { color: var(--out); font-weight: 500; } .doc-w .ic { width: 14px; height: 14px; margin-right: 4px; }
+.doc-cos { margin: -8px 0 18px; } .doc-cos button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 99px; background: var(--fill); color: var(--brand); font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer; } .doc-cos[hidden] { display: none; }
+@media (hover: hover) { .doc-tile:hover { box-shadow: 0 0 0 1px var(--edge), var(--lift, var(--shadow)); } }

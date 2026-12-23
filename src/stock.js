@@ -28,33 +28,40 @@ function stockBadge() {
   if (!live(S.stock).length) return '';
   const b = book(), low = live(S.stock).filter(m => m.min > 0 && (b[m.id] ? b[m.id].qty : 0) <= m.min).length;
   const late = live(S.deliveries).filter(d => d.status === 'out' && d.date <= plusDays(today(), -2)).length, short = can('edit') ? live(S.deliveries).filter(d => dnState(d) === 'short' && d.recv.at.slice(0, 10) >= plusDays(today(), -7)).length : 0;
-  const t = short ? `${short} short` : late ? `${late} not confirmed` : low ? `${low} low` : '';
-  return t ? `<span class="badge">${t}</span>` : '';
+  return short ? `${short} arrived short` : late ? `${late} not confirmed` : low ? `${low} running low` : '';
 }
 
 /* ---------- selling, like a shop (owner, 2 Nov 2026): find it, see its price and stock, add how many, check out ---------- */
 let cart = {}; // item id → how many; kept while the app is open, emptied once the invoice is made
-let shopQ = '';
+let shopQ = '', shopCat = ''; // what is looked for, or the category (or the basket itself) shown
+const IN_BASKET = 'In the basket';
 const cartLines = () => Object.entries(cart).filter(([m, q]) => itemOf(m) && q > 0);
 const cartTotal = () => cartLines().reduce((t, [m, q]) => t + Math.round(q * (itemOf(m).price || 0) * 100), 0) / 100;
 function shopSheet() {
   if (!live(S.stock).length) return toast('Nothing is in the warehouse yet');
-  openSheet(`${head('Sell', 'in', 'Find it, add how many, check out')}
-    <form data-form="shopFind"><input name="q" class="shop-q" placeholder="🔍 Search: rebar 12, cement, RB12…" value="${esc(shopQ)}" autocomplete="off" aria-label="Search the stock"></form>
+  openSheet(`${head('Sell from stock', 'in')}
+    <form data-form="shopFind">${searchBox('q', 'Item or code', shopQ)}</form>
     <div id="shopList">${shopRows()}</div>
     <div class="cart-bar" id="cartBar">${cartBar()}</div>`);
-  comeBack(shopSheet);
+  comeBack(shopSheet); loadThumbs();
+}
+function showShop(q, cat) {
+  shopQ = q; shopCat = cat;
+  $('#shopList').innerHTML = shopRows(); loadThumbs();
 }
 function shopRows() {
-  const b = book(), q = shopQ.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
-  const list = items().filter(m => words.every(w => [m.name, m.code, m.cat].some(v => String(v || '').toLowerCase().includes(w))));
-  if (!list.length) return '<p class="muted">Nothing matches. Try fewer words.</p>';
-  return `<div class="card list inset">${list.slice(0, 60).map(m => { const have = b[m.id] ? b[m.id].qty : 0, n = cart[m.id] || 0;
-    return `<div class="shop-row${n ? ' in-cart' : ''}"><div class="shop-what"><b>${esc(m.name)}</b>${m.code ? ` <i class="tag">${esc(m.code)}</i>` : ''}
-      <small>${m.price > 0 ? `<b class="shop-price">${money(m.price, 'USD')}</b> / ${esc(m.unit)}${S.lastRate ? ` · ${nw(`≈ ${money(Math.round(m.price * S.lastRate), 'SSP')}`)}` : ''}` : 'no price yet'} · <span class="nw ${have > 0 ? '' : 'out-c'}">${plain(have)} in stock</span></small></div>
-      <div class="stepper-q"><button type="button" data-act="cartStep" data-id="${esc(m.id)}" data-d="-1" aria-label="One less" ${n ? '' : 'disabled'}>−</button><input data-cart="${esc(m.id)}" inputmode="decimal" value="${n || ''}" placeholder="0" aria-label="How many ${esc(m.name)}"><button type="button" data-act="cartStep" data-id="${esc(m.id)}" data-d="1" aria-label="One more" ${m.price > 0 ? '' : 'disabled'}>＋</button></div></div>`; }).join('')}</div>`;
+  const b = book(), words = shopQ.trim().toLowerCase().split(/\s+/).filter(Boolean), all = items(), cats = [...new Set(all.map(catOfItem))].sort((x, y) => (x === 'Other') - (y === 'Other') || x.localeCompare(y));
+  const inCat = m => !shopCat || (shopCat === IN_BASKET ? cart[m.id] > 0 : catOfItem(m) === shopCat); // words search everything, whatever category is open
+  const list = all.filter(m => (words.length ? words.every(w => [m.name, m.code, m.cat].some(v => String(v || '').toLowerCase().includes(w))) : inCat(m)));
+  const chip = (v, t) => `<button type="button" data-act="shopCat" data-v="${esc(v)}" aria-pressed="${v === shopCat}">${esc(t)}</button>`;
+  return `${!words.length && (cats.length > 1 || shopCat) ? `<div class="cat-row">${chip('', 'All')}${shopCat === IN_BASKET ? chip(IN_BASKET, IN_BASKET) : ''}${cats.map(c => chip(c, c)).join('')}</div>` : ''}
+    ${list.length ? `<div class="card list inset">${list.slice(0, 60).map(m => { const have = b[m.id] ? b[m.id].qty : 0, n = cart[m.id] || 0, pic = latestFile(m.id, 'photo');
+    return `<div class="shop-row${n ? ' in-cart' : ''}"><span class="wh-pic" ${pic ? `data-photo="${esc(pic.id)}"` : ''}>${catIcon(catOfItem(m))}</span><span class="wh-name">${esc(m.name)}</span>${levelHtml(m, have)}
+      <span class="shop-what">${m.price > 0 ? `<span><b>${money(m.price, 'USD')}</b>${S.lastRate ? ` <small>${nw(`≈ ${money(Math.round(m.price * S.lastRate), 'SSP')}`)}</small>` : ''}</span>` : '<span class="muted">No price yet</span>'}</span>
+      <span class="stepper-q"><button type="button" data-act="cartStep" data-id="${esc(m.id)}" data-d="-1" aria-label="One less ${esc(m.name)}" ${n ? '' : 'disabled'}>${ico('minus')}</button><input data-cart="${esc(m.id)}" inputmode="decimal" value="${n || ''}" placeholder="0" aria-label="How many ${esc(m.name)}"><button type="button" data-act="cartStep" data-id="${esc(m.id)}" data-d="1" aria-label="One more ${esc(m.name)}" ${m.price > 0 ? '' : 'disabled'}>${ico('plus')}</button></span></div>`; }).join('')}</div>${list.length > 60 ? `<p class="muted center">${list.length - 60} more: search for them by name or code.</p>` : ''}`
+    : empty(words.length ? 'Nothing matches' : 'The basket is empty', words.length ? 'Try fewer words, or only the code.' : 'Add items with the + beside them.')}`;
 }
-const cartBar = () => { const n = cartLines().length; return n ? `<span>🛒 <b>${n}</b> item${n === 1 ? '' : 's'} · <b>${money(cartTotal(), 'USD')}</b></span><button class="btn in" data-act="checkout">Check out →</button>` : '<span class="muted">🛒 Add something to sell</span>'; };
+const cartBar = () => { const n = cartLines().length; return n ? `<button type="button" class="cart-sum" data-act="shopCat" data-v="${IN_BASKET}"><b>${money(cartTotal(), 'USD')}</b><small>${n} item${n === 1 ? '' : 's'} in the basket</small></button><button class="btn primary" data-act="checkout">Check out</button>` : `<span class="muted">${ico('cart')} The basket is empty</span>`; };
 function cartSet(id, n) {
   const m = itemOf(id), have = (book()[id] || { qty: 0 }).qty;
   if (!m) return;
@@ -69,7 +76,7 @@ function cartSet(id, n) {
 }
 function checkout(type = 'invoice') {
   const lines = cartLines().map(([m, qty]) => { const it = itemOf(m); return { m, t: it.name, unit: it.unit, qty, price: it.price }; });
-  if (!lines.length) return toast('The cart is empty');
+  if (!lines.length) return toast('The basket is empty');
   invoiceForm(type, null, '', lines);
 }
 
@@ -77,9 +84,21 @@ function checkout(type = 'invoice') {
 let stockQ = '', stockCat = '', stockTab = 'stock', stockMonth = today().slice(0, 7);
 // an item's category: the one an admin gave it, else the one its name says (rebar → Structure & civil), like the buying list
 const catOfItem = m => m.cat || guessCat(m.name);
-const CAT_ICON = { 'Structure & civil': '🧱', Finishes: '🟫', 'Doors & windows': '🚪', Lighting: '💡', 'Electrical & solar': '⚡', 'Home automation & security': '📡', 'Plumbing & sanitary': '🚿',
-  Kitchen: '🍳', 'Electronics & appliances': '📺', 'Furniture & décor': '🛋️', 'Machinery & vehicles': '🚜', 'Tools & hardware': '🔧', 'Office & IT': '💻', 'Goods for trading': '🏷️', Steel: '🏗️', Other: '📦' };
-const catIcon = c => CAT_ICON[c] || '📦';
+Object.assign(ICON, { // the warehouse's own, for its categories (ui.js has the rest)
+  beam: '<path d="M6 4.5h12v3.2h-4.2v8.6H18v3.2H6v-3.2h4.2V7.7H6z"/>',
+  tiles: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7zM4 8.5 8.5 4M13 17.5l4.5-4.5"/>',
+  pot: '<path d="M5 10.5h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3zM2.8 12.8H5M19 12.8h2.2M9.5 7.6c-.8-1.2.8-1.8 0-3.1M14.5 7.6c-.8-1.2.8-1.8 0-3.1"/>',
+  plug: '<path d="M9 3.5V8M15 3.5V8M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5v4"/>',
+});
+const CAT_ICON = { 'Structure & civil': 'brick', Finishes: 'tiles', 'Doors & windows': 'door', Lighting: 'bulb', 'Electrical & solar': 'bolt', 'Home automation & security': 'dish', 'Plumbing & sanitary': 'tap',
+  Kitchen: 'pot', 'Electronics & appliances': 'plug', 'Furniture & décor': 'sofa', 'Machinery & vehicles': 'truck', 'Tools & hardware': 'tool', 'Office & IT': 'computer', 'Goods for trading': 'tag', Steel: 'beam', Other: 'box' };
+const catIcon = c => ico(CAT_ICON[c] || 'box');
+// how much of an item there is, said the same on its card, its page and in the shop: never by colour alone
+const isLow = (m, q) => m.min > 0 && q <= m.min;
+const stockLevel = (m, q) => (q < 0 ? ['bad', 'warn', `${plain(-q)} ${m.unit} below zero`] : !q ? ['bad', 'no', 'None left'] : isLow(m, q) ? ['warn', 'down', `Low: ${plain(q)} ${m.unit}`] : ['', '', `${plain(q)} ${m.unit}`]);
+const stateTag = (tone, icon, text) => `<span class="state ${tone}">${icon ? ico(icon) : ''}${esc(text)}</span>`; // a state in this area: an icon and words, its colour only as a third sign
+const levelHtml = (m, q) => stateTag(...stockLevel(m, q));
+const RUNNING_LOW = 'Running low'; // opened from the strip like a category: every item at or under its reorder level
 function goStock(section, cat) {
   closeAll(); tab = 'stock';
   if (section) stockTab = section;
@@ -88,55 +107,58 @@ function goStock(section, cat) {
 }
 const stockSheet = () => goStock('stock');
 function viewStock() {
-  const admin = seesCost(), b = book(), list = items(), wait = awaitingDelivery(S.invoices, S.deliveries);
-  const low = list.filter(m => m.min > 0 && (b[m.id] ? b[m.id].qty : 0) <= m.min).length, toSendN = Object.keys(wait).length, onWay = live(S.deliveries).filter(d => d.status === 'out').length;
-  const atCost = list.reduce((t, m) => t + Math.max(0, b[m.id] ? b[m.id].value : 0), 0), atPrice = list.reduce((t, m) => t + Math.round(Math.max(0, b[m.id] ? b[m.id].qty : 0) * (m.price || 0) * 100), 0);
-  const tile = (n, label, tone = '', act = '') => `<${act ? `button type="button" data-act="${act}"` : 'div'} class="wh-stat ${tone}"><b>${n}</b><small>${label}</small></${act ? 'button' : 'div'}>`;
+  const admin = seesCost(), b = book(), list = items(), q = m => (b[m.id] ? b[m.id].qty : 0), check = admin ? pricesToCheck().length : 0;
+  const low = list.filter(m => isLow(m, q(m))).length, toSendN = Object.keys(awaitingDelivery(S.invoices, S.deliveries)).length, onWay = live(S.deliveries).filter(d => d.status === 'out').length;
+  const atCost = list.reduce((t, m) => t + Math.max(0, b[m.id] ? b[m.id].value : 0), 0), atPrice = list.reduce((t, m) => t + Math.round(Math.max(0, q(m)) * (m.price || 0) * 100), 0);
+  // a number is quiet until something is to be done about it; then it is marked, and opens what it counts
+  const cell = (n, label, act, v = '') => `<${n && act ? `button type="button" data-act="${act}" data-v="${v}"` : 'div'} class="wh-n${n && act ? ' hot' : ''}"><b>${plain(n)}</b><span>${label}</span></${n && act ? 'button' : 'div'}>`;
+  const act = (a, icon, label, kind = 'ghost') => `<button class="btn ${kind}" data-act="${a}">${ico(icon)}<span>${label}</span></button>`, count = `${plain(list.length)} item${list.length === 1 ? '' : 's'}`;
   if (stockTab === 'report' && !admin) stockTab = 'stock';
-  return `${approvalsBanner()}${stockScriptNote()}
-    <section class="wh-hero">
-      ${admin ? `<div class="wh-worth"><small>Stock worth</small><b>${money(atCost / 100, 'USD')}</b><span>at landed cost · ${money(atPrice / 100, 'USD')} at selling prices</span></div>` : ''}
-      <div class="wh-stats">${tile(list.length, `item${list.length === 1 ? '' : 's'}`)}${tile(low, 'running low', low ? 'warn' : '')}${tile(toSendN, 'sold, to send', toSendN ? 'warn' : '', toSendN ? 'stockOutList' : '')}${tile(onWay, 'on the way', onWay ? 'warn' : '', onWay ? 'stockOutList' : '')}${admin && pricesToCheck().length ? tile(pricesToCheck().length, 'prices to check', 'bad', 'prices') : ''}</div>
-    </section>
-    <div class="wh-actions">${admin ? '<button class="btn primary" data-act="receiveForm">🚢 Goods received</button>' : ''}<button class="btn in" data-act="sellStock">🧾 Sell</button>
-      <button class="btn ghost" data-act="outForm">➖ Goods out</button><button class="btn ghost" data-act="countSheet">📋 Count</button></div>
-    <div class="seg wh-seg" role="tablist">${[['stock', '📦', 'Stock'], ['in', '🚢', 'Received'], ['out', '🚚', 'Out'], ...(admin ? [['report', '📈', 'Report']] : [])]
-      .map(([v, i, t]) => `<button type="button" role="tab" data-act="stockTab" data-v="${v}" class="${stockTab === v ? 'on' : ''}" aria-selected="${stockTab === v}"><span aria-hidden="true">${i}</span>${t}</button>`).join('')}</div>
-    ${{ stock: stockBody, in: receivedBody, out: outBody, report: reportBody }[stockTab]()}`;
+  const top = `<section class="wh-top${admin && list.length ? '' : ' plain'}">
+      ${admin && list.length ? `<div class="balance wh-worth"><span class="lbl">Stock worth, at landed cost</span><b class="big">${money(atCost / 100, 'USD')}</b><span class="wh-sub">${count} · ${nw(`${money(atPrice / 100, 'USD')} at selling prices`)}</span></div>` : ''}
+      ${list.length ? `<div class="wh-strip" aria-label="What needs doing">${admin ? '' : cell(list.length, `item${list.length === 1 ? '' : 's'}`)}${cell(low, 'low', 'stockCat', RUNNING_LOW)}${cell(toSendN, 'to send', 'stockOutList')}${cell(onWay, 'on the way', 'stockOutList')}${admin ? cell(check, 'prices to check', 'prices') : ''}</div>
+      <div class="wh-actions">${act('sellStock', 'cart', 'Sell from stock', 'primary')}${admin ? act('receiveForm', 'get', 'Goods received') : ''}${act('outForm', 'send', 'Goods out')}${act('countSheet', 'list', 'Count')}</div>`
+    : admin ? `<div class="wh-actions">${act('receiveForm', 'get', 'Goods received', 'primary')}</div>` : ''}
+    </section>`;
+  const first = { stock: stockCat ? '' : top, in: admin ? act('receiveForm', 'get', 'Goods received', 'primary wh-first') : '', out: list.length ? act('outForm', 'send', 'Goods out', 'primary wh-first') : '', report: '' };
+  return `<div class="banners">${approvalsBanner()}</div>${stockScriptNote()}
+    <div class="seg wh-seg" role="tablist" aria-label="Warehouse">${[['stock', 'Stock'], ['in', 'Received'], ['out', 'Out'], ...(admin ? [['report', 'Report']] : [])]
+      .map(([v, t]) => `<button type="button" role="tab" data-act="stockTab" data-v="${v}" class="${stockTab === v ? 'on' : ''}" aria-selected="${stockTab === v}">${t}</button>`).join('')}</div>
+    ${first[stockTab]}${{ stock: stockBody, in: receivedBody, out: outBody, report: reportBody }[stockTab]()}`;
 }
 // Stock: the categories as tiles (with a photo of one of their items); a tile opens its items as cards; the search finds any item
+const searchBox = (name, label, value = '', more = '') => `<label class="find-box">${ico('search')}<input name="${name}" type="search" placeholder="${label}" value="${esc(value)}" autocomplete="off" autocapitalize="off" enterkeyhint="search" aria-label="${label}" ${more}></label>`;
+const toolRow = (act, icon, title, text) => `<button class="row" data-act="${act}"><span class="dot">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${title}</span></span><span class="s">${text}</span></span></button>`;
 function stockBody() {
   const list = items(), b = book();
-  if (!list.length) return empty('Nothing in the warehouse yet', seesCost() ? 'Tap <b>Goods received</b> when an import arrives: its items are made as you type them, each put in its category by its name.' : 'An admin enters goods as they arrive.');
-  return `<form data-form="stockFilter" class="qadd wh-search"><input name="q" placeholder="🔍 Find an item, a code or a shelf" value="${esc(stockQ)}" autocomplete="off" aria-label="Find an item"></form>
+  if (!list.length) return empty('Nothing in the warehouse yet', seesCost() ? 'Enter an import when it arrives: its items are made as you type them, each in its category.<br><button class="link" data-act="itemForm">Or add one item by itself</button>' : 'Items appear here once an admin enters the first goods.');
+  return `<form data-form="stockFilter">${searchBox('q', 'Item, code or shelf', stockQ)}</form>
     <div id="stockList">${stockResults(list, b)}</div>
-    ${seesCost() ? '<div class="two" style="margin-top:14px"><button class="btn ghost" data-act="itemForm">＋ New stock item</button><button class="btn ghost" data-act="prices">💲 Selling prices</button></div>' : ''}
-    <div class="two" style="margin-top:10px"><button class="btn ghost" data-act="stockPdf">📄 Stock list (PDF)</button><button class="btn ghost" data-act="countPdf">🖨 Count sheet</button></div>`;
+    <h2 class="subh">Lists and prices</h2>
+    <div class="card list wh-tools">${seesCost() ? toolRow('itemForm', 'plus', 'New stock item', 'Before any of it has arrived') + toolRow('prices', 'tag', 'Selling prices', 'Set them, and see which to raise') : ''}${toolRow('stockPdf', 'doc', 'Stock list', 'PDF to send or print')}${toolRow('countPdf', 'print', 'Count sheet', 'PDF to fill in by hand')}</div>`;
 }
 function stockResults(list, b) {
-  const q = stockQ.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  const words = stockQ.trim().toLowerCase().split(/\s+/).filter(Boolean), qty = m => (b[m.id] ? b[m.id].qty : 0), some = n => `${n} item${n === 1 ? '' : 's'}`;
   if (words.length) {
     const found = list.filter(m => words.every(w => [m.name, m.code, m.bin, catOfItem(m)].some(v => String(v || '').toLowerCase().includes(w))));
-    return found.length ? `<p class="muted wh-crumb">${found.length} found</p>${itemCards(found, b)}` : '<p class="muted">Nothing matches. Try fewer words.</p>';
+    return found.length ? `<p class="muted wh-found">${found.length} found</p>${itemCards(found, b)}` : empty('Nothing matches', 'Try fewer words, or only the code.');
   }
   const cats = [...new Set(list.map(catOfItem))].sort((x, y) => (x === 'Other') - (y === 'Other') || x.localeCompare(y));
-  if (stockCat && cats.includes(stockCat)) {
-    const inCat = list.filter(m => catOfItem(m) === stockCat);
-    return `<button type="button" class="chip wh-crumb" data-act="stockCat" data-v="">‹ All categories</button><h2 class="wh-cat-title">${catIcon(stockCat)} ${esc(stockCat)} <small>${inCat.length}</small></h2>${itemCards(inCat, b)}`;
+  if (stockCat && (stockCat === RUNNING_LOW || cats.includes(stockCat))) {
+    const inCat = list.filter(m => (stockCat === RUNNING_LOW ? isLow(m, qty(m)) : catOfItem(m) === stockCat));
+    return `<div class="wh-cat-head"><button type="button" class="chip" data-act="stockCat" data-v="">‹ All categories</button><h2 class="sec">${esc(stockCat)}</h2><span class="muted">${some(inCat.length)}</span></div>${itemCards(inCat, b)}`;
   }
   return `<div class="wh-cats">${cats.map(c => {
-    const inCat = list.filter(m => catOfItem(m) === c), pic = inCat.map(m => latestFile(m.id, 'photo')).find(Boolean), low = inCat.filter(m => m.min > 0 && (b[m.id] ? b[m.id].qty : 0) <= m.min).length;
-    return `<button type="button" class="wh-cat" data-act="stockCat" data-v="${esc(c)}"><span class="wh-cat-pic" ${pic ? `data-photo="${esc(pic.id)}"` : ''}>${catIcon(c)}</span>
-      <span class="wh-cat-name">${esc(c)}</span><small>${inCat.length} item${inCat.length === 1 ? '' : 's'}${low ? ` · <b class="out-c">${low} low</b>` : ''}</small></button>`;
+    const inCat = list.filter(m => catOfItem(m) === c), pic = inCat.map(m => latestFile(m.id, 'photo')).find(Boolean), low = inCat.filter(m => isLow(m, qty(m))).length;
+    return `<button type="button" class="wh-cat" data-act="stockCat" data-v="${esc(c)}"><span class="wh-pic" ${pic ? `data-photo="${esc(pic.id)}"` : ''}>${catIcon(c)}</span>
+      <span class="wh-name">${esc(c)}</span><small>${some(inCat.length)}${low ? ` · <span class="warn-c nw">${ico('down')} ${low} low</span>` : ''}</small></button>`;
   }).join('')}</div>`;
 }
 function itemCards(list, b) {
   return `<div class="wh-items">${list.map(m => {
-    const s = b[m.id] || { qty: 0, avg: 0 }, low = m.min > 0 && s.qty <= m.min, pic = latestFile(m.id, 'photo');
-    return `<button type="button" class="wh-item" data-act="openItem" data-id="${esc(m.id)}"><span class="wh-item-pic" ${pic ? `data-photo="${esc(pic.id)}"` : ''}>${catIcon(catOfItem(m))}</span>
-      <span class="wh-item-name">${esc(m.name)}</span>${m.code ? `<small class="muted">${esc(m.code)}</small>` : ''}
-      <span class="wh-item-foot"><b class="${s.short ? 'out-c' : low ? 'warn-c' : ''}">${plain(s.qty)} <small>${esc(m.unit)}</small></b><span>${m.price > 0 ? money(m.price, 'USD') : '—'}</span></span>
-      ${low || s.short ? `<i class="tag ${s.short ? 'bad' : 'warn'}">${s.short ? 'Below zero' : 'Low'}</i>` : ''}</button>`;
+    const pic = latestFile(m.id, 'photo');
+    return `<button type="button" class="wh-item" data-act="openItem" data-id="${esc(m.id)}"><span class="wh-pic" ${pic ? `data-photo="${esc(pic.id)}"` : ''}>${catIcon(catOfItem(m))}</span>
+      <span class="wh-name">${esc(m.name)}</span><span class="wh-price">${m.price > 0 ? `<b>${money(m.price, 'USD')}</b>` : '<span class="muted">No price yet</span>'}</span>${levelHtml(m, b[m.id] ? b[m.id].qty : 0)}</button>`;
   }).join('')}</div>`;
 }
 function filterStock(f) { stockQ = f.elements.q.value; $('#stockList').innerHTML = stockResults(items(), book()); loadThumbs(); }
@@ -148,22 +170,23 @@ function itemDetail(id) {
   const s = book()[id] || { qty: 0, avg: 0, value: 0, moves: [], sold: 0, revenue: 0, cogs: 0 }, admin = seesCost(), wait = awaitingDelivery(S.invoices, S.deliveries)[id] || 0;
   const markup = m.markup === undefined ? DEFAULT_MARKUP : m.markup, suggest = s.avg ? suggestPrice(s.avg, markup) : 0;
   const what = mv => mv.kind === 'in' ? 'Received' : mv.kind === 'sale' ? `Sold${(invOf(mv.ref) || {}).no ? ' · ' + invOf(mv.ref).no : ''}` : (OUT_KIND[mv.kind] || [mv.kind])[0];
-  const pic = latestFile(id, 'photo');
+  const pic = latestFile(id, 'photo'), [tone, icon] = stockLevel(m, s.qty);
   openSheet(`${head(m.name, 'stock', [m.code, catOfItem(m)].filter(Boolean).join(' · '))}
-    ${pic ? `<div class="wh-hero-pic" data-photo="${esc(pic.id)}"></div>` : ''}
-    <div class="dbig${s.short ? ' out' : ''}">${plain(s.qty)} <small style="font-size:.45em">${esc(m.unit)}</small></div>
-    <p class="note">Sells for <b>${priceText(m)}</b> each.${admin && s.avg ? `<br>Landed cost <b>${usd4(s.avg)}</b> each (average) · with ${plain(markup)} % on top, rounded up: <b>${money(suggest, 'USD')}</b>.<br>In stock worth ${money(s.value / 100, 'USD')} at cost.` : ''}</p>
-    ${admin && suggest && suggest > (m.price || 0) + 0.004 ? `<p class="note">⚠️ The price is below the landed cost + ${plain(markup)} %. <button class="link" data-act="setPrice" data-id="${esc(id)}" data-price="${suggest}">Sell for ${money(suggest, 'USD')} instead 🔒</button></p>` : ''}
-    ${wait ? `<p class="note">🚚 ${plain(wait)} ${esc(m.unit)} are sold but still here, waiting for their delivery note.</p>` : ''}
-    <div class="two"><button class="btn in" data-act="sellStock" data-id="${esc(id)}">🧾 Sell</button><button class="btn ghost" data-act="outForm" data-id="${esc(id)}">➖ Goods out</button>${admin ? `<button class="btn ghost" data-act="itemForm" data-id="${esc(id)}">✏️ Edit 🔒</button>` : ''}</div>
-    <dl class="facts" style="margin-top:16px">${[['Unit', m.unit], ['Shelf / place', m.bin], ['Reorder at', m.min ? `${plain(m.min)} ${m.unit}` : ''], ['Sold so far', s.sold ? `${plain(s.sold)} ${m.unit}` : ''],
-      ...(admin && s.sold ? [['Earned on them', `${money(s.revenue / 100, 'USD')} for goods that cost ${money(s.cogs / 100, 'USD')} — ${money((s.revenue - s.cogs) / 100, 'USD')} profit`]] : []), ['Note', m.note]]
-      .filter(x => x[1]).map(([a, v]) => `<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    ${pic ? `<div class="wh-pic it-pic" data-photo="${esc(pic.id)}"></div>` : ''}
+    <div class="it-top"><div class="dbig">${plain(s.qty)} <small>${esc(m.unit)}</small></div>${tone ? stateTag(tone, icon, s.qty < 0 ? 'Below zero: more went out than came in' : s.qty ? `Low: reorder at ${plain(m.min)}` : 'None left') : ''}
+      ${wait ? stateTag('warn', 'truck', `${plain(wait)} sold, still to be sent`) : ''}</div>
+    ${facts([['Sells for, each', priceText(m), 'nb'], ...(admin && s.avg ? [['Average landed cost, each', usd4(s.avg), 'nb'], [`With ${plain(markup)} % on top, rounded up`, money(suggest, 'USD'), 'nb'], ['Worth at landed cost', money(s.value / 100, 'USD'), 'nb']] : [])])}
+    ${admin && suggest && suggest > (m.price || 0) + 0.004 ? `<div class="note warn act-note"><span>${ico('warn')} The price is below the landed cost + ${plain(markup)} %.</span><button class="btn small ghost" data-act="setPrice" data-id="${esc(id)}" data-price="${suggest}">Sell for ${money(suggest, 'USD')}</button></div>` : ''}
+    <button class="btn primary" data-act="sellStock" data-id="${esc(id)}">${ico('cart')} Sell</button>
+    <div class="two gap"><button class="btn ghost" data-act="outForm" data-id="${esc(id)}">${ico('send')} Goods out</button>${admin ? `<button class="btn ghost" data-act="itemForm" data-id="${esc(id)}">${ico('pen')} Edit</button>` : ''}</div>
+    ${facts([['Shelf / place', m.bin], ['Unit', m.unit], ['Reorder at', m.min ? `${plain(m.min)} ${m.unit}` : ''], ['Sold so far', s.sold ? `${plain(s.sold)} ${m.unit}` : ''],
+      ...(admin && s.sold ? [['Earned on them', `${money((s.revenue - s.cogs) / 100, 'USD')} (${money(s.revenue / 100, 'USD')} for goods that cost ${money(s.cogs / 100, 'USD')})`]] : []), ['Note', m.note]])}
     <h3 class="subh">Every move (${s.moves.length})</h3>
-    ${s.moves.length ? `<div class="card list inset">${[...s.moves].reverse().slice(0, 80).map(mv => `<button class="mrow" data-act="openMove" data-kind="${mv.kind}" data-id="${esc(mv.ref)}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer;font:inherit">
-      <span>${esc(fmtDate(mv.date))} · ${esc(what(mv))}</span><span class="muted">${admin ? usd4(mv.kind === 'in' ? mv.cost : mv.avg) + ' · ' : ''}left ${plain(mv.bal)}</span><b class="${mv.qty < 0 ? 'out-c' : 'in-c'}">${mv.qty > 0 ? '+' : '−'}${plain(Math.abs(mv.qty))}</b></button>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}
-    <div class="two" style="margin-top:12px">${attachButton(id, latestFile(id, 'photo') ? '📷 Another photo' : '📷 Add a photo', 'photo', 'image/*')}
-      <a class="btn ghost" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">🔍 Find a photo online</a></div>
+    ${s.moves.length ? `<div class="card list inset">${[...s.moves].reverse().slice(0, 80).map(mv => `<button class="mrow" data-act="openMove" data-kind="${mv.kind}" data-id="${esc(mv.ref)}">
+      <span>${esc(what(mv))}</span><span class="muted">${esc(fmtDate(mv.date))} · ${admin ? usd4(mv.kind === 'in' ? mv.cost : mv.avg) + ' each · ' : ''}left ${plain(mv.bal)}</span><b class="${mv.qty < 0 ? '' : 'in-c'}">${mv.qty > 0 ? '+' : '−'}${plain(Math.abs(mv.qty))}</b></button>`).join('')}</div>` : '<p class="muted">Nothing has come in or gone out yet.</p>'}
+    <h3 class="subh">Photo</h3>
+    <div class="two">${attachButton(id, `${ico('camera')} ${pic ? 'Another photo' : 'Add a photo'}`, 'photo', 'image/*')}
+      <a class="btn ghost" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(m.name)}" target="_blank" rel="noopener">${ico('search')} Find online</a></div>
     <p class="muted center">Online: press on a picture you like and save it, then come back and tap Add a photo.</p>
     ${filesBlock(id)}`);
   comeBack(() => itemDetail(id));
@@ -177,8 +200,8 @@ function openMove(b) {
 }
 
 async function itemForm(id) {
+  if (!seesCost() || !await unlock(id ? 'Enter the password to change this item.' : 'Enter the password to add a stock item.')) return;
   const old = id && itemOf(id);
-  if (!seesCost() || !await unlock(old ? 'Enter the password to change this item.' : 'Enter the password to add a stock item.')) return;
   const d = old || { unit: 'pcs', markup: DEFAULT_MARKUP };
   openSheet(`${head(old ? 'Edit stock item' : 'New stock item', 'stock', old ? old.id : '')}
     <form data-form="item" data-id="${esc(old ? old.id : '')}">
@@ -188,9 +211,9 @@ async function itemForm(id) {
       <label class="fld"><span>Category</span><input name="cat" list="dl-cat" value="${esc(d.cat || '')}" maxlength="60" placeholder="e.g. Steel" autocomplete="off"></label>
       <div class="two"><label class="fld"><span>Shelf / place <em>(optional)</em></span><input name="bin" value="${esc(d.bin || '')}" maxlength="40" placeholder="e.g. Yard A" autocomplete="off"></label>
         <label class="fld"><span>Reorder at <em>(optional)</em></span><input name="min" inputmode="decimal" value="${esc(d.min || '')}" placeholder="e.g. 50" autocomplete="off"></label></div>
-      <label class="fld"><span>Sells for, in US dollars, each <em>(only admins set it; it never changes by itself)</em></span><input name="price" inputmode="decimal" value="${esc(d.price || '')}" placeholder="${suggestFor(d) || 'set when goods come in'}" autocomplete="off">
-        ${suggestFor(d) ? `<small class="muted">Landed cost ${usd4(book()[d.id].avg)} + markup, rounded up: <button type="button" class="link" data-act="useSuggest" data-price="${suggestFor(d)}">use ${money(suggestFor(d), 'USD')}</button></small>` : ''}</label>
-      <label class="fld"><span>Markup for the suggested price, % <em>(admins only see it)</em></span><input name="markup" inputmode="decimal" value="${esc(d.markup === undefined ? DEFAULT_MARKUP : d.markup)}" autocomplete="off"></label>
+      <label class="fld"><span>Sells for, each, in US dollars</span><input name="price" inputmode="decimal" value="${esc(d.price || '')}" placeholder="${suggestFor(d) || 'set when goods come in'}" autocomplete="off">
+        <small class="muted under">Only admins set it; it never changes by itself.${suggestFor(d) ? ` Landed cost ${usd4(book()[d.id].avg)} + markup, rounded up: <button type="button" class="link" data-act="useSuggest" data-price="${suggestFor(d)}">use ${money(suggestFor(d), 'USD')}</button>` : ''}</small></label>
+      <label class="fld"><span>Markup for the suggested price, % <em>(only admins see it)</em></span><input name="markup" inputmode="decimal" value="${esc(d.markup === undefined ? DEFAULT_MARKUP : d.markup)}" autocomplete="off"></label>
       ${textField('note', 'Note', '', d.note || '', false)}
       <p class="err"></p>
       <button class="btn primary">${old ? 'Save changes' : 'Add the item'}</button>
@@ -244,8 +267,12 @@ function firstPrices(ids, by) {
 // items whose price is now below their landed cost + markup (a dearer import came in): for the admins to look at
 const pricesToCheck = () => live(S.stock).filter(m => m.price > 0 && suggestFor(m) > m.price + 0.004);
 async function setPrice(id, price, all, back) {
-  const list = all ? pricesToCheck().map(m => [m, suggestFor(m)]) : [[itemOf(id), +price]];
+  const wanted = () => (all ? pricesToCheck().map(m => [m, suggestFor(m)]) : [[itemOf(id), +price]]), seen = l => JSON.stringify(l.map(([m, p]) => [m && m.id, m && m.price, p]));
+  let list = wanted();
+  const was = seen(list);
   if (!seesCost() || !list.length || !list.every(([m, p]) => m && p > 0) || !await unlock('Enter the password to change selling prices.')) return;
+  list = wanted();
+  if (seen(list) !== was) { await say('A price changed on another phone meanwhile. Look at the prices again.'); return pricesSheet(); }
   const by = myName() || S.lastBy || '', to = new Map(list.map(([m, p]) => [m.id, p]));
   update({ stock: S.stock.map(m => (to.has(m.id) ? { ...m, price: to.get(m.id), ...(m.price > 0 ? { prev: { price: m.price, until: today() } } : {}), editedAt: stampSec(), editedBy: by } : m)),
     log: logWith([['Prices', '—', `Selling prices set: ${list.map(([m, p]) => `${m.name} ${money(p, 'USD')} (was ${money(m.price || 0, 'USD')})`).join('; ')}`]], by) });
@@ -255,68 +282,68 @@ async function setPrice(id, price, all, back) {
 function pricesSheet() {
   if (!seesCost()) return;
   const check = pricesToCheck(), rest = items().filter(m => !check.includes(m));
-  const row = m => { const s = book()[m.id] || { avg: 0 }, sug = suggestFor(m); return `<div class="mrow"><span>${esc(m.name)}<br><small class="muted">${s.avg ? `landed ${usd4(s.avg)} · +${plain(m.markup === undefined ? DEFAULT_MARKUP : m.markup)} % → ${money(sug, 'USD')}` : 'no cost yet'}</small></span>
-    <span>${sug && Math.abs(sug - (m.price || 0)) > 0.004 ? `<button class="btn small ghost" data-act="setPrice" data-back="prices" data-id="${esc(m.id)}" data-price="${sug}">${money(sug, 'USD')}</button>` : ''}</span><b>${m.price ? money(m.price, 'USD') : '—'}</b></div>`; };
+  const row = m => { const s = book()[m.id] || { avg: 0 }, sug = suggestFor(m); return `<div class="pr-row"><span class="wh-name">${esc(m.name)}</span><b>${m.price ? money(m.price, 'USD') : '—'}</b>
+    <small class="muted">${s.avg ? `Landed ${usd4(s.avg)}, + ${plain(m.markup === undefined ? DEFAULT_MARKUP : m.markup)} % is ${money(sug, 'USD')}` : 'No cost yet'}</small>${sug && Math.abs(sug - (m.price || 0)) > 0.004 ? `<button class="btn small ghost" data-act="setPrice" data-back="prices" data-id="${esc(m.id)}" data-price="${sug}">Set ${money(sug, 'USD')}</button>` : ''}</div>`; };
   openSheet(`${head('Selling prices', 'stock', 'Set by admins; they never change by themselves')}
-    <p class="hint">Office managers see only the price. The suggestion is the landed cost plus the item's markup, rounded up to a clean price — so the markup does not show through.</p>
-    ${check.length ? `<h3 class="subh">To check — the cost went up (${check.length})</h3><div class="card list inset">${check.map(row).join('')}</div><button class="btn primary" data-act="setAllPrices" style="margin-top:10px">Set all ${check.length} to the suggestion 🔒</button>` : '<p class="note">Every price is at or above its landed cost + markup. ✓</p>'}
-    <h3 class="subh">All prices</h3><div class="card list inset">${rest.map(row).join('') || '<p class="muted pad">None yet.</p>'}</div>`);
+    ${check.length ? `<h3 class="subh">To check: the cost went up (${check.length})</h3><div class="card list inset">${check.map(row).join('')}</div><button class="btn primary gap" data-act="setAllPrices">Set ${check.length === 1 ? 'it' : `all ${check.length}`} to the suggestion</button>` : `<p>${stateTag('ok', 'tick', 'Every price is at or above its landed cost + markup')}</p>`}
+    <h3 class="subh">${check.length ? 'The other prices' : 'All prices'}</h3>${rest.length ? `<div class="card list inset">${rest.map(row).join('')}</div>` : `<p class="muted">${check.length ? 'None.' : 'None yet.'}</p>`}
+    <p class="muted gap">Office managers see only the price. The suggestion is the landed cost plus the item's markup, rounded up to a clean price, so the markup does not show through.</p>`);
   comeBack(pricesSheet);
 }
 
 /* ---------- goods received: an import, every cost in its currency, the landed cost of one ---------- */
-const recvLine = (l = {}) => `<div class="rline">
-  <select name="m" aria-label="Item">${itemOptions(l.m, `<option value="__new" ${l.m === '__new' ? 'selected' : ''}>＋ A new item…</option>`)}</select>
-  <div class="rnew" ${l.m === '__new' ? '' : 'hidden'}><input name="nname" placeholder="New item — e.g. Rebar 12 mm × 12 m" value="${esc(l.nname || '')}" maxlength="160" autocomplete="off" aria-label="New item's name"><input name="nunit" list="dl-unit" placeholder="Unit" value="${esc(l.nunit || 'pcs')}" maxlength="20" autocomplete="off" aria-label="Unit"></div>
+const delLine = (act, what) => `<button type="button" class="x" data-act="${act}" aria-label="Remove this ${what}">×</button>`;
+const recvLine = (l = {}) => `<div class="rline"><div class="ln-top"><select name="m" aria-label="Item">${itemOptions(l.m, `<option value="__new" ${l.m === '__new' ? 'selected' : ''}>A new item…</option>`)}</select>${delLine('delRecvLine', 'line')}</div>
+  <div class="rnew" ${l.m === '__new' ? '' : 'hidden'}><label><span>New item</span><input name="nname" placeholder="e.g. Rebar 12 mm × 12 m" value="${esc(l.nname || '')}" maxlength="160" autocomplete="off"></label><label><span>Unit</span><input name="nunit" list="dl-unit" value="${esc(l.nunit || 'pcs')}" maxlength="20" autocomplete="off"></label></div>
   <div class="rnums"><label><span>How many</span><input name="qty" inputmode="decimal" value="${esc(l.qty ?? '')}" autocomplete="off"></label>
-    <label><span>Amount on their invoice</span><input name="amt" inputmode="decimal" value="${esc(l.amt ?? '')}" autocomplete="off"></label>
-    <label><span>Weight</span><input name="kg" inputmode="decimal" value="${esc(l.w ?? '')}" autocomplete="off"></label>
-    <button type="button" class="x" data-act="delRecvLine" aria-label="Remove this line">×</button></div>
+    <label><span>Line total</span><input name="amt" inputmode="decimal" value="${esc(l.amt ?? '')}" autocomplete="off"></label>
+    <label><span>Weight<span class="wu"></span></span><input name="kg" inputmode="decimal" value="${esc(l.w ?? '')}" autocomplete="off"></label></div>
   <small class="muted rhint"></small></div>`;
-const costLine = (c = {}) => `<div class="cline">
-  <div class="cnums"><select name="ct" aria-label="What the cost was for">${COST_TYPES.map(([k, n]) => `<option value="${k}" ${k === (c.t || 'freight') ? 'selected' : ''}>${n}</option>`).join('')}</select>
-    <input name="cwhat" placeholder="Detail (optional) — e.g. truck Kampala → Juba" value="${esc(c.what || '')}" maxlength="120" autocomplete="off" aria-label="Detail"></div>
-  <div class="cnums"><input name="camt" inputmode="decimal" placeholder="Amount" value="${esc(c.amt ?? '')}" autocomplete="off" aria-label="Amount">
-    <select name="ccur" aria-label="Currency">${BUY_CURS.map(k => `<option ${k === (c.cur || 'USD') ? 'selected' : ''}>${k}</option>`).join('')}</select>
-    <input name="crate" inputmode="decimal" placeholder="1 USD =" value="${esc(c.rate || (c.cur && c.cur !== 'USD' ? '' : ''))}" autocomplete="off" aria-label="How many made 1 US dollar that day" ${(c.cur || 'USD') === 'USD' ? 'hidden' : ''}>
-    <button type="button" class="x" data-act="delCostLine" aria-label="Remove this cost">×</button></div>
-  <div class="cnums"><select name="csplit" aria-label="How it is spread">${Object.entries(SPLIT_NAME).map(([k, n]) => `<option value="${k}" ${k === (c.split || 'kg') ? 'selected' : ''}>Spread ${n}</option>`).join('')}</select>
-    <select name="cpay" aria-label="In Accounts">${paysOf(c).length > 1 ? `<option value="__kept" selected>🔗 ${paysOf(c).length} payments linked (change them on the import's page)</option>` : ''}${payOptions(paysOf(c).length > 1 ? '' : c.pay)}</select>
-    <input type="hidden" name="ckept" value="${esc(paysOf(c).join(' '))}"></div>
-  <small class="muted chint"></small></div>`;
+const costLine = (c = {}) => `<div class="cline"><div class="ln-top"><select name="ct" aria-label="What the cost was for">${COST_TYPES.map(([k, n]) => `<option value="${k}" ${k === (c.t || 'freight') ? 'selected' : ''}>${n}</option>`).join('')}</select>${delLine('delCostLine', 'cost')}</div>
+  <div class="cnums"><label><span>Amount</span><input name="camt" inputmode="decimal" value="${esc(c.amt ?? '')}" autocomplete="off"></label>
+    <label><span>In</span><select name="ccur">${BUY_CURS.map(k => `<option ${k === (c.cur || 'USD') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label ${(c.cur || 'USD') === 'USD' ? 'hidden' : ''}><span>1 USD =</span><input name="crate" inputmode="decimal" value="${esc(c.rate || '')}" autocomplete="off" aria-label="How many made 1 US dollar that day"></label></div>
+  <small class="muted chint"></small>
+  <label><span>Detail (optional)</span><input name="cwhat" placeholder="e.g. truck Kampala to Juba" value="${esc(c.what || '')}" maxlength="120" autocomplete="off"></label>
+  <div class="ln-two"><label><span>Spread over the goods</span><select name="csplit">${Object.entries(SPLIT_NAME).map(([k, n]) => `<option value="${k}" ${k === (c.split || 'kg') ? 'selected' : ''}>${n[0].toUpperCase()}${n.slice(1)}</option>`).join('')}</select></label>
+    <label><span>Its payment</span><select name="cpay">${paysOf(c).length > 1 ? `<option value="__kept" selected>${paysOf(c).length} payments linked (change them on the import's page)</option>` : ''}${payOptions(paysOf(c).length > 1 ? '' : c.pay)}</select></label></div>
+  <input type="hidden" name="ckept" value="${esc(paysOf(c).join(' '))}"></div>`;
 // a cost's payment in Accounts: not there, add it now (cash or bank), or one already entered (so nothing is typed twice)
 function payOptions(sel) {
   const recent = live(S.expenses).filter(e => !e.worker && !e.regular && e.at >= plusDays(today(), -150)).sort((a, b) => byAt(b, a)).slice(0, 60), kept = sel && S.expenses.find(e => e.id === sel && !e.deleted);
   if (kept && !recent.includes(kept)) recent.unshift(kept);
-  return `<option value="">Not in Accounts</option><option value="cash" ${sel === 'cash' ? 'selected' : ''}>＋ Add to Accounts: paid in cash</option><option value="bank" ${sel === 'bank' ? 'selected' : ''}>＋ Add to Accounts: paid from the bank</option>
+  return `<option value="">Not in Accounts</option><option value="cash" ${sel === 'cash' ? 'selected' : ''}>Add to Accounts: paid in cash</option><option value="bank" ${sel === 'bank' ? 'selected' : ''}>Add to Accounts: paid from the bank</option>
     ${recent.length ? `<optgroup label="Already in Accounts">${recent.map(e => `<option value="${esc(e.id)}" ${e.id === sel ? 'selected' : ''}>${esc(`${fmtDate(e.at.slice(0, 10))} · ${money(e.amount, e.cur)} · ${e.paidTo}`)}</option>`).join('')}</optgroup>` : ''}`;
 }
 async function receiveForm(id) {
+  if (!seesCost() || !await unlock(id ? 'Enter the password to change goods received.' : 'Enter the password to enter goods received.')) return;
   const old = id && receiptOf(id);
-  if (!seesCost() || !await unlock(old ? 'Enter the password to change goods received.' : 'Enter the password to enter goods received.')) return;
   const sups = live(S.suppliers).map(u => u.name), d = old || { date: today(), gcur: 'USD', lines: [{}], costs: [{ t: 'freight' }] }, ton = !old || (old.lines.every(l => !l.kg || l.kg >= 100));
   const lines = d.lines.map(l => ({ ...l, w: l.kg ? (ton ? l.kg / 1000 : l.kg) : '' }));
   openSheet(`${head(old ? 'Change goods received' : 'Goods received', 'stock', old ? old.ref || old.id : 'An import, a delivery from a supplier')}
     ${stockScriptNote()}
-    <form data-form="receive" data-id="${esc(old ? old.id : '')}">
+    <form data-form="receive" data-id="${esc(old ? old.id : '')}" data-seen="${esc(old ? receiptSeen(old) : '')}">
       <div class="two"><label class="fld"><span>Arrived on</span><input type="date" name="date" value="${esc(d.date)}" max="${today()}" required></label>
-        <label class="fld"><span>Their invoice / container no.</span><input name="ref" value="${esc(d.ref || '')}" maxlength="60" placeholder="e.g. PI-2026-118" autocomplete="off"></label></div>
+        <label class="fld"><span>Invoice / container no.</span><input name="ref" value="${esc(d.ref || '')}" maxlength="60" placeholder="e.g. PI-2026-118" autocomplete="off"></label></div>
       <div class="two"><label class="fld"><span>Supplier</span><input name="from" list="dl-sup" value="${esc(d.sup ? (live(S.suppliers).find(u => u.id === d.sup) || {}).name || d.from || '' : d.from || '')}" maxlength="80" placeholder="Who sold it" autocomplete="off"></label>
         <label class="fld"><span>From <em>(country)</em></span><input name="origin" value="${esc(d.origin || '')}" maxlength="40" placeholder="e.g. Uganda" autocomplete="off"></label></div>
       <datalist id="dl-sup">${sups.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-      <div class="two"><label class="fld"><span>The supplier's invoice is in</span><select name="gcur">${BUY_CURS.map(k => `<option ${k === (d.gcur || 'USD') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <div class="two"><label class="fld"><span>Invoiced in</span><select name="gcur">${BUY_CURS.map(k => `<option ${k === (d.gcur || 'USD') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label class="fld grate" ${(d.gcur || 'USD') === 'USD' ? 'hidden' : ''}><span>How many made 1 US dollar</span><input name="grate" inputmode="decimal" value="${esc(d.grate || '')}" autocomplete="off"></label></div>
-      <div class="fld"><span>Weights are in</span><div class="curseg"><label><input type="radio" name="wu" value="t" ${ton ? 'checked' : ''}><span><b>Tons</b><small>as on a steel invoice</small></span></label><label><input type="radio" name="wu" value="kg" ${ton ? '' : 'checked'}><span><b>kg</b></span></label></div></div>
-      <h3 class="subh">What came in <small class="muted">— each line as on their invoice; the weight only if costs are spread by weight</small></h3>
+      <h3 class="subh">What came in</h3>
+      <p class="muted ln-hint">Each line as on their invoice. The weight is only needed for costs spread by weight.</p>
+      <div class="fld wu-pick"><span>Weights in</span><div class="segs"><label><input type="radio" name="wu" value="t" ${ton ? 'checked' : ''}><span>Tons</span></label><label><input type="radio" name="wu" value="kg" ${ton ? '' : 'checked'}><span>kg</span></label></div></div>
       <div class="rlines">${lines.map(recvLine).join('')}</div>
-      <button type="button" class="btn small ghost" data-act="addRecvLine">＋ Another line</button>
-      <h3 class="subh">Every other cost <small class="muted">— freight, duty, clearing… each in the money it was paid in, at that day's rate. Already in Accounts? Leave "Not in Accounts" and link it afterwards from the goods received page (it searches every payment)</small></h3>
+      <button type="button" class="btn small ghost" data-act="addRecvLine">${ico('plus')} Another line</button>
+      <h3 class="subh">Every other cost</h3>
+      <p class="muted ln-hint">Freight, duty, clearing… each in the money it was paid in, at that day's rate. If its payment is in Accounts already, leave “Not in Accounts” and link it afterwards on the import's page: it searches every payment.</p>
       <div class="clines">${d.costs.map(costLine).join('')}</div>
-      <button type="button" class="btn small ghost" data-act="addCostLine">＋ Another cost</button>
-      <div class="lc-out card pad" style="margin-top:16px"></div>
+      <button type="button" class="btn small ghost" data-act="addCostLine">${ico('plus')} Another cost</button>
+      <h3 class="subh">What one costs, landed</h3>
+      <div class="lc-out"></div>
       ${textField('note', 'Note', '', d.note || '', false)}
-      <p class="err"></p>
-      <button class="btn primary">${old ? 'Save the changes' : 'Save — the goods are in stock'}</button>
+      <div class="foot"><div class="btotal"><span>Landed</span><b class="lc-total">—</b></div><p class="err"></p>
+      <button class="btn primary">${old ? 'Save the changes' : 'Put the goods in stock'}</button></div>
     </form>${stockLists()}`);
   refreshReceive($('#sheet form'));
 }
@@ -339,31 +366,37 @@ function readReceive(f) {
 }
 function refreshReceive(f) {
   $$('.rline', f).forEach(el => { $('.rnew', el).hidden = $('[name=m]', el).value !== '__new'; });
-  $$('.cline', f).forEach(el => { $('[name=crate]', el).hidden = $('[name=ccur]', el).value === 'USD'; });
+  $$('.cline', f).forEach(el => { $('[name=crate]', el).parentNode.hidden = $('[name=ccur]', el).value === 'USD'; });
+  $$('.wu', f).forEach(el => { el.textContent = f.elements.wu.value === 'kg' ? ', kg' : ', tons'; });
   $('.grate', f).hidden = f.elements.gcur.value === 'USD';
-  const { rows, costs, y } = readReceive(f), out = $('.lc-out', f), cur = y.gcur;
+  const { rows, costs, y } = readReceive(f), out = $('.lc-out', f), cur = y.gcur, total = t => { $('.lc-total', f).textContent = t; };
+  total('—');
   rows.forEach(r => { const h = $('.rhint', r.el); h.textContent = r.qty > 0 && r.amt > 0 ? `${cost(Math.round(r.amt / r.qty * 1e4) / 1e4, cur)} each as invoiced${r.kg ? ` · ${plain(Math.round(r.kg / r.qty * 1000) / 1000)} kg each` : ''}` : ''; });
   costs.forEach(c => { const h = $('.chint', c.el), usd = c.amt === null ? null : toUsd(c.amt, c.cur, c.rate); h.textContent = c.cur !== 'USD' && usd !== null ? `= ${money(Math.round(usd * 100) / 100, 'USD')}` : c.cur !== 'USD' && c.amt ? `Type how many ${c.cur} made 1 US dollar that day` : ''; });
   const ready = rows.length && rows.every(r => r.qty > 0 && r.amt !== null && r.kg !== null) && costs.every(c => c.amt !== null);
-  if (!ready) { out.innerHTML = '<p class="muted" style="margin:0">Type each line (how many, and what the line cost) and each cost: the landed cost of one appears here.</p>'; return; }
+  if (!ready) { out.innerHTML = '<p class="muted">Shown once each line says how many and what it cost, and each cost has its amount.</p>'; return; }
   const r = landedCost(y);
-  if (r.err) { out.innerHTML = `<p class="err" style="margin:0">To spread ${r.cost !== undefined ? `the ${esc((COST_NAME[costs[r.cost].t] || '').toLowerCase())} cost` : 'the costs'}, type ${esc(r.err)}.</p>`; return; }
+  if (r.err) { out.innerHTML = `<p class="note warn">To spread ${r.cost !== undefined ? `the ${esc((COST_NAME[costs[r.cost].t] || '').toLowerCase())} cost` : 'the costs'}, type ${esc(r.err)}.</p>`; return; }
   const name = (row) => (row.m && row.m !== '__new' ? (itemOf(row.m) || {}).name : row.nname) || '—';
   const markupOf = row => { const m = row.m && itemOf(row.m); return m && m.markup !== undefined ? m.markup : DEFAULT_MARKUP; };
   const sellsFor = (row, unit) => { const m = row.m && itemOf(row.m), sug = suggestPrice(unit, markupOf(row));
-    return m && m.price > 0 ? `sells for <b>${money(m.price, 'USD')}</b>${sug > m.price + 0.004 ? ` <span class="out-c">— below the suggested ${money(sug, 'USD')}</span>` : ''}` : `will sell for <b>${money(sug, 'USD')}</b> (+${plain(markupOf(row))} %, rounded up)`; };
-  out.innerHTML = `<h3 style="margin:0 0 8px">Landed cost</h3>
-    <div class="lc-table">${r.lines.map((l, i) => `<div class="lc-row"><b>${esc(name(rows[i]))}</b><span class="muted">${plain(rows[i].qty)} · goods ${money(l.goods / 100, 'USD')} + costs ${money(l.extra / 100, 'USD')} = ${money(l.total / 100, 'USD')}</span>
-      <span class="lc-each"><b>${usd4(l.unit)}</b> each · ${sellsFor(rows[i], l.unit)}</span></div>`).join('')}</div>
-    <p class="muted" style="margin:10px 0 0">Goods ${money(r.goods / 100, 'USD')} + costs ${money(r.extra / 100, 'USD')} = <b>${money(r.total / 100, 'USD')}</b>${r.kg ? ` · ${plain(Math.round(r.kg) / 1000)} tons · ${usd4(Math.round(r.total / r.kg * 1e4) / 1e6)} a kg` : ''}${r.goods ? ` · the costs add ${plain(Math.round(r.extra / r.goods * 1000) / 10)} % to the goods` : ''}.</p>`;
+    return m && m.price > 0 ? `Sells for <b>${money(m.price, 'USD')}</b>${sug > m.price + 0.004 ? `<span class="warn-c">, below the suggested ${money(sug, 'USD')}</span>` : ''}` : `Will sell for <b>${money(sug, 'USD')}</b> (+${plain(markupOf(row))} %, rounded up)`; };
+  total(money(r.total / 100, 'USD'));
+  out.innerHTML = `<div class="card list inset">${r.lines.map((l, i) => `<div class="lc-row"><span>${esc(name(rows[i]))}</span><b>${usd4(l.unit)}</b><span class="muted">${plain(rows[i].qty)}: goods ${money(l.goods / 100, 'USD')} + costs ${money(l.extra / 100, 'USD')} = ${money(l.total / 100, 'USD')}<br>${sellsFor(rows[i], l.unit)}</span></div>`).join('')}</div>
+    <p class="muted gap">Goods ${money(r.goods / 100, 'USD')} + costs ${money(r.extra / 100, 'USD')}${r.kg ? ` · ${plain(Math.round(r.kg) / 1000)} tons · ${usd4(Math.round(r.total / r.kg * 1e4) / 1e6)} a kg` : ''}${r.goods ? ` · the costs add ${plain(Math.round(r.extra / r.goods * 1000) / 10)} % to the goods` : ''}.</p>`;
 }
-async function saveReceive(f) {
+// an import as the form was filled from it: its lines, costs and linked payments
+const receiptSeen = y => JSON.stringify([y.date, y.ref, y.lines, y.costs, y.gpay]);
+function saveReceive(f) {
   const old = receiptOf(f.dataset.id), { v, rows, costs, y, badLine, badCost } = readReceive(f);
+  if (f.dataset.id && (!old || receiptSeen(old) !== f.dataset.seen)) return formErr(f, null, `These goods received were ${old ? 'changed' : 'deleted'} on another phone while this was open. Close it${old ? ' and open it again' : ''}: saving now would undo that.`);
   if (!DATE_RE.test(v.date) || v.date > today()) return formErr(f, 'date', 'Choose the day it arrived');
   if (!rows.length) return formErr(f, null, 'Add at least one line: the item, how many and what the line cost.');
   if (badLine) { $('input,select', badLine.el).focus(); return formErr(f, null, !(badLine.m && badLine.m !== '__new') && !badLine.nname ? 'Choose the item on each line (or type the new one).' : 'Each line needs how many came (above 0), what the line cost and, if typed, a weight in numbers.'); }
   if (y.gcur !== 'USD' && !(y.grate > 0)) return formErr(f, 'grate', `Type how many ${y.gcur} made 1 US dollar`);
   if (badCost) { $('[name=camt]', badCost.el).focus(); return formErr(f, null, badCost.amt === null ? 'Type each cost as a number.' : `Type how many ${badCost.cur} made 1 US dollar the day that cost was paid.`); }
+  const links = linkedTo(), taken = costs.map(c => links.get(c.pay)).find(r => r && r.id !== f.dataset.id);
+  if (taken) return formErr(f, null, `A payment chosen here is linked to ${taken.ref || fmtDate(taken.date)} already. Choose "Not in Accounts" here, then link it from this import's page: it can be moved there.`);
   const badPay = costs.find(c => ['cash', 'bank'].includes(c.pay) && !CURS.includes(c.cur));
   if (badPay) return formErr(f, null, `A cost in ${badPay.cur} cannot go into Accounts (it keeps US dollars and SSP). Choose "Not in Accounts" for it.`);
   const r = landedCost(y);
@@ -392,33 +425,32 @@ async function saveReceive(f) {
   const before = new Set(old ? old.costs.flatMap(paysOf) : []), after = new Set(outCosts.flatMap(paysOf));
   update({ expenses: S.expenses.map(e => (after.has(e.id) && e.imp !== id ? { ...e, imp: id } : before.has(e.id) && !after.has(e.id) && e.imp === id ? (({ imp, ...rest }) => rest)(e) : e)) });
   const differ = outCosts.filter(c => paysOf(c).length && !costTally(c).ok);
-  if (differ.length) alert(`These costs do not tally with Accounts:\n${differ.map(c => { const t = costTally(c); return `${COST_NAME[c.t]}: ${cost(c.amt, c.cur)} here, ${t.err ? 'a payment without its rate' : cost(t.paid, c.cur)} in Accounts`; }).join('\n')}\n\nCorrect the payment in Accounts, or link the rest on the import's page.`);
+  const gap = differ.length && `These costs do not tally with Accounts:\n${differ.map(c => { const t = costTally(c); return `${COST_NAME[c.t]}: ${cost(c.amt, c.cur)} here, ${t.err ? 'a payment without its rate' : cost(t.paid, c.cur)} in Accounts`; }).join('\n')}\n\nCorrect the payment in Accounts, or link the rest on the import's page.`;
   if (old) update({ receipts: S.receipts.map(x => { if (x.id !== old.id) return x; const { sup: _s, from: _f, ...base } = x; return { ...base, ...rec, editedAt: stampSec(), editedBy: by }; }), log: logWith([['Edited', id, `Goods received ${rec.ref || rec.date}: ${text}`]], by) });
   else update({ receipts: [...S.receipts, { id, ...rec, by, createdAt: stampSec() }], log: logWith([['Received', id, `Goods received ${rec.ref || rec.date}: ${text}`]], by) });
   firstPrices(rec.lines.map(l => l.m), by);
   toast(old ? 'Saved ✓' : 'In stock ✓');
   receiptDetail(id);
+  if (gap) say(gap); // told once it is saved: a phone that closes here loses nothing
 }
 function receiptDetail(id) {
   const y = receiptOf(id);
   if (!y) return false;
   const admin = seesCost() && !y.stub, r = admin ? landedCost(y) : null, sup = y.sup && live(S.suppliers).find(u => u.id === y.sup);
-  openSheet(`${head('Goods received', 'stock', [fmtDate(y.date), y.ref].filter(Boolean).join(' · '))}
-    <dl class="facts">${[['Arrived on', fmtDate(y.date)], ['Their invoice / container', y.ref], ['Supplier', sup ? sup.name : y.from], ['From', y.origin], ...(admin ? [['Invoiced in', y.gcur === 'USD' ? 'US dollars' : `${y.gcur} · ${plain(y.grate)} for 1 USD`]] : []), ['Entered by', y.by]]
-      .filter(x => x[1]).map(([a, v]) => `<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+  openSheet(`${head('Goods received', 'stock', `Arrived on ${fmtDate(y.date)}`)}
+    ${r && !r.err ? `<div class="it-top"><div class="dbig">${money(r.total / 100, 'USD')}</div><p class="muted">Landed: goods ${money(r.goods / 100, 'USD')} + costs ${money(r.extra / 100, 'USD')}${r.kg ? ` · ${nw(`${usd4(Math.round(r.total / r.kg * 1e4) / 1e6)} a kg`)}` : ''}</p>${tallySum(y)}</div>` : ''}
+    ${facts([['Supplier', sup ? sup.name : y.from], ['From', y.origin], ['Invoice / container', y.ref], ...(admin ? [['Invoiced in', y.gcur === 'USD' ? 'US dollars' : `${y.gcur}, ${plain(y.grate)} for 1 USD`]] : []), ['Entered by', y.by], ['Note', admin ? y.note : '']])}
     <h3 class="subh">What came in</h3>
-    <div class="card list inset">${y.lines.map((l, i) => { const m = itemOf(l.m) || { name: 'An item no longer in the list', unit: '' }; return `<button class="mrow" data-act="openItem" data-id="${esc(l.m)}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer;font:inherit">
-      <span>${esc(m.name)}</span><span class="muted">${admin ? `${r && !r.err ? `${money(r.lines[i].total / 100, 'USD')} landed · ` : ''}${usd4(y.lc[i])} each` : esc(m.unit)}</span><b>${plain(l.qty)}</b></button>`; }).join('')}</div>
-    ${admin ? `<h3 class="subh">Paid for the goods</h3>${goodsPays(y)}
-      <h3 class="subh">Costs (${y.costs.length})</h3>${y.costs.length ? `${tallySum(y)}<div class="card list inset">${y.costs.map((c, i) => { const usd = toUsd(c.amt, c.cur, c.rate), pays = linkedPays(paysOf(c));
-      return `<div class="cost-row"><div class="mrow"><span>${esc(COST_NAME[c.t] || c.t)}${c.what ? ` — ${esc(c.what)}` : ''}<br><small class="muted">${esc(SPLIT_NAME[c.split])}${c.cur === 'USD' ? '' : ` · ${esc(cost(c.amt, c.cur))} at ${plain(c.rate)}`}</small></span><span></span><b>${money(Math.round(usd * 100) / 100, 'USD')}</b></div>
-        <div class="pay-link">${pays.length ? `${pays.map(e => payOne(id, i, e, c.cur, c.rate)).join('')}${tallyNote(tally(c.amt, c.cur, c.rate, pays), c.cur)}<button type="button" class="link" data-act="linkPay" data-id="${esc(id)}" data-w="${i}">＋ Link another payment</button>`
-          : `<span class="muted">Not linked to Accounts</span><button type="button" class="link" data-act="linkPay" data-id="${esc(id)}" data-w="${i}">🔗 Link to a payment in Accounts</button>`}</div></div>`; }).join('')}</div>` : '<p class="muted">None.</p>'}
-      ${r && !r.err ? `<p class="note">Goods ${money(r.goods / 100, 'USD')} + costs ${money(r.extra / 100, 'USD')} = <b>${money(r.total / 100, 'USD')}</b> landed${r.kg ? ` · ${usd4(Math.round(r.total / r.kg * 1e4) / 1e6)} a kg` : ''}.</p>` : ''}
-      <div class="two"><button class="btn ghost" data-act="landedPdf" data-id="${esc(id)}">📄 Landed cost sheet (PDF)</button><button class="btn ghost" data-act="receiveForm" data-id="${esc(id)}">✏️ Change 🔒</button></div>
-      ${attachButton(id, '📎 Add their invoice, packing list, customs papers…')}
+    <div class="card list inset">${y.lines.map((l, i) => { const m = itemOf(l.m) || { name: 'An item no longer in the list', unit: '' }; return `<button class="mrow" data-act="openItem" data-id="${esc(l.m)}">
+      <span>${esc(m.name)}</span>${admin ? `<span class="muted">${usd4(y.lc[i])} each${r && !r.err ? `, ${money(r.lines[i].total / 100, 'USD')} in all` : ''}</span>` : ''}<b>${plain(l.qty)} ${esc(m.unit)}</b></button>`; }).join('')}</div>
+    ${admin ? `<h3 class="subh">Costs and their payments</h3>
+      <div class="card list inset">${goodsPays(y)}${y.costs.map((c, i) => costRow(y, i, `${esc(COST_NAME[c.t] || c.t)}${c.what ? `: ${esc(c.what)}` : ''}`, `Spread ${SPLIT_NAME[c.split]}${c.cur === 'USD' ? '' : ` · ${cost(c.amt, c.cur)} at ${plain(c.rate)}`}`,
+        money(Math.round(toUsd(c.amt, c.cur, c.rate) * 100) / 100, 'USD'), linkedPays(paysOf(c)), tally(c.amt, c.cur, c.rate, linkedPays(paysOf(c))), c.cur, c.rate)).join('')}</div>
+      <h3 class="subh">Papers</h3>
       ${filesBlock(id)}
-      <button class="btn danger" data-act="deleteReceipt" data-id="${esc(id)}" style="margin-top:16px">🗑 Delete 🔒</button>` : ''}`);
+      ${attachButton(id, `${ico('clip')} Add their invoice, packing list, customs papers…`)}
+      <div class="two gap"><button class="btn ghost" data-act="landedPdf" data-id="${esc(id)}">${ico('doc')} Landed cost PDF</button><button class="btn ghost" data-act="receiveForm" data-id="${esc(id)}">${ico('pen')} Change</button></div>
+      <button class="btn danger gap" data-act="deleteReceipt" data-id="${esc(id)}">${ico('trash')} Delete</button>` : ''}`);
   askInto('Y', y);
   comeBack(() => receiptDetail(id));
 }
@@ -430,6 +462,9 @@ function receiptDetail(id) {
 const paysOf = c => c.pays || (c.pay ? [c.pay] : []);
 const withPays = (c, ids) => { const { pay: _p, pays: _ps, ...rest } = c; return { ...rest, ...(ids.length ? { pay: ids[0] } : {}), ...(ids.length > 1 ? { pays: ids } : {}) }; };
 const linkedTo = () => { const m = new Map(); live(S.receipts).forEach(r => { (r.costs || []).forEach(k => paysOf(k).forEach(e => m.set(e, r))); (r.gpay || []).forEach(e => m.set(e, r)); }); return m; };
+// an import without one payment, wherever it was linked on it
+const dropPay = (r, eid, more) => ({ ...r, costs: r.costs.map(k => (paysOf(k).includes(eid) ? withPays(k, paysOf(k).filter(x => x !== eid)) : k)), ...(r.gpay ? { gpay: r.gpay.filter(x => x !== eid) } : {}), ...more });
+const heldAt = (r, eid) => ((r.gpay || []).includes(eid) ? 'g' : String(r.costs.findIndex(k => paysOf(k).includes(eid)))); // where on it a payment is linked
 const linkedPays = ids => ids.map(x => S.expenses.find(e => e.id === x && !e.deleted)).filter(Boolean);
 const goodsAmt = y => y.lines.reduce((t, l) => t + Math.round(l.amt * 100), 0) / 100;
 const costTally = c => tally(c.amt, c.cur, c.rate, linkedPays(paysOf(c)));
@@ -438,35 +473,38 @@ const untallied = y => y.costs.filter(c => !costTally(c).ok).length + (goodsTall
 const slotName = (y, w) => (w === 'g' ? 'the goods' : COST_NAME[y.costs[+w].t] || y.costs[+w].t);
 const payLine = e => `${fmtDate(e.at.slice(0, 10))} · ${money(e.amount, e.cur)} · ${e.paidTo}`;
 // a linked payment, with what it comes to in the cost's currency when it was paid in another (SSP for a cost typed in dollars)
-const payOne = (id, w, e, cur, rate) => `<span class="pay-one"><button type="button" class="link" data-act="open" data-kind="E" data-id="${esc(e.id)}">💵 ${esc(payLine(e))}${e.cur !== cur && inCur(e, cur, rate) !== null ? ` ≈ ${esc(cost(inCur(e, cur, rate), cur))}` : ''}</button><button type="button" class="link" data-act="unlinkPay" data-id="${esc(id)}" data-w="${w}" data-e="${esc(e.id)}">Unlink</button></span>`;
+const payOne = (id, w, e, cur, rate) => `<span class="pay-one"><button type="button" class="link" data-act="open" data-kind="E" data-id="${esc(e.id)}">${ico('cash')} ${esc(payLine(e))}${e.cur !== cur && inCur(e, cur, rate) !== null ? ` ≈ ${esc(cost(inCur(e, cur, rate), cur))}` : ''}</button><button type="button" class="link quiet" data-act="unlinkPay" data-id="${esc(id)}" data-w="${w}" data-e="${esc(e.id)}">Unlink</button></span>`;
 function tallyNote(t, cur, goods) {
-  if (t.err) return '<span class="tally warn-c">⚠ A payment in SSP has no rate, so it cannot be compared</span>';
-  if (t.ok) return `<span class="tally in-c">✓ Tallies with Accounts${t.about ? ' (at the rates on the entries)' : ''}</span>`;
-  const d = cost(Math.abs(t.diff), cur);
-  return `<span class="tally warn-c">⚠ Accounts ${t.about ? '≈ ' : ''}${esc(cost(t.paid, cur))}: ${t.diff < 0 ? `${esc(d)} ${goods ? 'still to pay or link' : 'still to link'}` : `${esc(d)} more than ${goods ? 'invoiced' : 'this cost'}`}</span>`;
+  if (t.err) return stateTag('warn', 'warn', 'A payment in SSP has no rate, so it cannot be compared');
+  if (t.ok) return stateTag('ok', 'tick', `Tallies with Accounts${t.about ? ' (at the rates on the entries)' : ''}`);
+  const d = cost(Math.abs(t.diff), cur), left = t.diff < 0;
+  return stateTag('warn', left ? 'link' : 'warn', `${d} ${left ? (goods ? 'still to pay or link' : 'still to link') : `more than ${goods ? 'invoiced' : 'this cost'}`}${t.paid ? ` (${t.about ? '≈ ' : ''}${cost(t.paid, cur)} in Accounts)` : ''}`);
 }
 function tallySum(y) {
-  const n = y.costs.filter(c => !costTally(c).ok).length;
-  return n ? `<p class="note">⚠ ${n} of ${y.costs.length} cost${y.costs.length === 1 ? ' does' : 's do'} not tally with Accounts yet.</p>` : '<p class="muted">✓ Every cost tallies with Accounts.</p>';
+  const n = untallied(y), all = y.costs.length + 1;
+  return n ? stateTag('warn', 'link', `${n} of ${all} still to tally with Accounts`) : stateTag('ok', 'tick', 'Everything tallies with Accounts');
 }
-function goodsPays(y) {
-  const pays = linkedPays(y.gpay || []), cur = y.gcur || 'USD';
-  return `<p class="muted">Their invoice: ${esc(cost(goodsAmt(y), cur))}</p>${pays.length ? `<div class="card list inset"><div class="pay-link" style="padding-top:10px">${pays.map(e => payOne(y.id, 'g', e, cur, y.grate)).join('')}${tallyNote(goodsTally(y), cur, true)}</div></div>` : '<p class="muted">No payment linked yet.</p>'}
-    <button type="button" class="btn small ghost" data-act="linkPay" data-id="${esc(y.id)}" data-w="g">🔗 Link ${pays.length ? 'another' : 'a'} payment for the goods</button>`;
-}
+// the goods, or one cost: what it was, what it came to, its payments in Accounts and whether they add up to it
+const costRow = (y, w, name, detail, amt, pays, t, cur, rate) => `<div class="cost-row"><span>${name}<small class="muted">${esc(detail)}</small></span><b>${amt}</b>
+  <div class="cost-pays">${pays.map(e => payOne(y.id, w, e, cur, rate)).join('')}${tallyNote(t, cur, w === 'g')}<button type="button" class="link" data-act="linkPay" data-id="${esc(y.id)}" data-w="${w}">${ico('plus')} Link ${pays.length ? 'another' : 'a'} payment</button></div></div>`;
+const goodsPays = y => costRow(y, 'g', 'The goods', 'Their invoice', esc(cost(goodsAmt(y), y.gcur || 'USD')), linkedPays(y.gpay || []), goodsTally(y), y.gcur || 'USD', y.grate);
 // what is still to link: the cost (or the goods) less what is linked, in its own currency; 0 once it tallies or is over
 function leftToLink(y, w) {
   const t = w === 'g' ? goodsTally(y) : costTally(y.costs[+w]);
   return { amt: t.err || t.diff >= 0 ? 0 : -t.diff, cur: w === 'g' ? y.gcur || 'USD' : y.costs[+w].cur, rate: w === 'g' ? y.grate : y.costs[+w].rate };
 }
+// the cost a picker was opened for, as it was: costs have no number of their own, and another phone may change the import meanwhile
+let pickFor = '';
+const slotKey = (y, w) => { const c = w === 'g' ? { t: 'g', amt: goodsAmt(y) } : y.costs[+w]; return c ? JSON.stringify([c.t, c.what, c.amt, c.cur]) : 'gone'; };
 function payPicker(id, which) {
   const y = receiptOf(id);
   if (!y || !seesCost()) return;
+  pickFor = slotKey(y, which);
   const c = which === 'g' ? null : y.costs[+which], left = leftToLink(y, which);
   openSheet(`${head('Link a payment', 'stock', c ? `${COST_NAME[c.t] || c.t} · ${cost(c.amt, c.cur)}` : `Goods · ${y.ref || fmtDate(y.date)} · ${cost(goodsAmt(y), y.gcur || 'USD')}`)}
-    ${left.amt ? `<p class="note">Still to link: <b>${esc(cost(left.amt, left.cur))}</b>. Link as many payments as it took.</p>` : ''}
-    <p class="hint">Every payment in Accounts. The likely ones come first: ${left.amt ? 'the amount still to link, ' : ''}near ${esc(fmtDate(y.date))}. Search by amount, who was paid, the reason or the date. A payment made in SSP counts at the rate on its entry.</p>
-    <form data-form="payFind" data-id="${esc(id)}" data-w="${esc(which)}"><input name="q" class="shop-q" placeholder="🔍 e.g. 2458, clearing, Juma, 28 Oct" autocomplete="off" aria-label="Search the payments"></form>
+    ${left.amt ? `<div class="it-top"><div class="dbig">${esc(cost(left.amt, left.cur))}</div><p class="muted">Still to link. Link as many payments as it took.</p></div>` : ''}
+    <form data-form="payFind" data-id="${esc(id)}" data-w="${esc(which)}">${searchBox('q', 'Amount, name, reason or date')}</form>
+    <p class="muted ln-hint">Every payment in Accounts, the likely ones first: ${left.amt ? 'the amount still to link, ' : ''}near ${esc(fmtDate(y.date))}. A payment made in SSP counts at the rate on its entry.</p>
     <div id="payList">${payRows(id, which, '')}</div>`);
   comeBack(() => receiptDetail(id));
 }
@@ -479,33 +517,39 @@ function payRows(id, which, q) {
   const score = e => (same(e) ? 0 : close(e) ? 1 : 2) * 1000 + Math.min(days(e), 999);
   const hay = e => [e.paidTo, e.reason, e.location, e.note, String(e.amount), plain(e.amount), e.cur, ...(e.cur !== left.cur && conv(e) !== null ? [String(Math.round(conv(e))), plain(Math.round(conv(e) * 100) / 100)] : []), e.at.slice(0, 10), fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by].join(' ').toLowerCase();
   const list = live(S.expenses).filter(e => !e.worker && words.every(w => hay(e).includes(w))).sort((a, b) => (words.length ? byAt(b, a) : score(a) - score(b))).slice(0, 80);
-  if (!list.length) return '<p class="muted">No payment matches. Try fewer words, or only the amount.</p>';
+  if (!list.length) return empty('No payment matches', 'Try fewer words, or only the amount.');
   return `<div class="card list inset">${list.map(e => { const other = links.get(e.id);
-    return `<button class="row out" data-act="pickPay" data-id="${esc(id)}" data-w="${esc(which)}" data-e="${esc(e.id)}"><span class="dot">💵</span>
+    return `<button class="row out" data-act="pickPay" data-id="${esc(id)}" data-w="${esc(which)}" data-e="${esc(e.id)}"><span class="ntile ${same(e) ? 'in' : 'quiet'}">${ico('cash')}</span>
       <span class="main"><span class="t"><span class="tt">${esc(e.paidTo)}</span>${same(e) ? '<i class="tag">The amount still to link</i>' : ''}${other ? `<i class="tag warn">${other.id === id ? 'Linked on this import' : `Linked to ${esc(other.ref || other.date)}`}</i>` : ''}</span>
       <span class="s">${esc([e.reason, fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by && 'by ' + e.by].filter(Boolean).join(' · '))}</span></span><span class="amt">${money(e.amount, e.cur)}${e.cur !== left.cur && conv(e) !== null ? `<small class="conv">≈ ${esc(cost(conv(e), left.cur))}</small>` : ''}</span></button>`; }).join('')}</div>`;
 }
-function pickPay(id, which, eid) {
-  const y = receiptOf(id), e = S.expenses.find(x => x.id === eid && !x.deleted);
-  if (!y || !e || !seesCost()) return;
-  const other = linkedTo().get(eid), was = other && ((other.gpay || []).includes(eid) ? 'g' : String(other.costs.findIndex(k => paysOf(k).includes(eid))));
-  if (other && other.id === id && was === String(which)) return toast('Already linked here');
-  if (other && !confirm(`This payment is linked to ${other.id === id ? slotName(y, was) : other.ref || other.date} already. Move it here?`)) return;
+async function pickPay(id, which, eid) {
+  if (!seesCost()) return;
+  // everything the link depends on, as it is now: looked at again after the question
+  const look = () => { const y = receiptOf(id), e = S.expenses.find(x => x.id === eid && !x.deleted), other = linkedTo().get(eid); return { y, e, other, was: other && heldAt(other, eid), ok: y && e && slotKey(y, which) === pickFor }; };
+  let { y, e, other, was, ok } = look();
+  if (ok && other && other.id === id && was === String(which)) return toast('Already linked here');
+  if (ok && other) {
+    if (!await sure(`This payment is linked to ${other.id === id ? slotName(y, was) : other.ref || other.date} already. Move it here?`, 'Move it here')) return;
+    const now = look();
+    ok = now.ok && now.other && now.other.id === other.id && now.was === was;
+    ({ y, e, other } = now);
+  }
+  if (!ok) { await say('This import or the payment was changed on another phone meanwhile. Look at it again, then link it.'); return receiptDetail(id) === false ? closeSheet() : null; }
   const by = myName() || S.lastBy || '', at = stampSec();
   // a payment is linked in one place: it leaves the import (or the cost) that held it, then joins this one
-  const drop = r => ({ ...r, costs: r.costs.map(k => (paysOf(k).includes(eid) ? withPays(k, paysOf(k).filter(x => x !== eid)) : k)), ...(r.gpay ? { gpay: r.gpay.filter(x => x !== eid) } : {}), editedAt: at, editedBy: by });
   const add = r => ({ ...(which === 'g' ? { ...r, gpay: [...(r.gpay || []), eid] } : { ...r, costs: r.costs.map((k, j) => (j === +which ? withPays(k, [...paysOf(k), eid]) : k)) }), editedAt: at, editedBy: by });
-  const receipts = S.receipts.map(r => { const x = other && r.id === other.id ? drop(r) : r; return x.id === id ? add(x) : x; });
+  const receipts = S.receipts.map(r => { const x = other && r.id === other.id ? dropPay(r, eid, { editedAt: at, editedBy: by }) : r; return x.id === id ? add(x) : x; });
   update({ receipts, expenses: S.expenses.map(x => (x.id === eid ? { ...x, imp: id } : x)),
     log: logWith([['Linked', id, `${slotName(y, which)} of ${y.ref || y.date} ↔ payment ${payLine(e)}`]], by) });
   toast('Linked ✓'); receiptDetail(id);
 }
-function unlinkPay(id, which, eid) {
-  const y = receiptOf(id);
+function unlinkPay(id, eid) {
+  const y = receiptOf(id), which = y && heldAt(y, eid);
   if (!y || !seesCost()) return;
+  if (which === '-1') return receiptDetail(id); // unlinked on another phone already
   const by = myName() || S.lastBy || '';
-  update({ receipts: S.receipts.map(r => (r.id !== id ? r : which === 'g' ? { ...r, gpay: (r.gpay || []).filter(x => x !== eid), editedAt: stampSec(), editedBy: by }
-    : { ...r, costs: r.costs.map((k, j) => (j === +which ? withPays(k, paysOf(k).filter(x => x !== eid)) : k)), editedAt: stampSec(), editedBy: by })),
+  update({ receipts: S.receipts.map(r => (r.id === id ? dropPay(r, eid, { editedAt: stampSec(), editedBy: by }) : r)),
     expenses: S.expenses.map(x => (x.id === eid ? (({ imp, ...rest }) => rest)(x) : x)), log: logWith([['Unlinked', id, `Payment ${eid} from ${slotName(y, which)} of ${y.ref || y.date}`]], by) });
   toast('Unlinked'); receiptDetail(id);
 }
@@ -513,14 +557,16 @@ function unlinkPay(id, which, eid) {
 function stockLinks(r) {
   if (!seesCost()) return '';
   const y = r.imp && receiptOf(r.imp), d = r.dn && deliveryOf(r.dn);
-  return `${y ? `<button class="btn ghost" data-act="openReceipt" data-id="${esc(y.id)}" style="margin-bottom:10px">🚢 Paid for goods received ${esc(y.ref || fmtDate(y.date))}</button>` : ''}${d ? `<button class="btn ghost" data-act="openDelivery" data-id="${esc(d.id)}" style="margin-bottom:10px">🚚 Delivery note ${esc(d.no)}</button>` : ''}`;
+  return `${y ? `<button class="btn ghost" data-act="openReceipt" data-id="${esc(y.id)}" style="margin-bottom:10px">${ico('ship')} Paid for goods received ${esc(y.ref || fmtDate(y.date))}</button>` : ''}${d ? `<button class="btn ghost" data-act="openDelivery" data-id="${esc(d.id)}" style="margin-bottom:10px">${ico('truck')} Delivery note ${esc(d.no)}</button>` : ''}`;
 }
 async function deleteReceipt(id) {
-  const y = receiptOf(id);
-  if (!y || !await unlock('Enter the password to delete goods received.')) return;
-  const b = book(), short = y.lines.filter(l => (b[l.m] ? b[l.m].qty : 0) - l.qty < 0).map(l => (itemOf(l.m) || {}).name);
-  const by = confirmBy(`Delete these goods received${y.ref ? ` (${y.ref})` : ''}?${short.length ? `\n\n⚠️ Without them there would be fewer than nothing of: ${short.join(', ')} — they were sold or used.` : ''}\n\nPayments it added to Accounts stay (delete them there if they are wrong).`);
+  if (!receiptOf(id) || !await unlock('Enter the password to delete goods received.')) return;
+  const look = () => { const y = receiptOf(id), b = book(); return { y, short: y ? y.lines.filter(l => (b[l.m] ? b[l.m].qty : 0) - l.qty < 0).map(l => (itemOf(l.m) || {}).name) : [] }; }, { y, short } = look();
+  if (!y) return;
+  const by = await confirmBy(`Delete these goods received${y.ref ? ` (${y.ref})` : ''}?${short.length ? `\n\nWithout them there would be fewer than nothing of: ${short.join(', ')} — they were sold or used.` : ''}\n\nPayments it added to Accounts stay (delete them there if they are wrong).`);
   if (!by) return;
+  const now = look();
+  if (!now.y || now.short.join() !== short.join()) { await say(now.y ? 'The stock changed on another phone meanwhile. Look at these goods again before you delete them.' : 'These goods received were deleted already.'); return now.y ? receiptDetail(id) : stockSheet(); }
   update({ receipts: S.receipts.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Goods received ${y.ref || y.date}`]], by) });
 
   toast('Deleted ✓'); closeAll(); stockSheet();
@@ -528,26 +574,25 @@ async function deleteReceipt(id) {
 const receivedList = () => goStock('in');
 function receivedBody() {
   const ys = live(S.receipts).sort((a, b) => b.date.localeCompare(a.date)), admin = seesCost();
-  return ys.length ? `<div class="card list">${ys.map(y => { const r = admin && !y.stub ? landedCost(y) : null; return `<button class="row in" data-act="openReceipt" data-id="${esc(y.id)}"><span class="dot">🚢</span>
-      <span class="main"><span class="t"><span class="tt">${esc(y.ref || 'Goods received')}</span>${r && untallied(y) ? `<i class="tag warn">${untallied(y)} to tally</i>` : ''}</span><span class="s">${esc([fmtDate(y.date), (y.sup && (live(S.suppliers).find(u => u.id === y.sup) || {}).name) || y.from, `${y.lines.length} line${y.lines.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</span></span>
-      ${r && !r.err ? `<span class="amt">${money(r.total / 100, 'USD')}<small>landed</small></span>` : ''}</button>`; }).join('')}</div>` : empty('Nothing received yet', 'Each import or delivery from a supplier is entered with <b>Goods received</b>, with all its costs.');
+  return ys.length ? `<div class="card list">${ys.map(y => { const r = admin && !y.stub ? landedCost(y) : null; return `<button class="row" data-act="openReceipt" data-id="${esc(y.id)}"><span class="ntile">${ico('ship')}</span>
+      <span class="main"><span class="t"><span class="tt">${esc(y.ref || 'Goods received')}</span></span><span class="s">${esc([fmtDay(y.date), (y.sup && (live(S.suppliers).find(u => u.id === y.sup) || {}).name) || y.from, `${y.lines.length} item${y.lines.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}${r ? (untallied(y) ? stateTag('warn', 'link', `${untallied(y)} still to tally`) : stateTag('ok', 'tick', 'Tallies')) : ''}</span></span>
+      ${r && !r.err ? `<span class="amt">${money(r.total / 100, 'USD')}<small>landed</small></span>` : ''}</button>`; }).join('')}</div>` : empty('Nothing received yet', admin ? 'Each import or delivery from a supplier is entered here, with all its costs.' : 'Goods from a supplier show here once an admin has entered them.');
 }
 
 /* ---------- goods out: used, damaged, returned ---------- */
-const outLine = (l = {}) => `<div class="oline"><select name="m" aria-label="Item">${itemOptions(l.m)}</select><input name="qty" inputmode="decimal" placeholder="How many" value="${esc(l.qty ?? '')}" autocomplete="off" aria-label="How many"><button type="button" class="x" data-act="delOutLine" aria-label="Remove">×</button><small class="muted ohint"></small></div>`;
+const outLine = (l = {}) => `<div class="oline"><div class="ln-top"><select name="m" aria-label="Item">${itemOptions(l.m)}</select>${delLine('delOutLine', 'item')}</div><label class="ln-qty"><span>How many</span><input name="qty" inputmode="decimal" value="${esc(l.qty ?? '')}" autocomplete="off"><small class="muted ohint"></small></label></div>`;
 function outForm(itemId) {
   if (!live(S.stock).length) return toast('Nothing is in the warehouse yet');
   openSheet(`${head('Goods out', 'out', 'Used, damaged or returned')}
     <form data-form="stockOut">
-      <div class="fld"><span>What happened?</span><div class="curseg roles">${['use', 'damage', 'return'].map((k, i) => `<label><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span><b>${OUT_KIND[k][0]}</b><small>${OUT_KIND[k][1]}</small></span></label>`).join('')}</div></div>
+      <div class="fld"><span>What happened?</span><div class="segs">${['use', 'damage', 'return'].map((k, i) => `<label><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span>${OUT_KIND[k][0].split(' /')[0]}</span></label>`).join('')}</div><small class="muted under kind-hint"></small></div>
       <div class="olines">${outLine({ m: itemId })}</div>
-      <button type="button" class="btn small ghost" data-act="addOutLine">＋ Another item</button>
+      <button type="button" class="btn small ghost" data-act="addOutLine">${ico('plus')} Another item</button>
       <div class="use-only">${projectSelect('', true)}</div>
       ${textField('to', 'Taken by / sent to', 'e.g. Site foreman Juma', '', false)}
       <label class="fld"><span>On</span><input type="date" name="date" value="${today()}" max="${today()}" required></label>
       ${textField('note', 'Why / note', 'e.g. For the slab of the second floor', '', false)}
-      <p class="err"></p>
-      <button class="btn out">Take them out of stock</button>
+      <div class="foot"><p class="err"></p><button class="btn primary">Take them out of stock</button></div>
     </form>`);
   refreshOut($('#sheet form'));
 }
@@ -555,8 +600,9 @@ function refreshOut(f) {
   const b = book();
   $$('.oline', f).forEach(el => { const m = itemOf($('[name=m]', el).value); $('.ohint', el).textContent = m ? `${plain(b[m.id] ? b[m.id].qty : 0)} ${m.unit} in stock` : ''; });
   $('.use-only', f).hidden = f.elements.kind.value !== 'use';
+  $('.kind-hint', f).textContent = OUT_KIND[f.elements.kind.value][1];
 }
-function saveStockOut(f) {
+async function saveStockOut(f) {
   const v = Object.fromEntries(new FormData(f)), b = book(), kind = v.kind;
   const lines = $$('.oline', f).map(el => ({ m: $('[name=m]', el).value, qty: parseNum($('[name=qty]', el).value), el })).filter(l => l.m || l.qty);
   if (!lines.length) return formErr(f, null, 'Choose an item and how many.');
@@ -565,9 +611,9 @@ function saveStockOut(f) {
   const want = {};
   lines.forEach(l => { want[l.m] = (want[l.m] || 0) + l.qty; });
   const over = Object.entries(want).find(([m, q]) => q > (b[m] ? b[m].qty : 0) + 1e-9);
-  if (over) { const m = itemOf(over[0]); if (!can('edit')) return formErr(f, null, `Only ${plain(b[m.id] ? b[m.id].qty : 0)} ${m.unit} of ${m.name} are in stock.`); if (!confirm(`Only ${plain(b[m.id] ? b[m.id].qty : 0)} ${m.unit} of ${m.name} are in stock. Take ${plain(over[1])} out anyway?`)) return; }
   if (!DATE_RE.test(v.date) || v.date > today()) return formErr(f, 'date', 'Choose the day');
   if (kind === 'use' && !v.project && !clean(v.to)) return formErr(f, 'to', 'Say which project, or who took them');
+  if (over) { const m = itemOf(over[0]); if (!can('edit')) return formErr(f, null, `Only ${plain(b[m.id] ? b[m.id].qty : 0)} ${m.unit} of ${m.name} are in stock.`); if (!await sure(`Only ${plain(b[m.id] ? b[m.id].qty : 0)} ${m.unit} of ${m.name} are in stock. Take ${plain(over[1])} out anyway?`, 'Take them out')) return; }
   const by = myName() || S.lastBy || '', [[id], seq] = nextIds('O', 1, S.seq);
   const rec = { id, date: v.date, kind, lines: Object.entries(want).map(([m, qty]) => ({ m, qty })), project: kind === 'use' ? v.project || '' : '', to: clean(v.to), note: clean(v.note), by, createdAt: stampSec() };
   update({ stockOut: [...S.stockOut, rec], seq, log: logWith([['Goods out', id, `${OUT_KIND[kind][0]}: ${rec.lines.map(l => `${plain(l.qty)} ${itemOf(l.m).unit} ${itemOf(l.m).name}`).join(', ')}${rec.project ? ` — ${projName(rec.project)}` : ''}${rec.to ? ` — ${rec.to}` : ''}`]], by) });
@@ -579,21 +625,22 @@ function outDetail(id) {
   if (!o) return false;
   const b = book(), dn = live(S.deliveries).find(d => d.out === id);
   openSheet(`${head(OUT_KIND[o.kind][0], o.kind === 'count' ? 'stock' : 'out', fmtDate(o.date))}
-    <dl class="facts">${[['On', fmtDate(o.date)], ['Project', o.project && projName(o.project)], ['Taken by / sent to', o.to], ['Note', o.note], ['Recorded by', o.by]].filter(x => x[1]).map(([a, v]) => `<div><dt>${a}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     <div class="card list inset">${o.lines.map(l => { const m = itemOf(l.m) || { name: l.m, unit: '' }, val = seesCost() && b[l.m] ? Math.round(Math.abs(l.qty) * ((b[l.m].moves.find(mv => mv.ref === id && mv.m === l.m) || {}).avg || 0) * 100) / 100 : null;
-      return `<div class="mrow"><span>${esc(m.name)}</span><span class="muted">${l.counted !== undefined ? `counted ${plain(l.counted)} · ` : ''}${val !== null ? money(val, 'USD') + ' at cost' : ''}</span><b class="${o.kind === 'count' && l.qty > 0 ? 'in-c' : 'out-c'}">${o.kind === 'count' && l.qty > 0 ? '+' : '−'}${plain(Math.abs(l.qty))} ${esc(m.unit)}</b></div>`; }).join('')}</div>
-    ${o.kind === 'use' ? (dn ? `<button class="btn ghost" data-act="openDelivery" data-id="${esc(dn.id)}" style="margin-top:12px">🚚 Delivery note ${esc(dn.no)}</button>` : `<button class="btn ghost" data-act="deliveryForm" data-out="${esc(id)}" style="margin-top:12px">🚚 Make a delivery note to the site</button>`) : ''}
-    ${attachButton(id, '📷 Add a photo')}
+      return `<div class="mrow"><span>${esc(m.name)}</span><span class="muted">${l.counted !== undefined ? `counted ${plain(l.counted)} · ` : ''}${val !== null ? money(val, 'USD') + ' at cost' : ''}</span><b class="${o.kind === 'count' ? (l.qty > 0 ? 'in-c' : 'out-c') : ''}">${o.kind === 'count' && l.qty > 0 ? '+' : '−'}${plain(Math.abs(l.qty))} ${esc(m.unit)}</b></div>`; }).join('')}</div>
+    ${facts([['Project', o.project && projName(o.project)], [o.kind === 'count' ? 'Counted by' : 'Taken by / sent to', o.to], ['Note', o.note], ['Recorded by', o.by]])}
+    ${o.kind === 'use' ? (dn ? `<button class="btn ghost" data-act="openDelivery" data-id="${esc(dn.id)}">${ico('truck')} Delivery note ${esc(dn.no)}</button>` : `<button class="btn primary" data-act="deliveryForm" data-out="${esc(id)}">${ico('truck')} Make a delivery note to the site</button>`) : ''}
+    <div class="gap">${attachButton(id, `${ico('camera')} Add a photo`)}</div>
     ${filesBlock(id)}
-    ${can('delete') ? `<button class="btn danger" data-act="deleteOut" data-id="${esc(id)}" style="margin-top:16px">🗑 Delete 🔒</button>` : ''}`);
+    ${can('delete') ? `<button class="btn danger gap" data-act="deleteOut" data-id="${esc(id)}">${ico('trash')} Delete</button>` : ''}`);
   askInto('O', o);
   comeBack(() => outDetail(id));
 }
 async function deleteOut(id) {
   const o = S.stockOut.find(x => x.id === id && !x.deleted);
   if (!o || !await unlock('Enter the password to delete it.')) return;
-  const by = confirmBy(`Delete this record (${OUT_KIND[o.kind][0]}, ${fmtDate(o.date)})? The goods count as in stock again.`);
+  const by = await confirmBy(`Delete this record (${OUT_KIND[o.kind][0]}, ${fmtDate(o.date)})? The goods count as in stock again.`);
   if (!by) return;
+  if (!S.stockOut.some(x => x.id === id && !x.deleted)) { await say('This record was deleted already.'); return stockSheet(); }
   update({ stockOut: S.stockOut.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Goods out (${OUT_KIND[o.kind][0]}) ${o.date}`]], by) });
   toast('Deleted ✓'); closeAll(); stockSheet();
 }
@@ -602,31 +649,30 @@ function outBody() {
   const outs = live(S.stockOut).sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 60);
   const dns = live(S.deliveries).sort((a, b) => b.date.localeCompare(a.date)), onWay = dns.filter(d => d.status === 'out');
   const toGo = live(S.invoices).filter(x => !x.stub && sells(x) && toSend(x, S.deliveries).length);
-  return `${toGo.length ? `<h3 class="subh">Sold, waiting for a delivery note (${toGo.length})</h3><div class="card list inset">${toGo.map(x => `<button class="row" data-act="deliveryForm" data-inv="${esc(x.id)}"><span class="dot">📦</span>
-      <span class="main"><span class="t"><span class="tt">${esc(x.no)}</span><i class="tag warn">To send</i></span><span class="s">${esc([(clientOf(x.client) || {}).name, fmtDate(x.date), toSend(x, S.deliveries).map(l => `${plain(l.qty)} ${(itemOf(l.m) || {}).name || ''}`).join(', ')].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : ''}
-    ${onWay.length ? `<h3 class="subh">On the way — not yet confirmed (${onWay.length})</h3><div class="card list inset">${onWay.map(deliveryRow).join('')}</div>` : ''}
-    <h3 class="subh">Delivery notes (${dns.length})</h3>${dns.length ? `<div class="card list inset">${dns.slice(0, 40).map(deliveryRow).join('')}</div>` : '<p class="muted">None yet.</p>'}
-    <h3 class="subh">Used, damaged, returned, counted</h3>
-    ${outs.length ? `<div class="card list inset">${outs.map(o => `<button class="row out" data-act="openOut" data-id="${esc(o.id)}"><span class="dot">${o.kind === 'count' ? '📋' : '−'}</span>
-      <span class="main"><span class="t"><span class="tt">${esc(OUT_KIND[o.kind][0])}</span></span><span class="s">${esc([fmtDate(o.date), o.project && projName(o.project), o.to, o.lines.map(l => `${plain(Math.abs(l.qty))} ${(itemOf(l.m) || {}).name || ''}`).join(', '), o.by && 'by ' + o.by].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}`;
+  const row = (act, data, icon, title, state, sub) => `<button class="row" data-act="${act}" ${data}><span class="ntile ${state ? 'warn' : 'quiet'}">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${esc(title)}</span></span><span class="s">${esc(sub.filter(Boolean).join(' · '))}${state}</span></span></button>`;
+  const what = lines => lines.map(l => `${plain(Math.abs(l.qty))} ${(itemOf(l.m) || {}).unit || ''} ${(itemOf(l.m) || {}).name || ''}`).join(', '), part = (title, html) => (html ? `<h2 class="subh">${title}</h2><div class="card list">${html}</div>` : '');
+  return `${part(`Sold, still to be sent (${toGo.length})`, toGo.map(x => row('deliveryForm', `data-inv="${esc(x.id)}"`, 'box', x.no, stateTag('warn', 'truck', 'Make its delivery note'), [(clientOf(x.client) || {}).name, what(toSend(x, S.deliveries))])).join(''))}
+    ${part(`On the way (${onWay.length})`, onWay.map(d => deliveryRow(d)).join(''))}
+    ${part(`Delivery notes (${dns.length - onWay.length})`, dns.filter(d => d.status !== 'out').slice(0, 40).map(d => deliveryRow(d)).join(''))}
+    ${part('Used, damaged, returned, counted', outs.map(o => row('openOut', `data-id="${esc(o.id)}"`, { use: 'tool', damage: 'warn', return: 'undo', count: 'list' }[o.kind], OUT_KIND[o.kind][0], '', [fmtDay(o.date), o.project && projName(o.project), o.to, what(o.lines), o.by && 'by ' + o.by])).join(''))}
+    ${toGo.length || dns.length || outs.length ? '' : empty('Nothing has gone out yet', 'Sales to send, delivery notes, goods used and counts show here.')}`;
 }
 
 /* ---------- the stock count: what should be on the shelves, what is ---------- */
 // should be there = on hand + sold but not yet sent (still on the shelf); the differences found go in or out at the average cost
+const shouldBe = () => { const b = book(), wait = awaitingDelivery(S.invoices, S.deliveries); return id => Math.round(((b[id] ? b[id].qty : 0) + (wait[id] || 0)) * 1e6) / 1e6; };
 function countSheet() {
-  const b = book(), wait = awaitingDelivery(S.invoices, S.deliveries), list = items(), blind = !can('edit');
+  const onShelf = shouldBe(), list = items(), blind = !can('edit');
   if (!list.length) return toast('Nothing is in the warehouse yet');
   openSheet(`${head('Count the stock', 'stock', fmtDate(today()))}
-    <p class="hint">Count what is on the shelves and type it. Leave an item empty if you did not count it.${blind ? ' Count every item: what the records say is shown to the admins with your count.' : ' Sold goods not yet sent are still here: they are in "should be".'}</p>
+    <p class="muted ln-hint">Type what is on the shelves; leave an item empty if you did not count it.${blind ? ' Count every item: what the records say is shown to the admins with your count.' : ' Sold goods not yet sent are still here, so “should be” has them in it.'}</p>
     <form data-form="count">
-      ${[...new Set(list.map(m => m.cat || 'Other'))].map(g => `<h3 class="subh">${esc(g)}</h3><div class="card pad">${list.filter(m => (m.cat || 'Other') === g).map(m => {
-        const should = Math.round(((b[m.id] ? b[m.id].qty : 0) + (wait[m.id] || 0)) * 1e6) / 1e6;
-        return `<label class="count-row"><span><b>${esc(m.name)}</b><small class="muted">${blind ? esc(m.unit) : `should be ${plain(should)} ${esc(m.unit)}`}${m.bin ? ` · ${esc(m.bin)}` : ''}</small></span><input name="c-${esc(m.id)}" data-should="${should}" inputmode="decimal" placeholder="${blind ? '' : plain(should)}" autocomplete="off" aria-label="Counted ${esc(m.name)}"></label>`;
+      ${[...new Set(list.map(m => m.cat || 'Other'))].map(g => `<h3 class="subh">${esc(g)}</h3><div class="card list inset">${list.filter(m => (m.cat || 'Other') === g).map(m => {
+        const should = onShelf(m.id);
+        return `<label class="count-row"><span><b>${esc(m.name)}</b><small class="muted">${blind ? esc(m.unit) : `<span class="should">should be ${plain(should)}</span> ${esc(m.unit)}`}${m.bin ? ` · ${esc(m.bin)}` : ''}</small>${blind ? '' : '<span class="diff"></span>'}</span><input name="c-${esc(m.id)}" data-should="${should}" inputmode="decimal" placeholder="${blind ? '' : plain(should)}" autocomplete="off" aria-label="Counted ${esc(m.name)}"></label>`;
       }).join('')}</div>`).join('')}
       ${textField('to', 'Counted by', 'Who counted', myName() || S.lastBy || '', true)}
-      <p class="note count-sum">Type what you counted.</p>
-      <p class="err"></p>
-      <button class="btn primary">Save the count</button>
+      <div class="foot"><p class="count-sum">Nothing counted yet</p><p class="err"></p><button class="btn primary">Save the count</button></div>
     </form>`);
 }
 function countDiffs(f) {
@@ -634,18 +680,31 @@ function countDiffs(f) {
 }
 const COUNT_EPS = 1e-6; // a difference smaller than this is the same count
 function refreshCount(f) {
-  const rows = countDiffs(f), diff = rows.filter(r => r.counted !== null && Math.abs(r.counted - r.should) > COUNT_EPS);
-  if (!can('edit')) { $('.count-sum', f).textContent = rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} counted.` : 'Type what you counted.'; return; }
-  $('.count-sum', f).innerHTML = !rows.length ? 'Type what you counted.' : diff.length ? `${rows.length} counted · <b>${diff.length} different</b>: ${diff.map(r => `${esc((itemOf(r.m) || {}).name)} ${r.counted > r.should ? '+' : '−'}${plain(Math.abs(Math.round((r.counted - r.should) * 1e6) / 1e6))}`).join(', ')}` : `${rows.length} counted · everything matches ✓`;
+  const rows = countDiffs(f), off = r => (r && r.counted !== null && Math.abs(r.counted - r.should) > COUNT_EPS ? Math.round((r.counted - r.should) * 1e6) / 1e6 : 0), diff = rows.filter(off), done = rows.length ? `${rows.length} item${rows.length === 1 ? '' : 's'} counted` : 'Nothing counted yet';
+  $('.count-sum', f).textContent = !rows.length || !can('edit') ? done : diff.length ? `${done}, ${diff.length} different` : `${done}, all as expected`;
+  if (!can('edit')) return; // what the records say is not shown to who counts
+  $$('.count-row', f).forEach(el => { const r = rows.find(x => x.el === $('input', el)), d = off(r); $('.diff', el).innerHTML = d ? stateTag(d > 0 ? 'warn' : 'bad', d > 0 ? 'plus' : 'minus', `${plain(Math.abs(d))} ${d > 0 ? 'more than' : 'fewer than'} expected`) : r && r.counted !== null ? stateTag('ok', 'tick', 'As expected') : ''; });
 }
-function saveCount(f) {
+// goods that moved (a delivery, goods used, an import) while they were being counted: their number is the new one, and they are
+// counted again — else the movement would be taken out, or put in, twice
+function movedInCount(f, rows) {
+  const onShelf = shouldBe(), moved = rows.filter(r => Math.abs(onShelf(r.m) - r.should) > COUNT_EPS);
+  moved.forEach(r => { const n = onShelf(r.m); r.el.dataset.should = n; r.el.value = ''; if (can('edit')) { r.el.placeholder = plain(n); $('.should', r.el.closest('.count-row')).textContent = `should be ${plain(n)}`; } });
+  if (!moved.length) return false;
+  refreshCount(f); moved[0].el.focus();
+  formErr(f, null, `The stock moved while you were counting: ${moved.map(r => (itemOf(r.m) || {}).name).join(', ')}. Count ${moved.length === 1 ? 'it' : 'them'} again, then save.`);
+  return true;
+}
+async function saveCount(f) {
   const rows = countDiffs(f), bad = rows.find(r => r.counted === null || r.counted < 0), who = clean(f.elements.to.value);
   if (!rows.length) return formErr(f, null, 'Type what you counted of at least one item.');
   if (bad) { bad.el.focus(); return formErr(f, null, 'Type each count as a number (0 or more).'); }
   if (!who) return formErr(f, 'to', 'Who counted?');
+  if (movedInCount(f, rows)) return;
   const diff = rows.filter(r => Math.abs(r.counted - r.should) > COUNT_EPS), by = myName() || S.lastBy || '';
   if (!diff.length) { update({ log: logWith([['Counted', '—', `Stock count by ${who}: ${rows.length} item${rows.length === 1 ? '' : 's'}, all as expected`]], by) }); toast(can('edit') ? 'Everything matches ✓' : 'Count saved ✓'); return stockSheet(); }
-  if (!confirm(can('edit') ? `${diff.length} item${diff.length === 1 ? '' : 's'} differ:\n${diff.map(r => `${(itemOf(r.m) || {}).name}: should be ${plain(r.should)}, counted ${plain(r.counted)}`).join('\n')}\n\nThe stock is corrected to what was counted.` : `Save your count of ${rows.length} item${rows.length === 1 ? '' : 's'}? The admins see it with what the records say.`)) return;
+  if (!await sure(can('edit') ? `${diff.length} item${diff.length === 1 ? '' : 's'} differ:\n${diff.map(r => `${(itemOf(r.m) || {}).name}: should be ${plain(r.should)}, counted ${plain(r.counted)}`).join('\n')}\n\nThe stock is corrected to what was counted.` : `Save your count of ${rows.length} item${rows.length === 1 ? '' : 's'}? The admins see it with what the records say.`, 'Save the count')) return;
+  if (movedInCount(f, rows)) return;
   const [[id], seq] = nextIds('O', 1, S.seq);
   const rec = { id, date: today(), kind: 'count', lines: diff.map(r => ({ m: r.m, qty: Math.round((r.counted - r.should) * 1e6) / 1e6, counted: r.counted })), to: who, note: `${rows.length} counted, ${diff.length} different`, by, createdAt: stampSec() };
   update({ stockOut: [...S.stockOut, rec], seq, log: logWith([['Counted', id, `Stock count by ${who}: ${diff.map(r => `${(itemOf(r.m) || {}).name} ${r.counted > r.should ? '+' : '−'}${plain(Math.abs(Math.round((r.counted - r.should) * 1e6) / 1e6))}`).join(', ')}`]], by) });
@@ -667,21 +726,22 @@ function reportBody() {
   const byProject = {};
   Object.values(b).forEach(s => s.moves.filter(x => x.kind === 'use' && inMonth(x)).forEach(x => { byProject[x.project || ''] = (byProject[x.project || ''] || 0) - x.val; }));
   return `<form data-form="stockMonth"><label class="fld"><span>Period</span><select name="month"><option value="">Since the start</option>${[...new Set([today().slice(0, 7), ...months])].map(x => `<option value="${x}" ${x === month ? 'selected' : ''}>${monthName(x)}</option>`).join('')}</select></label></form>
-    <div class="stats"><div><small>Sold for</small><span class="in"><b>${money(tot('rev') / 100, 'USD')}</b></span></div><div><small>They cost</small><span><b>${money(tot('cogs') / 100, 'USD')}</b></span></div><div><small>Profit</small><span class="${tot('rev') >= tot('cogs') ? 'in' : 'out'}"><b>${money((tot('rev') - tot('cogs')) / 100, 'USD')}</b></span></div></div>
-    <h3 class="subh">Sold</h3>
-    ${per.some(p => p.sold) ? `<div class="card list inset">${per.filter(p => p.sold).map(p => `<button class="mrow" data-act="openItem" data-id="${esc(p.m.id)}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer;font:inherit"><span>${esc(p.m.name)}<br><small class="muted">${plain(p.sold)} ${esc(p.m.unit)} · cost ${money(p.cogs / 100, 'USD')}</small></span><span class="muted">${p.rev ? `${plain(Math.round((p.rev - p.cogs) / p.rev * 1000) / 10)} % margin` : ''}</span><b>${money(p.rev / 100, 'USD')}</b></button>`).join('')}</div>` : '<p class="muted">Nothing sold.</p>'}
-    <h3 class="subh">Used on projects (at cost)</h3>
-    ${Object.keys(byProject).length ? `<div class="card list inset">${Object.entries(byProject).map(([p, v]) => `<div class="mrow"><span>${esc(projName(p))}</span><span></span><b>${money(v / 100, 'USD')}</b></div>`).join('')}</div>` : '<p class="muted">Nothing used.</p>'}
-    <h3 class="subh">Damaged, returned, counted short (at cost)</h3>
-    ${per.some(p => p.lost) ? `<div class="card list inset">${per.filter(p => p.lost).map(p => `<div class="mrow"><span>${esc(p.m.name)}</span><span></span><b class="${p.lost > 0 ? 'out-c' : 'in-c'}">${p.lost > 0 ? '−' : '+'}${money(Math.abs(p.lost) / 100, 'USD')}</b></div>`).join('')}</div>` : '<p class="muted">Nothing lost. ✓</p>'}
-    <button class="btn ghost" data-act="stockPdf" style="margin-top:14px">📄 Stock list with costs (PDF)</button>`;
+    <section class="card pad rep-top"><small>Profit on what was sold</small><div class="dbig ${tot('rev') >= tot('cogs') ? 'in' : 'out-c'}">${money((tot('rev') - tot('cogs')) / 100, 'USD')}</div>
+      <p class="muted">Sold for ${nw(money(tot('rev') / 100, 'USD'))}, cost ${nw(money(tot('cogs') / 100, 'USD'))}</p></section>
+    <h2 class="subh">Sold</h2>
+    ${per.some(p => p.sold) ? `<div class="card list">${per.filter(p => p.sold).map(p => `<button class="mrow" data-act="openItem" data-id="${esc(p.m.id)}"><span>${esc(p.m.name)}</span><span class="muted">${plain(p.sold)} ${esc(p.m.unit)}, cost ${money(p.cogs / 100, 'USD')}${p.rev ? `, ${Math.round((p.rev - p.cogs) / p.rev * 1000) / 10} % margin` : ''}</span><b>${money(p.rev / 100, 'USD')}</b></button>`).join('')}</div>` : '<p class="muted">Nothing sold.</p>'}
+    <h2 class="subh">Used on projects, at cost</h2>
+    ${Object.keys(byProject).length ? `<div class="card list">${Object.entries(byProject).map(([p, v]) => `<div class="mrow"><span>${esc(projName(p))}</span><span></span><b>${money(v / 100, 'USD')}</b></div>`).join('')}</div>` : '<p class="muted">Nothing used.</p>'}
+    <h2 class="subh">Damaged, returned, counted short, at cost</h2>
+    ${per.some(p => p.lost) ? `<div class="card list">${per.filter(p => p.lost).map(p => `<div class="mrow"><span>${esc(p.m.name)}</span><span></span><b class="${p.lost > 0 ? 'out-c' : 'in-c'}">${p.lost > 0 ? '−' : '+'}${money(Math.abs(p.lost) / 100, 'USD')}</b></div>`).join('')}</div>` : '<p class="muted">Nothing lost.</p>'}
+    <button class="btn ghost gap" data-act="stockPdf">${ico('doc')} Stock list with costs (PDF)</button>`;
 }
 
 /* ---------- papers: the stock list, a count sheet to print, an import's landed cost ---------- */
 const stockDoc = (title, no, extra = {}) => ({ title, no, date: fmtDate(today()), stampDate: today().split('-').reverse().join('-'), ref: no, info: [['Company', S.company || ''], ['Date', fmtDate(today())]], summary: [], noStamp: true, ...extra });
 async function shareDoc(spec, name) {
   toast('Making the PDF…');
-  try { const blob = await renderStatement(spec); shown = { blob, name }; readySheet(spec.title, spec.no, blob, name); } catch (e) { alert(`The PDF could not be made: ${e.message}`); }
+  try { const blob = await renderStatement(spec); shown = { blob, name }; readySheet(spec.title, spec.no, blob, name); } catch (e) { await say(`The PDF could not be made: ${e.message}`); }
 }
 function stockPdf() {
   const b = book(), list = items(), admin = seesCost();

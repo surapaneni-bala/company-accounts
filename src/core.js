@@ -12,7 +12,7 @@ const COLL = { E: 'expenses', R: 'credits', T: 'transfers' };
 // Two separate money accounts. They are never added together: the rate moves too much.
 const CURS = ['USD', 'SSP'];
 const CUR_NAME = { USD: 'US Dollar', SSP: 'S. Sudan Pound' };
-const SYM = { USD: '$', SSP: 'SSP ' };
+const SYM = { USD: '$', SSP: 'SSP ', '': '' }; // '' = not chosen yet (a new payment)
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -29,7 +29,7 @@ let unlockedUntil = 0;
 function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
-  catch (e) { alert('⚠️ Could not save!\nYour browser storage may be full or blocked.\nOpen the Sheet tab and save a backup now.\n\n' + e.message); }
+  catch (e) { say('⚠️ Could not save!\nYour browser storage may be full or blocked.\nOpen Settings and save a backup now.\n\n' + e.message); }
 }
 // Every change goes through here. Changed records get a fresh time stamp (u); when this device
 // is connected to the Google Sheet they are also queued (dirty) for the next sync.
@@ -51,7 +51,7 @@ function update(patch) {
       if (was.has(id) && !dirty.has(id) && !(id in base)) base[id] = was.get(id);
       dirty.add(id);
       // newer than the copy it was made from, even when this phone's clock is behind: an edit or a delete is never
-      // taken for an older copy and skipped by the sheet (a deleted rent entry stayed in the sheet, 17 Oct 2026)
+      // taken for an older copy and skipped by the sheet
       return { ...r, ...(was.has(id) ? {} : uid), u: Math.max(now, (was.get(id) || 0) + 1) };
     });
   }
@@ -86,7 +86,8 @@ const accountsE = () => (ownAccounts() ? live(S.expenses).filter(e => e.uid === 
 const projName = id => id ? (S.projects.find(p => p.id === id)?.name || 'Unknown project') : 'General (no project)';
 const fileSafe = s => s.replace(/[\\/:*?"<>|]+/g, '').trim() || 'Company';
 const randHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-const defCur = () => S.lastCur || 'USD';
+const defCur = () => 'USD'; // never the last one used: a payment must not take the money of the one before it (right.js)
+const lastCurIn = list => (live(list).sort(byAt).pop() || {}).cur || 'USD';
 
 function money(n, cur) {
   const s = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -138,7 +139,9 @@ function showVal(k, r) {
   if (k === 'every') return EVERY[v] || '(empty)';
   return k === 'project' ? projName(v) : k === 'at' ? fmtAbs(v) : k === 'mode' ? accountOf(v) : k === 'from' ? `${v} → ${v === 'Cash' ? 'Bank' : 'Cash'}` : k === 'rate' ? (v ? plain(+v) : '(empty)') : k === 'status' ? (v === 'left' ? 'Left' : 'Working') : k === 'manualDate' ? (v ? 'yes' : 'no') : (v || '(empty)');
 }
-function diff(a, b) { return Object.keys(LABELS).filter(k => k in b && String(a[k] ?? '') !== String(b[k] ?? '')).map(k => `${LABELS[k]}: ${showVal(k, a)} → ${showVal(k, b)}`); }
+// the same value in a box? An empty "before the app" and 0 are the same: "(empty) → $0" is no change
+const sameVal = (k, a, b) => (k === 'openingAmount' ? (Number(a) || 0) === (Number(b) || 0) : String(a ?? '') === String(b ?? ''));
+function diff(a, b) { return Object.keys(LABELS).filter(k => k in b && !sameVal(k, a[k], b[k])).map(k => `${LABELS[k]}: ${showVal(k, a)} → ${showVal(k, b)}`); }
 function describe(k, r) {
   if (k === 'T') return `${money(r.amount, r.cur)} moved from ${r.from} to ${r.to}${r.note ? ' · ' + r.note : ''} · dated ${fmtAbs(r.at)}`;
   return k === 'E'
@@ -164,21 +167,25 @@ const isUnlocked = () => Date.now() < unlockedUntil;
 // fresh = ask for the password itself even if unlocked a moment ago (e.g. before choosing a new code).
 // Signed in with a code: the code pad (or Face ID); otherwise your password, or the company password before logins.
 function unlock(why, fresh) {
+  if (locked()) return Promise.resolve(false);
   if (isUnlocked() && !fresh) return Promise.resolve(true);
   const opened = () => { unlockedUntil = Date.now() + UNLOCK_MS; renderLock(); return true; };
   if (!fresh && quick()) return pinPrompt({ why: why.replace('Enter the password', 'Enter your code') }).then(ok => ok && opened());
   return new Promise(resolve => {
-    const d = $('#pw'), pass = signedIn() ? session.check : S.pass;
+    const d = $('#pw'), check = async pw => (signedIn() ? passwordOk(pw) : !!S.pass && await hashPw(pw, S.pass.salt) === S.pass.hash);
     $('#pwWhy').textContent = signedIn() ? why.replace('the password', 'your password') : why;
     $('#pwIn').value = ''; $('#pwErr').textContent = ''; $('#pwIn').placeholder = signedIn() ? 'Your password' : 'Password';
+    $('#pwUser').value = signedIn() ? session.user.username : S.company; $('.lockic', d).innerHTML = ico('lock'); // whose password: the browser fills the right one
     d.returnValue = '';
     d.showModal(); $('#pwIn').focus();
     $('#pwCancel').onclick = () => d.close();
     $('#pwForm').onsubmit = async e => {
       e.preventDefault();
-      if (pass && await (signedIn() ? slowHash : hashPw)($('#pwIn').value, pass.salt) === pass.hash) { d.close('ok'); resolve(opened()); }
+      const err = await check($('#pwIn').value).then(ok => (ok ? '' : 'Wrong password. Try again.'), passwordErr);
+      if (!d.open) return;
+      if (!err && !locked()) { d.close('ok'); resolve(opened()); }
       else {
-        $('#pwErr').textContent = 'Wrong password. Try again.';
+        $('#pwErr').textContent = err;
         $('#pwIn').select(); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
       }
     };
@@ -188,14 +195,20 @@ function unlock(why, fresh) {
 function renderLock() { const p = $('#lockPill'); if (p) p.hidden = !isUnlocked(); }
 
 /* ---------- ui bits ---------- */
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
+// act: [label, what it does] — an Undo, for as long as the message stays
+function toast(msg, act) {
+  const t = $('#toast'), good = /✓/.test(msg);
+  t.innerHTML = `${good ? ico('tick', 'ok') : ''}<span>${esc(msg.replace(/ ?✓/g, ''))}</span>${act ? `<button type="button">${esc(act[0])}</button>` : ''}`;
+  if (act) $('button', t).onclick = () => { t.classList.remove('show'); act[1](); };
+  t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), act ? 8000 : 2800);
+}
 // here = how to redraw the sheet on screen (after a file is added); back = the sheet to return to when the one
 // on top closes: an entry opened from a project or an employee goes back there after it is edited or closed.
 let here = null, back = null;
 function openSheet(html) {
   const d = $('#sheet'); $('#sheetIn').innerHTML = html;
-  if (!d.open) { back = null; d.showModal(); }
-  here = null;
+  if (!d.open) { back = null; d.showModal(); lockOnTop(); }
+  here = null; sheetTyped = false;
   d.scrollTop = 0;
   ($('[autofocus]', d) || d).focus(); // the sheet itself (a ring round × looked like a mistake on iPhones); keyboard users go on from there
 }
@@ -210,13 +223,12 @@ function closeAll() { back = here = null; $('#sheet').close(); }
 const reopenHere = () => { if (here && $('#sheet').open) here(); };
 const head = (title, tone = '', sub = '') => `<div class="sh-head ${tone ? 'tone-' + tone : ''}"><div><h2>${esc(title)}</h2>${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="close" data-act="close" aria-label="Close">×</button></div>`;
 const empty = (title, text) => `<div class="card empty"><strong>${title}</strong>${text}</div>`;
-const curLines = (vals, curs = CURS) => curs.map(c => `<b>${money(vals[c], c)}</b>`).join('');
 function formErr(f, name, msg) {
   const el = name && f.elements[name];
   if (el && el.classList) { el.classList.add('bad'); el.focus(); }
   $('.err', f).textContent = msg;
 }
-const formCur = f => (f && f.elements.cur && f.elements.cur.value) || defCur();
+const formCur = f => (f && f.elements.cur ? f.elements.cur.value : defCur());
 
 function suggestions(field) {
   const seen = new Set(), out = [];
@@ -229,10 +241,11 @@ function suggestions(field) {
 }
 const datalists = () => ['paidTo', 'reason', 'location', 'by'].map(f => `<datalist id="dl-${f}">${suggestions(f).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('');
 const textField = (name, label, ph, val, req = true) => `<label class="fld"><span>${label}${req ? '' : ' <em>(optional)</em>'}</span><input name="${name}" placeholder="${ph}" value="${esc(val)}" ${['paidTo', 'reason', 'location'].includes(name) ? `list="dl-${name}"` : ''} autocomplete="off" maxlength="160" ${req ? 'required' : ''}></label>`;
-const curChips = (cur, label = 'Money type') => `<div class="fld"><span>${label}</span><div class="curseg">${CURS.map(c => `<label><input type="radio" name="cur" value="${esc(c)}" ${c === cur ? 'checked' : ''}><span><b>${c}</b><small>${CUR_NAME[c]}</small></span></label>`).join('')}</div></div>`;
-const amountField = (val, cur, name = 'amount', label = 'Amount', req = true) => `<label class="fld"><span>${label}${req ? '' : ' <em>(optional)</em>'}</span><div class="amt-in"><b class="cur-sym">${SYM[cur].trim()}</b><input name="${name}" inputmode="decimal" placeholder="0" value="${esc(val || '')}" autocomplete="off" ${req ? 'required' : ''} ${req && !val ? 'autofocus' : ''}></div><small class="amt-preview">${val ? money(+val, cur) : ''}</small></label>`;
+const curChips = (cur, label = 'Money type') => `<div class="fld cur-fld"><span>${label}</span><div class="curseg">${CURS.map(c => `<label><input type="radio" name="cur" value="${esc(c)}" ${c === cur ? 'checked' : ''}><span><b>${c}</b><small>${CUR_NAME[c]}</small></span></label>`).join('')}</div></div>`;
+const bigSay = (n, cur) => (Math.abs(n || 0) < 1000 ? '' : money(n, cur)); // the amount written out with its commas: a help from a thousand up
+const amountField = (val, cur, name = 'amount', label = 'Amount', req = true, focus = req && !val) => `<label class="fld"><span>${label}${req ? '' : ' <em>(optional)</em>'}</span><div class="amt-in"><b class="cur-sym">${SYM[cur].trim()}</b><input name="${name}" inputmode="decimal" placeholder="0" value="${esc(val || '')}" autocomplete="off" ${req ? 'required' : ''} ${focus ? 'autofocus' : ''}></div><small class="amt-preview">${bigSay(+val, cur)}</small></label>`;
 // Every SSP entry states that day's rate (SSP for 1 US dollar), so its dollar value is known later.
-const rateField = (cur, rate) => `<label class="fld ratef" ${cur === 'SSP' ? '' : 'hidden'}><span>SSP for 1 USD <em>(today's rate)</em></span><input name="rate" inputmode="decimal" placeholder="e.g. 4500" value="${esc(rate || S.lastRate || '')}" autocomplete="off" ${cur === 'SSP' ? 'required' : ''}><small class="amt-preview rate-usd"></small></label>`;
+const rateField = (cur, rate) => `<label class="fld ratef" ${cur === 'SSP' ? '' : 'hidden'}><span>SSP for 1 USD <em>(today's rate)</em></span><input name="rate" inputmode="decimal" placeholder="e.g. 4500" value="${esc(rate || rateNow() || '')}" autocomplete="off" ${cur === 'SSP' ? 'required' : ''}><small class="amt-preview rate-usd"></small></label>`;
 // the rate typed in a form: undefined for USD, null when SSP and missing or wrong
 const rateFrom = (f, cur) => (cur === 'SSP' ? parseAmount(f.elements.rate && f.elements.rate.value) : undefined);
 const RATE_ERR = 'Type how many SSP make 1 US dollar today, like 4500';
@@ -240,9 +253,9 @@ const byField = () => (signedIn()
   ? `<input type="hidden" name="by" value="${esc(myName())}"><p class="muted">Entered by <b>${esc(myName())}</b></p>`
   : `<label class="fld"><span>Your name <em>(who is entering this)</em></span><input name="by" placeholder="Type your name" value="${esc(S.lastBy || '')}" list="dl-by" autocomplete="off" maxlength="60" required></label>`);
 // who confirms a delete: the signed-in person, or a typed name on phones without logins
-function confirmBy(text) {
-  if (signedIn()) return confirm(text) ? myName() : '';
-  return clean(prompt(`${text}\n\nType your name to confirm:`, S.lastBy || ''));
+async function confirmBy(text, ok = 'Delete') {
+  if (signedIn()) return await sure(text, ok, true) ? myName() : '';
+  return clean(await askText(`${text}\n\nType your name to confirm:`, S.lastBy || '', ok));
 }
 const accountChips = (cur, label) => `<div class="fld"><span>${label}</span><div class="curseg">${ACCOUNTS.map(a => `<label><input type="radio" name="mode" value="${esc(a)}" ${a === accountOf(cur) ? 'checked' : ''}><span><b>${ACCOUNT_ICON[a]} ${a}</b><small>${a === 'Cash' ? 'Cash in hand' : 'Bank account'}</small></span></label>`).join('')}</div></div>`;
 function projectSelect(cur, optional) {
@@ -266,26 +279,31 @@ function render() {
   const main = $('#main');
   const ready = !!S;
   $('#hdr').hidden = $('#tabs').hidden = !ready;
-  if (!ready) { main.innerHTML = viewSetup(); $('[autofocus]', main)?.focus(); return; }
-  if (mustSignIn()) { $('#hdr').hidden = $('#tabs').hidden = true; main.innerHTML = viewSignIn(); $('[autofocus]', main)?.focus(); return; }
+  document.body.classList.toggle('desk', ready && !mustSignIn() && isDesk()); // the side bar only once the app itself is shown
+  if (!ready || mustSignIn()) $('#side').hidden = true;
+  if (!ready) { main.innerHTML = viewSetup(); $('[autofocus]', main)?.focus(); qrStart(); return; }
+  if (mustSignIn()) { $('#hdr').hidden = $('#tabs').hidden = true; main.innerHTML = viewSignIn(); $('[autofocus]', main)?.focus(); qrStart(); return; }
   if ((tab === 'proj' && !can('projects')) || ((tab === 'staff' || tab === 'menu' || tab === 'stock') && !can('staff'))) tab = 'home'; // one section only: no menu
   $('#tabs').hidden = !ACC_TABS.includes(tab);
   $('#menuBtn').hidden = tab === 'menu' || !can('staff');
   $('#tabs [data-tab=proj]').hidden = !can('projects');
   $('#whoChip').hidden = !signedIn();
-  $('#whoChip').textContent = signedIn() ? `👤 ${session.user.name.split(' ')[0]}` : '';
+  $('#whoChip').textContent = signedIn() ? initials(session.user.name) : ''; $('#whoChip').setAttribute('aria-label', signedIn() ? `My account: ${session.user.name}` : '');
   // the company's logo where its name would be; inside a section, the section's name
-  $('#coName').innerHTML = tab === 'menu' || !can('staff') ? `<img class="co-logo" src="logo-wide.png" alt="${esc(S.company)}">` : ({ staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Google Sheet', stock: 'Warehouse' })[tab] || 'Accounts';
+  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse' })[tab] || 'Accounts';
+  $('#coName').innerHTML = isDesk() ? pageName : tab === 'menu' || !can('staff') ? `<img class="co-logo" src="logo-wide.png" alt="${esc(S.company)}">` : pageName; // a desktop has the logo in its side bar
+  main.dataset.tab = tab;
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
   const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
   main.innerHTML = { menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
   if (y) scrollTo(0, y);
+  main.classList.toggle('enter', tab !== render.tab); // a new page comes in softly; the same page redrawn just changes
   if (tab === 'staff' || tab === 'stock') loadThumbs();
   if (tab === 'sheet') paintBrandThumbs();
   render.tab = tab;
-  renderLock(); paintSync(); paintBell();
+  renderLock(); paintSync(); paintBell(); paintSide();
 }
 
 let setupMode = ''; // '' = decide when drawn: an invite link in the address opens 'join'
@@ -294,60 +312,39 @@ const isInstalled = () => matchMedia('(display-mode: standalone)').matches || na
 const APP_LOGO = `<img class="logo" src="icon-192.png" alt="" width="64" height="64">`; // the company's mark (tools/make-icons.py)
 const WIDE_LOGO = `<img class="wide-logo" src="logo-wide.png" alt="Brookfield Enterprises Limited" width="441" height="180">`; // mark and name
 function viewSetup() {
-  const mode = setupMode || 'join';
-  const logo = APP_LOGO;
-  const tip = isPhone() && !isInstalled() ? `<p class="note">📲 <b>First install the app.</b> <b>Android:</b> tap <b>Install</b> at the top. No Install button? Open this link in <b>Chrome</b> (from WhatsApp: ⋮ → Open in Chrome), then ⋮ → <b>Install app</b>. On Xiaomi, Redmi and POCO phones first allow it: Settings → Apps → Manage apps → Chrome → Other permissions → <b>Home screen shortcuts</b> → Allow. <b>iPhone:</b> in Safari tap <b>Share → Add to Home Screen</b>. Then open <b>Brookfield</b> from your home screen.</p>` : '';
-  const back = `<p class="center"><button class="link" data-act="setupMode" data-mode="join">← Back</button></p>`;
-  if (mode === 'new') return `<section class="setup card pad">${logo}
+  const inv = parseInvite(inviteFromHash());
+  if (setupMode === 'new') return `<section class="gate card"><div class="gate-main">${APP_LOGO}
     <h1>New company</h1>
-    <p>Set up your company accounts. It takes 30 seconds.</p>
+    <p class="lead">Set up your company accounts. It takes 30 seconds.</p>
     <form data-form="setup">
-      <label class="fld"><span>Company name</span><input name="company" required maxlength="80" placeholder="e.g. ABC Constructions" autofocus></label>
-      <label class="fld"><span>Create a password</span><input type="password" name="pw" required minlength="4" autocomplete="new-password" placeholder="At least 4 letters or numbers"></label>
-      <label class="fld"><span>Type the password again</span><input type="password" name="pw2" required minlength="4" autocomplete="new-password"></label>
-      <p class="note">🔑 The password is needed to <b>edit</b> or <b>delete</b> entries, and to add entries with an <b>old date</b>. Anyone can add new entries. <b>Write it down — it can't be recovered.</b></p>
-      <p class="err"></p>
+      <label class="fld"><span>Company name</span><input name="company" required maxlength="80" placeholder="e.g. ABC Constructions" autocomplete="organization" autofocus></label>
+      ${pwField('pw', 'Create a password', 'new-password', 'minlength="4" placeholder="At least 4 characters"')}
+      ${pwField('pw2', 'Type the password again', 'new-password', 'minlength="4"')}
+      <p class="note">${ico('key')} The password is needed to <b>edit</b> or <b>delete</b> entries, and to add entries with an <b>old date</b>. Anyone can add new entries. <b>Write it down: it can't be recovered.</b></p>
+      <p class="err" role="alert"></p>
       <button class="btn primary">Start</button>
-    </form>${back}</section>`;
-  return `<section class="setup card pad">${WIDE_LOGO}
+    </form>
+    <p class="center"><button class="link" data-act="setupMode" data-mode="join">Back</button></p></div></section>`;
+  return `<section class="gate card"><div class="gate-main">${WIDE_LOGO}
     <h1>${WELCOME}</h1>
-    <p>Open the invite link you were sent, or paste it below. Then sign in with the username and password your admin gave you.</p>${tip}
-    <form data-form="join">
-      <label class="fld"><span>Invite link</span><input name="invite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the link here" value="${esc(inviteFromHash() ? location.href : '')}" ${inviteFromHash() ? '' : 'autofocus'}></label>
-      <p class="invite-hint"></p>
-      <div class="loginfields">${signInFields(!!inviteFromHash())}</div>
-      <details class="manual"><summary>Join with the web app link and code instead</summary>
+    <p class="lead">${inv ? 'Your invite link is in. Sign in with the username and password your admin gave you.' : 'Open the invite link you were sent, or paste it here. Then sign in with the username and password your admin gave you.'}</p>
+    ${linkHint()}${isPhone() && !isInstalled() ? `<button class="gate-tip" data-act="installApp"><span class="ntile">${ico('phone')}</span><span><b>First put Brookfield on your home screen</b><small>Then sign in there, once</small></span></button>` : ''}
+    <form data-form="join" method="post">
+      ${inv ? `<input type="hidden" name="invite" value="${esc(location.href)}"><p class="invite-hint" hidden></p>`
+    : `<label class="fld"><span>Invite link</span><input name="invite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the link here" value="${esc(inviteFromHash() ? location.href : '')}" autofocus></label>
+      <p class="invite-hint" role="status"></p>`}
+      <div class="loginfields">${signInFields(!!inv)}</div>
+      <p class="err" role="alert"></p>
+      <button class="btn primary">Sign in</button>
+      <details class="manual"><summary>Other ways to start</summary>
+        <p class="muted">With the web app link and code of the Google Sheet:</p>
         <label class="fld"><span>Web app link</span><input name="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <label class="fld"><span>Company code</span><input name="key" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="From the “Read me” tab"></label>
+        <div class="stack"><button type="button" class="btn ghost" data-act="restore">Restore a backup file</button><button type="button" class="btn ghost" data-act="setupMode" data-mode="new">Start a new company</button></div>
       </details>
-      <p class="err"></p>
-      <button class="btn primary">Sign in</button>
     </form>
-    <details class="manual other"><summary>Other options</summary>
-      <div class="stack"><button class="btn ghost" data-act="restore">Restore a backup file</button><button class="btn ghost" data-act="setupMode" data-mode="new">Start a new company</button></div>
-    </details>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
-  </section>`;
-}
-
-// The first page after signing in: one big button per part of the company app.
-function viewMenu() {
-  const h = new Date().getHours(), hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  const who = signedIn() ? session.user.name.split(' ')[0] : '';
-  const staffWaiting = waiting().filter(c => c.kind === 'W').length;
-  return `${moveBanner()}${updateBanner()}${signInBanner()}${apkBanner()}${notifyBanner()}${lostBanner()}${approvalsBanner()}${brandBanner()}${docBanners()}
-    <section class="launch">
-      <h1>${hi}${who ? ', ' + esc(who) : ''}</h1>
-      <div class="apps">
-        <button class="app-tile acc" data-act="tab" data-tab="home"><span class="ai"><svg viewBox="0 0 24 24"><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span><span><b>Accounts</b><small>Cash, bank and projects</small></span></button>
-        <button class="app-tile emp" data-act="tab" data-tab="staff">${staffWaiting ? `<span class="badge">${staffWaiting} waiting</span>` : ''}<span class="ai"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a5.5 5.5 0 0 1 3.5 6"/></svg></span><span><b>Employees</b><small>Salaries, advances and slips</small></span></button>
-        <button class="app-tile doc" data-act="docs">${live(S.docs).some(v => docState(v).soon) ? `<span class="badge">${live(S.docs).filter(v => docState(v).soon).length} to renew</span>` : ''}<span class="ai"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span><span><b>Documents</b><small>Licences, vehicles, IDs</small></span></button>
-        ${can('staff') ? `<button class="app-tile inv" data-act="sales">${seesPaid() && invs().some(x => x.type === 'invoice' && invState(x).state === 'overdue') ? `<span class="badge">${invs().filter(x => x.type === 'invoice' && invState(x).state === 'overdue').length} overdue</span>` : ''}<span class="ai"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span><span><b>Invoices</b><small>${seesPaid() ? 'Quotations, clients, what is owed' : 'Quotations and clients'}</small></span></button>` : ''}
-        ${can('staff') ? `<button class="app-tile stock" data-act="stock">${stockBadge()}<span class="ai"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v11H3z"/><path d="M7 20v-7h10v7M7 16h10"/></svg></span><span><b>Warehouse</b><small>Stock, imports, deliveries</small></span></button>` : ''}
-        ${can('money') ? `<button class="app-tile ssp" data-act="ssp"><span class="ai"><svg viewBox="0 0 24 24"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg></span><span><b>SSP</b><small>Dollars changed, SSP spent and left</small></span></button>` : ''}
-        ${can('settings') ? `<button class="app-tile buy" data-act="buying">${live(S.needs).some(n => n.pri === 1 && ['idea', 'tobuy'].includes(n.status)) ? `<span class="badge">${live(S.needs).filter(n => n.pri === 1 && ['idea', 'tobuy'].includes(n.status)).length} urgent</span>` : ''}<span class="ai"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg></span><span><b>Buying</b><small>Ideas, factories, trips, inspection</small></span></button>` : ''}
-      </div>
-    </section>`;
+  </div>${qrPanel()}</section>`;
 }
 
 // Cash and bank balance for each currency. A move between them changes both, never the total.
@@ -360,81 +357,49 @@ function balances() {
   return Object.fromEntries(CURS.map(c => [c, { Cash: b[c].Cash / 100, Bank: b[c].Bank / 100, Total: (b[c].Cash + b[c].Bank) / 100 }]));
 }
 const plain = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
-function viewHome() {
-  const E = accountsE(), R = live(S.credits), T = live(S.transfers);
-  const spent = byCur(E), recv = byCur(R), bal = balances();
-  const today = stamp().slice(0, 10), month = today.slice(0, 7);
-  const recent = [...E.map(x => [x, 'E']), ...R.map(x => [x, 'R']), ...T.map(x => [x, 'T'])].sort((a, b) => byAt(b[0], a[0])).slice(0, 8);
-  const seeMoney = can('money');
-  // like a banking app: the figures stay hidden until the code (or Face ID) is given; phones without logins show them
-  const hide = signedIn() && !showMoney, M = '<span class="mask">••••••</span>';
-  const fig = n => (hide ? M : plain(n));
-  const lines = vals => (hide ? `<b>${M}</b>` : curLines(vals));
-  return `${moveBanner()}${updateBanner()}${signInBanner()}${apkBanner()}${notifyBanner()}${approvalsBanner()}${brandBanner()}${lostBanner()}${doubleBanner()}${lookalikeBanner()}${backupBanner()}${regularBanners()}
-  ${seeMoney ? '' : `<p class="hint" style="margin:0 4px 4px">${can('staff') ? `${signedIn() && session.user.sees ? 'The expenses you entered, and those an admin lets you see.' : 'Your expenses — only the ones you entered.'} The balances are kept by the admins.` : 'Your expenses — only you and the admins see them.'}</p>`}
-  <section class="balance ${!hide && CURS.some(c => bal[c].Total < 0) ? 'neg' : ''}" aria-label="Balances" ${seeMoney ? '' : 'hidden'}>
-    <div class="lbl">Balance</div>
-    ${signedIn() ? `<button class="eye" data-act="${hide ? 'reveal' : 'conceal'}">${hide ? '👁 Show' : '🙈 Hide'}</button>` : ''}
-    ${CURS.map(c => `<div class="balrow">
-      <div class="balhead"><span class="cur-tag">${c}</span><span class="baltot${!hide && bal[c].Total < 0 ? ' neg' : ''}">${fig(bal[c].Total)}</span><small>total</small></div>
-      <div class="balparts">${ACCOUNTS.map(a => `<span>${ACCOUNT_ICON[a]} ${a} <b class="${!hide && bal[c][a] < 0 ? 'neg' : ''}">${fig(bal[c][a])}</b></span>`).join('')}</div>
-    </div>`).join('')}
-    <div class="split"><div class="i"><small>Money received</small>${lines(recv)}</div><div class="o"><small>Money spent</small>${lines(spent)}</div></div>
-  </section>
-  <div class="actions">
-    <button class="tile out" data-act="addExpense"><span class="ic">−</span><span><b>Add expense</b><small>Money paid out</small></span></button>
-    <button class="tile in" data-act="addCredit" ${seeMoney ? '' : 'hidden'}><span class="ic">+</span><span><b>Money received</b><small>From a project</small></span></button>
-    <button class="tile bulk" data-act="addBulk"><span class="ic">☰</span><span><b>Add many at once</b><small>Several payments together, with a total</small></span></button>
-    <button class="tile bulk move" data-act="addMove" ${seeMoney ? '' : 'hidden'}><span class="ic">⇄</span><span><b>Move money</b><small>Cash into the bank, or bank to cash — not spending</small></span></button>
-    <button class="tile bulk move" data-act="addExchange" ${seeMoney ? '' : 'hidden'}><span class="ic">💱</span><span><b>Change USD to SSP</b><small>The dollars go out, the SSP goes into your SSP balance — not spending</small></span></button>
-  </div>
-  <div class="minis">
-    <div class="mini"><small>Spent today</small>${lines(byCur(E.filter(e => e.at.startsWith(today))))}</div>
-    <div class="mini"><small>Spent this month</small>${lines(byCur(E.filter(e => e.at.startsWith(month))))}</div>
-  </div>
-  <div class="two" style="margin-top:12px">${can('staff') ? `<button class="btn ghost" data-act="regulars">🔁 Regular payments</button>` : ''}<button class="btn ghost" data-act="banks">🏦 Company bank details</button></div>
-  ${openAdvances().length || can('edit') ? `<button class="btn ghost" data-act="advances" style="margin-top:10px">🏪 Advances${openAdvances().length ? ` · ${sumText(openAdvances())} with suppliers` : ''}</button>` : ''}
-  <div class="sec-head" style="margin-top:22px"><h2 class="sec">Recent</h2><button class="btn small ghost" data-act="tab" data-tab="hist">See all →</button></div>
-  ${recent.length ? `<div class="card list">${recent.map(([x, k]) => itemRow(x, k, true)).join('')}</div>` : empty('Nothing here yet', 'Tap <b>Add expense</b> or <b>Money received</b> to start.')}`;
-}
 
-function backupBanner() {
-  if (S.link || (!S.expenses.length && !S.credits.length)) return '';
-  const days = S.lastBackup ? Math.floor((Date.now() - new Date(S.lastBackup).getTime()) / 864e5) : null;
-  if (days !== null && days < BACKUP_NAG_DAYS) return '';
-  return `<div class="banner"><span>💾 ${days === null ? 'No backup saved yet.' : `Last backup was ${days} days ago.`}</span><button class="btn small" data-act="backup">Save backup</button></div>`;
+// what a payment is, as an icon: [icon, its colour]
+function kindTile(x, k) {
+  if (k === 'T') return ['swap', ''];
+  if (k === 'R') return ['in', 'in'];
+  return [x.worker ? 'person' : isWage(x) ? 'worker' : looksLikeChange(x) ? 'swap' : x.advance || x.from ? 'shop' : x.regular ? 'loop' : x.imp ? 'ship' : x.dn ? 'truck' : x.need ? 'cart' : x.trip ? 'plane' : 'receipt', 'quiet'];
 }
-
-function itemRow(x, k, showDate) {
-  const when = [showDate ? fmtDay(x.at.slice(0, 10)) : '', fmtTime(x.at), x.by && 'by ' + x.by];
-  if (k === 'T') {
-    return `<button class="row move" data-act="open" data-kind="T" data-id="${esc(x.id)}">
-    <span class="dot">⇄</span>
-    <span class="main"><span class="t"><span class="tt">${ACCOUNT_ICON[x.from]} ${x.from} → ${ACCOUNT_ICON[x.to]} ${x.to}</span>${x.manualDate ? '<i class="tag warn">Date set</i>' : ''}</span><span class="s">${[x.note, ...when].filter(Boolean).map(esc).join(' · ')}</span></span>
-    <span class="amt">${money(x.amount, x.cur)}</span></button>`;
-  }
-  const isE = k === 'E';
-  const title = isE ? x.reason : `From ${projName(x.project)}`;
-  const acct = accountOf(x.mode);
-  const sub = [isE ? x.paidTo : x.note, isE ? x.location : '', `${ACCOUNT_ICON[acct]} ${acct}`, ...when].filter(Boolean).map(esc).join(' · ');
-  const tags = (x.batch ? '<i class="tag">Bulk</i>' : '') + (x.editedAt ? '<i class="tag">Edited</i>' : '') + (x.manualDate ? '<i class="tag warn">Date set</i>' : '') + (waitingFor(x.id).length ? '<i class="tag warn">Change waiting</i>' : '')
-    + (needsNewPaper(x.id) ? `<i class="tag bad">New ${isE ? (x.pay ? 'slip' : 'voucher') : 'receipt'} needed</i>` : '') + (isE ? advanceTag(x) : '');
-  return `<button class="row ${isE ? 'out' : 'in'}" data-act="open" data-kind="${k}" data-id="${esc(x.id)}">
-    <span class="dot">${isE ? '−' : '+'}</span>
-    <span class="main"><span class="t"><span class="tt">${esc(title)}</span>${tags}</span><span class="s">${sub}</span></span>
-    <span class="amt">${isE ? '−' : '+'}${money(x.amount, x.cur)}</span></button>`;
+const moved = x => `${x.from} to ${x.to.toLowerCase()}`;
+const paidWho = x => (/^not recorded$/i.test(x.paidTo) ? '' : x.paidTo);
+// a long reference does not take a list over: cut after a whole word, and in full on the entry itself
+const clip = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/[\s·,]+\S*$/, '')}…` : t);
+// One entry in a list: who, what for, how much. The quiet words after it say which account, who entered it and (outside a day's
+// group) the day; coloured tags are kept for what someone must still do.
+function itemRow(x, k, showDate, inProject) {
+  const isE = k === 'E', [icon, tone] = kindTile(x, k), acct = accountOf(x.mode);
+  const title = isE ? paidWho(x) || x.reason : k === 'R' ? (inProject ? x.note || 'Money received' : projName(x.project)) : moved(x);
+  const why = isE ? [paidWho(x) && clip(x.reason, 56), x.location] : [!inProject && clip(x.note || '', 56)];
+  const how = [k !== 'T' && acct, showDate && dayShort(x.at.slice(0, 10)), x.by && firstName(x.by), x.editedAt && 'edited', x.manualDate && 'date set'];
+  const tags = (waitingFor(x.id).length ? '<i class="tag warn">Change waiting</i>' : '') + (k !== 'T' && needsNewPaper(x.id) ? `<i class="tag bad">New ${isE ? (x.pay ? 'slip' : 'voucher') : 'receipt'} needed</i>` : '') + (isE ? advanceTag(x) : '');
+  const text = l => l.filter(Boolean).map(esc).join(' · ');
+  return `<button class="row item ${{ E: 'out', R: 'in', T: 'move' }[k]}" data-act="open" data-kind="${k}" data-id="${esc(x.id)}">
+    <span class="ntile ${tone}">${ico(icon)}</span>
+    <span class="main"><span class="t"><span class="tt">${esc(clip(String(title || ''), 38))}</span>${tags}</span><span class="s">${text(why) ? `<span class="why">${text(why)}</span>` : ''}<span class="how">${text(how)}</span></span></span>
+    <span class="amt">${k === 'R' ? '+' : ''}${money(x.amount, x.cur)}</span></button>`;
+}
+// entries under their day; of = the entry inside an item, sum = the day's total beside its name
+function dayGroups(items, draw, of = x => x, sum) {
+  const groups = new Map();
+  items.forEach(x => { const d = of(x).at.slice(0, 10); (groups.get(d) || groups.set(d, []).get(d)).push(x); });
+  return [...groups].map(([d, xs]) => `<div class="day"><span>${fmtDay(d).replace(` ${today().slice(0, 4)}`, '')}</span>${sum ? `<span>${noBreak(sumText(xs.map(of)))}</span>` : ''}</div><div class="card list">${xs.map(draw).join('')}</div>`).join('');
 }
 
 const histList = () => (histKind === 'E' ? accountsE() : live(S[COLL[histKind]]));
+const HIST_NAME = { E: 'Paid out', R: 'Received', T: 'Moved' };
 function viewHistory() {
-  const all = histList();
-  const months = [...new Set(all.map(x => x.at.slice(0, 7)))].sort().reverse();
+  if (!can('money')) histKind = 'E';
+  const months = [...new Set(histList().map(x => x.at.slice(0, 7)))].sort().reverse();
   return `<div class="seg" role="tablist" ${can('money') ? '' : 'hidden'}>
-      ${[['E', '− Out'], ['R', '+ In'], ['T', '⇄ Moves']].map(([k, label]) => `<button data-act="hist" data-k="${k}" class="${histKind === k ? 'on' : ''}" role="tab" aria-selected="${histKind === k}">${label}</button>`).join('')}
+      ${Object.entries(HIST_NAME).map(([k, label]) => `<button data-act="hist" data-k="${k}" class="${histKind === k ? 'on' : ''}" role="tab" aria-selected="${histKind === k}">${label}</button>`).join('')}
     </div>
-    <div class="filters">
-      <input type="search" id="q" placeholder="Search name, reason, place, USD/SSP…" value="${esc(histQuery)}" aria-label="Search">
-      <select id="month" aria-label="Month"><option value="">All time</option>${months.map(m => `<option value="${esc(m)}" ${m === histMonth ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select>
+    <div class="hist-bar">
+      <label class="hist-q">${ico('search')}<input type="search" id="q" placeholder="Search" value="${esc(histQuery)}" aria-label="Search by name, reason, place, amount or person" enterkeyhint="search" autocomplete="off"></label>
+      <select id="month" aria-label="Month"><option value="">All time</option>${months.map(m => `<option value="${esc(m)}" ${m === histMonth ? 'selected' : ''}>${MON[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select>
     </div>
     <div id="histRes">${histResults()}</div>`;
 }
@@ -444,213 +409,218 @@ function histResults() {
     .filter(x => !histMonth || x.at.startsWith(histMonth))
     .filter(x => !q || [x.id, x.paidTo, x.reason, x.location, x.note, x.project && projName(x.project), x.mode && accountOf(x.mode), x.from, x.to, x.amount, x.by, x.cur].join(' ').toLowerCase().includes(q))
     .sort((a, b) => byAt(b, a));
-  if (!items.length) return `<div style="height:14px"></div>` + empty('No entries', q || histMonth ? 'Try a different search or month.' : 'Entries you add will show here.');
-  const groups = new Map();
-  items.forEach(x => { const d = x.at.slice(0, 10); (groups.get(d) || groups.set(d, []).get(d)).push(x); });
-  return `<div class="sumline"><span>${items.length} ${items.length === 1 ? 'entry' : 'entries'}</span><b class="${{ E: 'out-c', R: 'in-c', T: '' }[histKind]}">${sumText(items)}</b></div>` +
-    [...groups].map(([d, xs]) => `<div class="day"><span>${fmtDay(d)}</span><span>${sumText(xs)}</span></div><div class="card list">${xs.map(x => itemRow(x, histKind, false)).join('')}</div>`).join('');
+  if (!items.length) return `<div class="hist-none">${empty(q || histMonth ? 'Nothing found' : 'No entries yet', q || histMonth ? 'Try another word or month.' : 'What you add shows here.')}</div>`;
+  const about = histKind === 'T' ? '' : aboutUsd(items), sums = Object.entries(byCur(items)).filter(([, v]) => v);
+  return `<div class="hist-sum"><p>${HIST_NAME[histKind]}${histMonth ? ` in ${monthName(histMonth)}` : ''} · ${plural(items.length, 'entry', 'entries')}</p>
+      <div class="hist-figs">${sums.map(([c, v]) => bigFig(v, c)).join('')}</div>${about ? `<p>${sums.length > 1 ? `${about} in all` : about}</p>` : ''}</div>
+    ${dayGroups(items, x => itemRow(x, histKind, false), x => x, true)}`;
 }
 
-const projBar = s => s.value ? `<div class="bar"><i style="width:${s.pct.toFixed(1)}%"></i></div><div class="pv"><span>${money(s.recv[s.vc], s.vc)} of ${money(s.value, s.vc)} received</span><span>${money(s.pending, s.vc)} pending</span></div>` : '';
-const projStatsGrid = s => `<div class="stats"><div><small>Received</small><span class="in">${curLines(s.recv, s.curs)}</span></div><div><small>Spent</small><span class="out">${curLines(s.spent, s.curs)}</span></div><div><small>Balance</small><span>${curLines(s.bal, s.curs)}</span></div></div>`;
+/* a project: how much of its value came in, then what was spent and what is left */
+const projBar = s => (s.value ? `<div class="pj-top"><b>${money(s.recv[s.vc], s.vc)}</b><span>of ${money(s.value, s.vc)}</span><em>${Math.round(s.pct)}%</em></div>
+    <div class="bar" role="img" aria-label="${Math.round(s.pct)}% received"><i style="transform:scaleX(${(s.pct / 100).toFixed(4)})"></i></div>` : '');
+const projLines = s => `<dl class="pj-lines">${[!s.value || s.curs.length > 1 ? ['Received', s.recv] : ['Still to come', { [s.vc]: s.pending }, [s.vc]], ...(s.value && s.curs.length > 1 ? [['Still to come', { [s.vc]: s.pending }, [s.vc]]] : []), ['Spent', s.spent], ['Left', s.bal]]
+  .map(([t, v, curs]) => `<div><dt>${t}</dt><dd>${(curs || s.curs).map(c => `<b class="${t === 'Left' && v[c] < 0 ? 'out-c' : ''}">${money(v[c], c)}</b>`).join('')}</dd></div>`).join('')}</dl>`;
 function viewProjects() {
   const ps = S.projects.filter(p => !p.deleted);
   const general = live(S.expenses).filter(e => !e.project);
-  return `<div class="sec-head"><h2 class="sec">Projects</h2><button class="btn small primary" data-act="addProject">＋ New project</button></div>
-    ${ps.length ? ps.map(projCard).join('') : empty('No projects yet', 'Add a project, then record the money you receive for it.')}
-    ${general.length ? `<div class="card pad" style="margin-top:12px"><div class="ph" style="margin:0"><span>General expenses <em class="muted">(no project)</em></span><b class="out">${sumText(general)}</b></div></div>` : ''}`;
+  return `<div class="sec-head"><h2 class="sec quiet">${ps.length ? plural(ps.length, 'project') : ''}</h2><button class="btn small primary" data-act="addProject">${ico('plus')} New project</button></div>
+    ${ps.length ? `<div class="projs">${ps.map(projCard).join('')}</div>` : empty('No projects yet', 'Add a project, then record the money you receive for it.')}
+    ${general.length ? `<div class="card pj-general"><span>Spent without a project</span><b>${noBreak(sumText(general))}</b></div>` : ''}`;
 }
 function projCard(p) {
   const s = projStats(p.id);
-  return `<button class="card proj" data-act="openProject" data-id="${esc(p.id)}">
-    <span class="ph"><b>${esc(p.name)}</b><span class="chev">›</span></span>
-    ${projBar(s)}${projStatsGrid(s)}
-  </button>`;
+  return `<button class="card proj" data-act="openProject" data-id="${esc(p.id)}"><span class="pj-name">${esc(p.name)}</span>${projBar(s)}${projLines(s)}</button>`;
 }
 
+// Settings like a phone's own: rows in groups, each says what it is now and opens the sheet that changes it (owner, 23 Dec 2026)
+const chevron = '<i class="go" aria-hidden="true"></i>';
+const setRow = ([ic, title, sub, act, end = '']) => {
+  const inside = `${ic[0] === '<' ? ic : `<span class="ntile">${ico(ic)}</span>`}<span class="gw"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span>${end}`;
+  return act ? `<button class="grow" data-act="${act}">${inside}${chevron}</button>` : `<div class="grow">${inside}</div>`;
+};
+const setGroup = (title, rows, foot = '') => { const l = rows.filter(Boolean); return l.length ? `<section>${title ? `<h2 class="subh">${title}</h2>` : ''}<div class="group">${l.map(setRow).join('')}</div>${foot}</section>` : ''; };
+const brandTile = (kind, ic) => `<span class="ntile brandthumb" data-brand="${kind}">${ico(ic)}</span>`, notYet = t => `<span class="todo">${t}</span>`;
 function viewSheet() {
-  return `${moveBanner()}<div class="stack">
-      ${syncCard()}
-      ${can('staff') || can('settings') ? checkPaperCard() : ''}
-      ${loginsCard()}
-      <section class="card pad" ${can('import') ? '' : 'hidden'}>
-        <h3>📥 Old entries</h3>
-        <p class="muted">Have expenses or cash/bank moves from before you started using the app? Paste the whole list in once — they go to every device and the Google Sheet.</p>
-        <button class="btn ghost" data-act="importOld">Import old entries 🔒</button>
-      </section>
-      <section class="card pad" ${can('backup') ? '' : 'hidden'}>
-        <h3>💾 Backup file</h3>
-        <p class="muted">${S.lastBackup ? 'Last backup: <b>' + fmtAbs(S.lastBackup) + '</b>.' : '<b>No backup file yet.</b>'} ${S.link ? 'Your records are also kept in the company Google Sheet.' : 'Your records are saved on this device only — connect the Google Sheet above, or save a backup file every week.'}</p>
-        <div class="two"><button class="btn ghost" data-act="backup">Save backup</button>${can('restore') ? '<button class="btn ghost" data-act="restore">Restore 🔒</button>' : ''}</div>
-        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
-      </section>
-      <section class="card pad">
-        <h3>⚙️ Settings</h3>
-        <div class="setrow" ${can('settings') ? '' : 'hidden'}><span>${esc(S.company)}<br><span class="muted">Company name${signedIn() ? '' : ', password'} · this device: ${esc(S.dev)}</span></span><button class="btn small ghost" data-act="settings">Change 🔒</button></div>
-        <div class="setrow" ${can('settings') && signedIn() ? '' : 'hidden'}><span>My signature<br><span class="muted">On this phone only — for "Approved by", digitally signed</span></span><button class="btn small ghost" data-act="mySig">Change 🔒</button></div>
-        <div class="setrow" ${can('settings') ? '' : 'hidden'}><span class="brandthumb" data-brand="stamp"></span><span>Company stamp<br><span class="muted">${latestFile('settings', 'stamp') ? 'On every slip, with its date' : '<b class="out-c">Not set — papers print without it</b>'}</span></span><button class="btn small ghost" data-act="stamp">Change 🔒</button></div>
-        <div class="setrow" ${can('settings') ? '' : 'hidden'}><span>Company bank details<br><span class="muted">${live(S.banks).length ? `${live(S.banks).length} account${live(S.banks).length === 1 ? '' : 's'} — for clients to pay into` : '<b class="out-c">None yet — add each account once</b>'}</span></span><button class="btn small ghost" data-act="banks">Open</button></div>
-        <div class="setrow" ${can('settings') && S.link && signedIn() ? '' : 'hidden'}><span>Phone notifications<br><span class="muted">${S.link && S.link.push ? 'On — questions, approvals and alerts reach phones' : '<b class="out-c">Not set up — they only show inside the app</b>'}</span></span><button class="btn small ghost" data-act="pushSheet">${S.link && S.link.push ? 'Change' : 'Set up'} 🔒</button></div>
-        <div class="setrow" ${can('settings') && S.link ? '' : 'hidden'}><span>Morning email<br><span class="muted">Payments due and documents expiring, every morning</span></span><button class="btn small ghost" data-act="alerts">Change 🔒</button></div>
-        <div class="setrow" ${can('settings') ? '' : 'hidden'}><span class="brandthumb" data-brand="letterhead"></span><span>Letterhead<br><span class="muted">${latestFile('settings', 'letterhead') ? 'Printed on vouchers and slips' : '<b class="out-c">Not set — papers get a plain heading</b>'}</span></span><button class="btn small ghost" data-act="letterhead">Change 🔒</button></div>
-        <div class="setrow"><span>App version ${APP_VERSION.slice(0, 7)}<br><span class="muted">${newerVersion ? '🆕 A new version is ready' : 'Get the newest version of the app'}</span></span><button class="btn small ${newerVersion ? 'primary' : 'ghost'}" data-act="updateApp">${newerVersion ? 'Update now' : 'Check for update'}</button></div>
-        <div class="setrow"><span>Lock now<br><span class="muted">Ask for the password again</span></span><button class="btn small ghost" data-act="lock">🔒 Lock</button></div>
-      </section>
-    </div>`;
+  const admin = can('settings'), push = S.link && S.link.push, banks = live(S.banks).length;
+  const who = signedIn() ? setGroup('', [[`<span class="ava big">${esc(initials(session.user.name))}</span>`, esc(session.user.name), `${esc(session.user.username)} · ${ROLES[session.user.role]}`, 'account']]) : loginsCard();
+  return `${moveBanner()}<div class="settings">
+    <div>${who}${syncCard()}
+      ${setGroup('This ' + thisDevice(), [
+        signedIn() && ['computer', 'Linked devices', isPhone() ? 'Sign in a computer, or sign one out' : 'Where you are signed in', 'devices'],
+        !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp'],
+        ['loop', newerVersion ? 'A new version is ready' : 'Check for an update', `Version ${APP_VERSION.slice(0, 7)} · device ${esc(S.dev)}`, 'updateApp', newerVersion ? '<i class="tag new">Update now</i>' : ''],
+        ['lock', 'Lock now', 'Ask for the code again before a change', 'lock']])}</div>
+    <div>${setGroup('Company', [
+      admin && ['tower', signedIn() ? 'Company name' : 'Company name and password', esc(S.company), 'settings'],
+      can('logins') && signedIn() && ['people', 'Logins', 'Who may sign in, and what they see', 'users'],
+      admin && ['bank', 'Bank details', banks ? `${plural(banks, 'account')} for clients to pay into` : notYet('None yet. Add each account once'), 'banks'],
+      admin && [brandTile('stamp', 'tick'), 'Company stamp', latestFile('settings', 'stamp') ? 'On every slip, with its date' : notYet('Not set. Papers print without it'), 'stamp'],
+      admin && [brandTile('letterhead', 'doc'), 'Letterhead', latestFile('settings', 'letterhead') ? 'On vouchers and slips' : notYet('Not set. Papers get a plain heading'), 'letterhead'],
+      admin && signedIn() && ['sign', 'My signature', `For “Approved by”, on this ${thisDevice()} only`, 'mySig']])}
+      ${setGroup('Alerts', [
+        admin && S.link && signedIn() && ['bell', 'Phone notifications', push ? 'On. Questions, approvals and alerts reach phones' : notYet('Not set up. They only show inside the app'), 'pushSheet'],
+        admin && S.link && ['mail', 'Morning email', 'Payments due and documents expiring', 'alerts']])}
+      ${setGroup('Records', [
+        (can('staff') || admin) && ['search', 'Check a paper', 'Is a voucher or receipt genuine?', 'checkPaperSheet'],
+        can('import') && ['get', 'Import old entries', 'Paste a list from before the app', 'importOld'],
+        can('backup') && ['save', 'Save a backup', S.lastBackup ? `Last one ${fmtAbs(S.lastBackup)}` : `None yet. ${S.link ? 'The Google Sheet has everything too' : `Your records are on this ${thisDevice()} only`}`, 'backup'],
+        can('restore') && ['undo', 'Restore a backup', 'Bring back a saved file', 'restore']])}
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden></div>
+  </div>`;
 }
 
 /* ---------- forms ---------- */
+// The money of a form in one block, the amount as its largest thing; the button to save always in reach at the bottom.
+const saveBar = (label, tone = 'primary', above = '') => `<div class="foot">${above}<p class="err"></p><button class="btn ${tone}">${label}</button></div>`;
+const tickField = (name, icon, title, sub = '') => `<label class="tick"><input type="checkbox" name="${name}"><span class="ntile quiet">${ico(icon)}</span><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+// An entry as it stood when its form opened. Changed or deleted on another phone since: what was typed must not be written over
+// it (nor become a new entry), so the person is told instead.
+const wasOf = r => (r ? [r.editedAt, r.deleted, r.amount, r.cur].join('|') : '');
+const overtaken = (f, old) => !!f.dataset.id && wasOf(old) !== f.dataset.was && (formErr(f, null, 'This was changed on another phone while you were typing. Close it and open it again to see it.'), true);
 // preset: a new expense filled in (paying a regular payment: which one, and the due date it pays)
 function expenseForm(old, preset) {
-  const d = old || { cur: defCur(), amount: '', paidTo: '', reason: '', location: S.lastLoc || '', project: S.lastExpProject || '', mode: S.lastMode || 'Cash', ...preset };
-  openSheet(`${head(old ? 'Edit expense' : 'Add expense', 'out', old?.id)}
-    <form data-form="expense" data-id="${esc(old?.id || '')}">
-      ${!old && d.regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
-      ${curChips(d.cur)}
-      ${amountField(d.amount, d.cur)}
-      ${rateField(d.cur, d.rate)}
-      ${textField('paidTo', 'Paid to', 'Who did you pay?', d.paidTo)}
+  const d = old || { cur: '', amount: '', paidTo: '', reason: '', location: S.lastLoc || '', project: S.lastExpProject || '', mode: S.lastMode || 'Cash', ...preset }, regular = !old && d.regular;
+  const trip = tripSelect(d.trip), rare = `${d.trip ? '' : trip}${old || regular ? '' : tickField('advance', 'shop', 'Advance to a supplier', 'Paid now; the goods or work are taken from it later')}`;
+  openSheet(`${head(old ? 'Edit payment' : 'Pay', 'out', old?.id)}
+    <form data-form="expense" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''} ${!old && d.cur ? 'data-cur-set="1"' : ''}>
+      ${regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
+      ${textField('paidTo', 'Paid to', 'Who did you pay?', d.paidTo)}${old || regular ? '' : payeeChips()}
       ${textField('reason', 'Reason', 'What was it for?', d.reason)}
-      ${textField('location', 'Location', 'Where?', d.location, false)}
-      ${projectSelect(d.project, true)}
-      ${tripSelect(d.trip)}
+      <div class="money-in">${curChips(d.cur, 'Dollars or pounds?')}<p class="cur-hint"></p>${amountField(d.amount, d.cur, 'amount', 'Amount', true, !!d.paidTo && !d.amount)}${rateField(d.cur, d.rate)}</div>
       ${accountChips(d.mode, 'Paid from')}
+      ${projectSelect(d.project, true)}
+      ${textField('location', 'Location', 'Where?', d.location, false)}
+      ${d.trip ? trip : ''}
       ${whenField(old?.at, !!old)}
+      ${old ? '' : tickField('sign', 'sign', 'Get their signature now', 'Opens the payment voucher after saving')}
+      ${rare ? `<details class="more"><summary>More details</summary>${rare}</details>` : ''}
       ${byField()}${approvalNote(old)}
-      ${old || d.regular ? '' : `<label class="fld check"><input type="checkbox" name="advance"> 🏪 Advance to a supplier or company — goods or work are taken from it later</label>`}
-      ${old ? '' : `<label class="fld check"><input type="checkbox" name="sign"> ✍️ Get their signature now (payment voucher)</label>`}
-      <p class="err"></p>
-      <button class="btn out">${old ? saveLabel() : 'Save expense'}</button>
+      ${saveBar(old ? saveLabel() : 'Save payment', 'out')}
     </form>${datalists()}`);
+  if (!d.paidTo && !isPhone()) $('#sheet [name=paidTo]').focus(); // a phone waits for a tap: the keyboard would cover the names paid often
 }
 // preset: a new entry filled in (a payment for an invoice: which one)
 function creditForm(old, presetProject, preset) {
-  const d = old || { cur: defCur(), amount: '', project: presetProject || S.lastProject || '', mode: 'Bank', note: '', ...preset };
+  const d = old || { cur: lastCurIn(S.credits), amount: '', project: presetProject || S.lastProject || '', mode: 'Bank', note: '', ...preset };
   openSheet(`${head(old ? 'Edit money received' : 'Money received', 'in', old?.id)}
-    <form data-form="credit" data-id="${esc(old?.id || '')}">
+    <form data-form="credit" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''}>
       ${!old && d.invoice ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="invoice" value="${esc(d.invoice)}">` : ''}
-      ${curChips(d.cur)}
-      ${amountField(d.amount, d.cur)}
-      ${rateField(d.cur, d.rate)}
+      <div class="money-in">${curChips(d.cur, 'Dollars or pounds?')}${amountField(d.amount, d.cur)}${rateField(d.cur, d.rate)}</div>
       ${projectSelect(d.project, !!d.invoice)}
       ${accountChips(d.mode, 'Received into')}
       ${textField('note', 'Note', 'e.g. 2nd installment', d.note, false)}
       ${whenField(old?.at, !!old)}
+      ${old ? '' : tickField('sign', 'receipt', 'Make a receipt now', 'Opens after saving')}
       ${byField()}${approvalNote(old)}
-      ${old ? '' : `<label class="fld check"><input type="checkbox" name="sign"> 🧾 Make a receipt now</label>`}
-      <p class="err"></p>
-      <button class="btn in">${old ? saveLabel() : 'Save money received'}</button>
+      ${saveBar(old ? saveLabel() : 'Save money received', 'in')}
     </form>${datalists()}`);
 }
 function moveForm(old) {
-  const d = old || { cur: defCur(), amount: '', from: 'Cash', note: '' };
-  openSheet(`${head(old ? 'Edit money move' : 'Move money', '', old?.id)}
-    <p class="hint">Putting cash into the bank (or taking cash out) is not spending — the total stays the same.</p>
-    <form data-form="move" data-id="${esc(old?.id || '')}">
-      ${curChips(d.cur)}
-      ${amountField(d.amount, d.cur)}
-      <div class="fld"><span>Which way?</span><div class="curseg">
-        <label><input type="radio" name="from" value="Cash" ${d.from === 'Cash' ? 'checked' : ''}><span><b>💵 → 🏦</b><small>Cash into the bank</small></span></label>
-        <label><input type="radio" name="from" value="Bank" ${d.from === 'Bank' ? 'checked' : ''}><span><b>🏦 → 💵</b><small>Bank to cash</small></span></label>
-      </div></div>
+  const d = old || { cur: lastCurIn(S.transfers), amount: '', from: 'Cash', note: '' };
+  const way = (from, title) => `<label><input type="radio" name="from" value="${from}" ${d.from === from ? 'checked' : ''}><span><b>${ico(from === 'Cash' ? 'bank' : 'cash')} ${title}</b><small>${from === 'Cash' ? 'Cash goes down' : 'Bank goes down'}</small></span></label>`;
+  openSheet(`${head(old ? 'Edit money move' : 'Move money', '', old?.id || 'Not spending: the total stays the same')}
+    <form data-form="move" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''}>
+      <div class="fld"><span>Which way?</span><div class="curseg">${way('Cash', 'Into the bank')}${way('Bank', 'Out to cash')}</div></div>
+      <div class="money-in">${curChips(d.cur, 'Dollars or pounds?')}${amountField(d.amount, d.cur)}</div>
       ${textField('note', 'Note', 'e.g. Deposit at the bank', d.note, false)}
       ${whenField(old?.at, !!old)}
       ${byField()}${approvalNote(old)}
-      <p class="err"></p>
-      <button class="btn primary">${old ? saveLabel() : 'Save move'}</button>
+      ${saveBar(old ? saveLabel() : 'Save move')}
     </form>${datalists()}`);
 }
 const bulkRow = () => `<div class="brow"><span class="n"></span><input name="amount" inputmode="decimal" placeholder="Amount" autocomplete="off" aria-label="Amount"><input name="paidTo" placeholder="Paid to" list="dl-paidTo" autocomplete="off" maxlength="160" aria-label="Paid to"><input name="reason" placeholder="Reason" list="dl-reason" autocomplete="off" maxlength="160" aria-label="Reason"><button type="button" class="x" data-act="delRow" aria-label="Remove line">×</button></div>`;
 function bulkForm() {
-  openSheet(`${head('Add many expenses', 'out')}
-    <p class="hint">One line for each payment. Empty lines are skipped.</p>
+  openSheet(`${head('Many payments', 'out', 'One line for each. Empty lines are skipped.')}
     <form data-form="bulk">
-      ${curChips(defCur(), 'Money type (for every line)')}
-      ${rateField(defCur())}
+      ${curChips('', 'Dollars or pounds, for every line')}
+      ${rateField('')}
       <div class="brows">${bulkRow().repeat(4)}</div>
-      <button type="button" class="btn small ghost" data-act="addRow">＋ Add another line</button>
-      <div class="shared"><h3>Same for every line</h3>
-        ${textField('location', 'Location', 'Where?', S.lastLoc || '', false)}
-        ${projectSelect(S.lastExpProject || '', true)}
-        ${accountChips(S.lastMode || 'Cash', 'Paid from')}
-        ${whenField('', false)}
-        ${byField()}
-      </div>
-      <div class="foot">
-        <div class="btotal"><span id="bcount">0 payments</span><b id="bsum">${money(0, defCur())}</b></div>
-        <p class="err"></p>
-        <button class="btn out">Save all</button>
-      </div>
+      <button type="button" class="btn small ghost" data-act="addRow">${ico('plus')} Add a line</button>
+      <h3 class="subh">The same for every line</h3>
+      ${accountChips(S.lastMode || 'Cash', 'Paid from')}
+      ${projectSelect(S.lastExpProject || '', true)}
+      ${textField('location', 'Location', 'Where?', S.lastLoc || '', false)}
+      ${whenField('', false)}
+      ${byField()}
+      ${saveBar('Save all', 'out', '<div class="btotal"><span id="bcount">0 payments</span><b id="bsum">0</b></div>')}
     </form>${datalists()}`);
-  $('.brow input', $('#sheet')).focus();
+  if (!isPhone()) $('.brow input', $('#sheet')).focus();
 }
 function projectForm(old) {
   const vc = old?.valueCur || defCur();
   openSheet(`${head(old ? 'Edit project' : 'New project', '', old?.id)}
-    <form data-form="project" data-id="${esc(old?.id || '')}">
+    <form data-form="project" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''}>
       <label class="fld"><span>Project name</span><input name="name" required maxlength="80" value="${esc(old?.name)}" placeholder="e.g. Warehouse — Juba" autofocus></label>
-      ${curChips(vc, 'Project value is in')}
-      ${amountField(old?.value, vc, 'value', 'Total project value', false)}
-      <p class="muted" style="margin:-8px 0 14px">If you add the project value, the app shows how much is still pending from the client.</p>
+      <div class="money-in">${curChips(vc, 'Its value is in')}${amountField(old?.value, vc, 'value', 'Total value', false)}</div>
+      <p class="muted">With the value, the app shows how much the client still has to pay.</p>
       ${byField()}${approvalNote(old)}
-      <p class="err"></p>
-      <button class="btn primary">${old ? saveLabel() : 'Add project'}</button>
-      ${old && can('delete') ? `<p class="center"><button type="button" class="link" data-act="delProject" data-id="${esc(old.id)}">Delete this project</button></p>` : ''}
+      ${old && can('delete') ? `<p class="center"><button type="button" class="link bad-link" data-act="delProject" data-id="${esc(old.id)}">Delete this project</button></p>` : ''}
+      ${saveBar(old ? saveLabel() : 'Add project')}
     </form>${datalists()}`);
 }
 function settingsForm() {
   openSheet(`${head('Settings')}
     <form data-form="settings">
       <label class="fld"><span>Company name</span><input name="company" required maxlength="80" value="${esc(S.company)}"></label>
-      <h3 class="subh">Change password <em>(leave empty to keep it)</em></h3>
-      <label class="fld"><span>New password</span><input type="password" name="pw" minlength="4" autocomplete="new-password"></label>
-      <label class="fld"><span>New password again</span><input type="password" name="pw2" minlength="4" autocomplete="new-password"></label>
+      <h3 class="subh">Company password <em>(leave empty to keep it)</em></h3>
+      ${userHidden(S.company)}${pwField('pw', 'New password', 'new-password', 'minlength="4"').replace(' required', '')}
+      ${pwField('pw2', 'New password again', 'new-password', 'minlength="4"').replace(' required', '')}
       <p class="err"></p>
       <button class="btn primary">Save settings</button>
     </form>`);
 }
 
+// One entry: how much, who and what for; the paper to make; then its facts, quietly; what cannot be taken back comes last.
 function detail(k, id) {
   const r = S[COLL[k]].find(x => x.id === id);
   if (!r) return;
-  const common = [['Date', fmtAbs(r.at)], ['Entered by', r.by], ['Recorded', fmtAbs(r.createdAt)], ['Last edited', r.editedAt && fmtAbs(r.editedAt)], ['Edited by', r.editedBy]];
-  const facts = {
-    E: () => [['Money type', CUR_NAME[r.cur]], ...rateFact(r), ['Paid to', r.paidTo], ['Reason', r.reason], ['Location', r.location], ['Project', projName(r.project)], ['Paid from', `${ACCOUNT_ICON[accountOf(r.mode)]} ${accountOf(r.mode)}`], ['Bulk group', r.batch], ...common],
-    R: () => [['Money type', CUR_NAME[r.cur]], ...rateFact(r), ['Project', projName(r.project)], ['Received into', `${ACCOUNT_ICON[accountOf(r.mode)]} ${accountOf(r.mode)}`], ['Note', r.note], ...common],
-    T: () => [['Money type', CUR_NAME[r.cur]], ['From', `${ACCOUNT_ICON[r.from]} ${r.from}`], ['To', `${ACCOUNT_ICON[r.to]} ${r.to}`], ['Note', r.note], ...common],
-  }[k]();
-  const look = { E: ['Expense', 'out', '−'], R: ['Money received', 'in', '+'], T: ['Money moved', '', ''] }[k];
-  openSheet(`${head(look[0], look[1], r.id)}
-    <div class="dbig ${look[1]}">${look[2]}${money(r.amount, r.cur)}</div>
-    ${waitingNote(id)}
-    ${k === 'E' && !r.deleted ? advanceBlock(r) + buyLinks(r) + stockLinks(r) : ''}
-    <dl class="facts">${facts.filter(f => f[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
-    ${k === 'T' || r.deleted ? '' : `${cancelledNote(id)}<div class="two" style="margin-bottom:10px"><button class="btn ${k === 'E' ? 'out' : 'in'}" data-act="slip" data-kind="${k}" data-id="${esc(id)}">🧾 ${k === 'E' ? (r.pay ? 'Slip' : 'Voucher') : 'Receipt'}</button>${attachButton(id, '📎 Attach')}</div>`}
-    <div class="two">${canChange() ? `<button class="btn ghost" data-act="edit" data-kind="${k}" data-id="${esc(id)}">✏️ Edit 🔒</button>` : ''}${can('delete') ? `<button class="btn danger" data-act="del" data-kind="${k}" data-id="${esc(id)}">🗑 Delete 🔒</button>` : can('suggest') && !waitingFor(id).length ? `<button class="btn danger" data-act="askDelete" data-kind="${k}" data-id="${esc(id)}">🗑 Ask to delete 🔒</button>` : ''}</div>
-    ${canChange() ? '' : '<p class="muted center">To change this entry, ask the office.</p>'}
-    ${k === 'E' && r.paidTo ? `<button class="btn ghost" data-act="payeeStatement" data-name="${esc(r.paidTo)}" style="margin-top:10px">📄 All payments to ${esc(r.paidTo)}</button>` : ''}
-    ${filesBlock(id)}`);
+  const E = k === 'E', set = l => l.filter(f => f[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join(''), group = (t, l) => (set(l) ? `<h3 class="subh">${t}</h3><dl class="facts">${set(l)}</dl>` : '');
+  const about = usdOf(r) === null ? '' : `About ${money(usdOf(r), 'USD')}, at ${money(r.rate, 'SSP')} for $1`;
+  // an employee's pay is told in a sentence, with what it means for their month (plain.js); any other entry is who and what for
+  const [said, ...means] = r.deleted ? [''] : tell(k, r), staff = said && E && r.worker;
+  const who = staff ? said.replace(`: ${money(r.amount, r.cur)}`, '') : { E: r.paidTo && `to ${r.paidTo}`, R: r.project ? `for ${projName(r.project)}` : projName(''), T: k === 'T' && moved(r) }[k], why = staff ? means.join(' ') : E ? r.reason : [r.note, k === 'T' && means[0]].filter(Boolean).join('. ');
+  const adv = E && !r.deleted ? advanceBlock(r) : '', askAdv = adv && !r.advance && !r.advanceTotal && !r.from && !r.worker && !looksLikeAdvance(r); // an ordinary payment: only a way to mark it, kept quiet
+  const act = (name, icon, title, data = '', lock) => `<button class="row go ${lock ? 'locked' : ''}" data-act="${name}" ${data}><span class="ntile quiet">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${title}</span></span></span>${lock ? `<span class="amt">${ico('lock', 'dim')}</span>` : ''}</button>`;
+  const at = `data-kind="${k}" data-id="${esc(id)}"`, same = E && !r.deleted && can('delete') && lookalikeExpenses().some(e => e.id === id);
+  const acts = `${canChange() ? act('edit', 'pen', 'Edit', at, true) : ''}${E && r.paidTo ? act('payeeStatement', 'docs', `All payments to ${esc(r.paidTo)}`, `data-name="${esc(r.paidTo)}"`) : ''}`;
+  openSheet(`${head({ E: 'Payment', R: 'Money received', T: 'Money moved' }[k], '', `${r.id}${r.deleted ? ' · deleted' : ''}`)}
+    <div class="ent"><div class="dbig ${k === 'R' ? 'in' : ''}">${k === 'R' ? '+' : ''}${money(r.amount, r.cur)}</div>
+      ${about ? `<p class="ent-about">${about}</p>` : ''}
+      <p class="ent-who">${esc(who || '')}</p>${why ? `<p class="ent-why">${esc(why)}</p>` : ''}</div>
+    ${waitingNote(id)}${k === 'T' || r.deleted ? '' : cancelledNote(id)}
+    ${same ? '<p class="note warn">The same money moved between cash and bank that day. If this is that deposit, delete it here, so it is not counted as spending.</p>' : ''}
+    ${k === 'T' || r.deleted ? '' : `<div class="two ent-acts"><button class="btn primary" data-act="slip" ${at}>${ico('receipt')} ${E ? (r.pay ? 'Slip' : 'Voucher') : 'Receipt'}</button>${attachButton(id, `${ico('clip')} Attach`)}</div>`}
+    ${askAdv ? '' : adv}${E && !r.deleted ? buyLinks(r) + stockLinks(r) : ''}
+    ${group('Details', [['Paid to', staff && r.paidTo], ['Reason', staff && r.reason], ['Location', r.location], [E ? 'Project' : '', E && projName(r.project)], [E ? 'Paid from' : 'Received into', k !== 'T' && accountOf(r.mode)]])}
+    ${group('When and who', [['Date', `${fmtAbs(r.at)}${r.manualDate ? ' (set by hand)' : ''}`], ['Entered by', r.by], ['Recorded', String(r.createdAt || '').slice(0, 16) !== r.at.slice(0, 16) && r.createdAt && fmtAbs(r.createdAt)], ['Last edited', r.editedAt && [fmtAbs(r.editedAt), r.editedBy].filter(Boolean).join(', by ')], ['Saved together as', r.batch]])}
+    ${filesBlock(id).replace('>Files (', '>Papers (')}
+    ${acts ? `<div class="card list inset ent-list">${acts}</div>` : ''}
+    ${askAdv ? `<details class="more"><summary>Was this an advance?</summary>${adv}</details>` : ''}
+    ${canChange() ? '' : '<p class="muted center">To change this entry, ask the office.</p>'}`);
   askInto(k, r);
+  const del = can('delete') ? 'del' : can('suggest') && !waitingFor(id).length ? 'askDelete' : '';
+  if (del) $('#sheetIn').insertAdjacentHTML('beforeend', `<button class="btn danger ent-del" data-act="${del}" ${at}>${ico('trash')} ${del === 'del' ? 'Delete' : 'Ask to delete'} ${ico('lock', 'dim')}</button>`);
   here = () => detail(k, id);
 }
-const rateFact = r => (usdOf(r) === null ? [] : [['SSP for 1 USD', `${plain(r.rate)} · about ${money(usdOf(r), 'USD')}`]]);
 function projectDetail(id) {
   const p = S.projects.find(x => x.id === id); if (!p || p.deleted) return false;
   const s = projStats(id);
   const R = live(S.credits).filter(c => c.project === id).sort((a, b) => byAt(b, a));
   const E = live(S.expenses).filter(e => e.project === id).sort((a, b) => byAt(b, a));
   openSheet(`${head(p.name, '', p.id)}
-    ${projBar(s)}
-    <div style="margin-bottom:16px">${projStatsGrid(s)}</div>
+    <div class="pj-big">${projBar(s)}${projLines(s)}</div>
     ${waitingNote(id)}
-    <div class="two"><button class="btn in" data-act="addCredit" data-project="${esc(id)}">＋ Money received</button>${canChange() ? `<button class="btn ghost" data-act="editProject" data-id="${esc(id)}">✏️ Edit 🔒</button>` : ''}</div>
-    <button class="btn ghost" data-act="projectStatement" data-id="${esc(id)}" style="margin-top:10px">📄 Statement of money received</button>
-    ${can('edit') ? `<button class="btn ghost" data-act="assignPick" data-id="${esc(id)}" style="margin-top:10px">＋ Add existing expenses 🔒</button>` : ''}
+    <button class="btn in" data-act="addCredit" data-project="${esc(id)}">${ico('in')} Money received</button>
+    <div class="card list inset ent-list">
+      ${goRow(['projectStatement', 'doc', 'Statement of money received']).replace('<button', `<button data-id="${esc(id)}"`)}
+      ${can('edit') ? goRow(['assignPick', 'plus', 'Add existing payments']).replace('<button', `<button data-id="${esc(id)}"`) : ''}
+      ${canChange() ? goRow(['editProject', 'pen', 'Edit the project']).replace('<button', `<button data-id="${esc(id)}"`) : ''}</div>
     ${filesList(R.flatMap(r => filesFor(r.id, 'receipt')), 'Receipts')}
-    <h3 class="subh">Money received (${R.length})</h3>
-    ${R.length ? `<div class="card list inset">${R.map(x => itemRow(x, 'R', true)).join('')}</div>` : '<p class="muted">Nothing received yet.</p>'}
-    <h3 class="subh">Spent on this project (${E.length})</h3>
-    ${E.length ? `<div class="card list inset">${E.map(x => itemRow(x, 'E', true)).join('')}</div>` : '<p class="muted">No expenses linked to this project yet.</p>'}`);
+    <h3 class="subh">Received (${R.length})</h3>
+    ${R.length ? `<div class="card list inset">${R.map(x => itemRow(x, 'R', true, true)).join('')}</div>` : '<p class="muted">Nothing received yet.</p>'}
+    <h3 class="subh">Spent on it (${E.length})</h3>
+    ${E.length ? `<div class="card list inset">${E.map(x => itemRow(x, 'E', true)).join('')}</div>` : '<p class="muted">No payment linked to it yet.</p>'}`);
   comeBack(() => projectDetail(id));
 }
 
@@ -660,37 +630,49 @@ function dateFrom(v, old) {
   const manualDate = old ? (old.manualDate || at !== old.at) : !!v.at && at.slice(0, 10) !== stamp().slice(0, 10);
   return { at, manualDate };
 }
-function saveExpense(f) {
+async function saveExpense(f) {
   const v = Object.fromEntries(new FormData(f));
   const old = S.expenses.find(x => x.id === f.dataset.id);
   const amount = parseAmount(v.amount);
   if (amount === null) return formErr(f, 'amount', 'Type a correct amount, like 500');
   const cur = formCur(f), rate = rateFrom(f, cur);
+  if (!cur) return formErr(f, null, 'Choose dollars or pounds.');
   if (rate === null) return formErr(f, 'rate', RATE_ERR);
-  const rec = { cur, amount, rate, paidTo: clean(v.paidTo), reason: clean(v.reason), location: clean(v.location), project: v.project || '', mode: v.mode || 'Cash', ...dateFrom(v, old), ...(f.elements.trip ? { trip: tripOf(v.trip) ? v.trip : undefined } : {}) };
+  let rec = { cur, amount, rate, paidTo: clean(v.paidTo), reason: clean(v.reason), location: clean(v.location), project: v.project || '', mode: v.mode || 'Cash', ...dateFrom(v, old), ...(f.elements.trip ? { trip: tripOf(v.trip) ? v.trip : undefined } : {}) };
   if (!rec.paidTo) return formErr(f, 'paidTo', 'Who did you pay?');
   if (!rec.reason) return formErr(f, 'reason', 'What was it for?');
   const by = clean(v.by);
   if (!by) return formErr(f, 'by', 'Type your name');
+  if (overtaken(f, old)) return;
   if (old) {
+    if (!diff(old, rec).length) { closeSheet(); return toast('Nothing changed'); }
+    const right = await rightMoney([{ worker: old.worker, ...rec }], old); // in the money it is really in
+    if (!right || overtaken(f, S.expenses.find(x => x.id === old.id))) return;
+    const { worker: _w, curOk, ...fine } = right[0]; rec = fine;
     const changes = diff(old, rec);
-    if (!changes.length) { closeSheet(); return toast('Nothing changed'); }
     if (!can('edit')) return requestChange('E', old, rec, changes, by);
+    if (curOk) rec = { ...rec, curOk };
     const total = old.advance && cents(old.amount) === cents(old.advanceTotal) ? { advanceTotal: rec.amount } : {}; // an advance nothing was taken from: what was paid (and signed for) is the new amount
     update({ expenses: S.expenses.map(x => x.id === old.id ? { ...x, ...rec, ...total, editedAt: stampSec(), editedBy: by } : x), log: logWith([['Edited', old.id, changes.join(' ; ')]], by), lastBy: by });
     toast('Changes saved ✓');
     if (needsNewPaper(old.id)) { render(); return slipSheet('E', old.id); } // its signed paper was cancelled: make the new one now
   } else {
     // changing dollars into SSP is not spending: offered as a change, which puts the SSP into the SSP balance (ssp.js)
-    if (rec.cur === 'USD' && can('money') && CHANGE_RE.test(`${rec.reason} ${rec.paidTo}`) && confirm('Is this changing dollars into SSP?\n\nOK: record it as a change — the dollars go out and the SSP goes into your SSP balance.\nCancel: save it as a payment.'))
-      return exchangeForm(null, null, { usd: rec.amount, from: accountOf(rec.mode), with: rec.paidTo === 'Not recorded' ? '' : rec.paidTo, at: rec.at, note: rec.reason });
+    if (rec.cur === 'USD' && can('money') && CHANGE_RE.test(`${rec.reason} ${rec.paidTo}`) ) {
+      const change = await askBox({ text: 'Is this changing dollars into SSP?\n\nRecorded as a change, the dollars go out and the SSP goes into your SSP balance. A payment only takes the dollars out.', ok: 'Record a change', cancel: 'It is a payment' });
+      if (change === null) return;
+      if (change) return exchangeForm(null, null, { usd: rec.amount, from: accountOf(rec.mode), with: rec.paidTo === 'Not recorded' ? '' : rec.paidTo, at: rec.at, note: rec.reason });
+    }
+    const right = await rightMoney([rec]); // dollars or pounds, a large amount, more than the books have: asked once (right.js)
+    if (!right) return;
+    rec = right[0];
     const [[id], seq] = nextIds('E', 1, S.seq);
     update({
       expenses: [...S.expenses, { id, ...rec, ...regularFields(v), ...(v.advance && !v.regular ? { advance: true, advanceTotal: rec.amount } : {}), by, createdAt: stampSec(), batch: null }], seq,
       log: rec.manualDate ? logWith([['Old date', id, `Added with date ${fmtAbs(rec.at)} (password used) — ${describe('E', rec)}`]], by) : S.log,
-      lastLoc: rec.location, lastMode: rec.mode, lastExpProject: rec.project, lastBy: by, lastCur: rec.cur, ...(rate ? { lastRate: rate } : {}),
+      lastLoc: rec.location, lastMode: rec.mode, lastExpProject: rec.project, lastBy: by, ...(rec.rate ? { lastRate: rec.rate } : {}),
     });
-    toast(`Saved ✓ ${money(amount, rec.cur)} to ${rec.paidTo}`);
+    toast(`${money(amount, rec.cur)} to ${rec.paidTo} saved ✓`);
     if (v.sign) { render(); return slipSheet('E', id); }
   }
   closeSheet(); render();
@@ -708,6 +690,7 @@ function saveMove(f) {
   if (amount === null) return formErr(f, 'amount', 'Type a correct amount, like 5000');
   const by = clean(v.by);
   if (!by) return formErr(f, 'by', 'Type your name');
+  if (overtaken(f, old)) return;
   const from = v.from === 'Bank' ? 'Bank' : 'Cash';
   const rec = { cur: formCur(f), amount, from, to: from === 'Cash' ? 'Bank' : 'Cash', note: clean(v.note), ...dateFrom(v, old) };
   if (old) {
@@ -719,7 +702,7 @@ function saveMove(f) {
   } else {
     const [[id], seq] = nextIds('T', 1, S.seq);
     update({
-      transfers: [...S.transfers, { id, ...rec, by, createdAt: stampSec() }], seq, lastBy: by, lastCur: rec.cur,
+      transfers: [...S.transfers, { id, ...rec, by, createdAt: stampSec() }], seq, lastBy: by,
       log: rec.manualDate ? logWith([['Old date', id, `Added with date ${fmtAbs(rec.at)} (password used) — ${describe('T', rec)}`]], by) : S.log,
     });
     toast(`Saved ✓ ${money(amount, rec.cur)} moved ${from} → ${rec.to}`);
@@ -729,7 +712,7 @@ function saveMove(f) {
 // Put many existing expenses under one project at once (e.g. a list imported without a project).
 async function assignSheet(pid) {
   if (!await unlock('Enter the password to move expenses into this project.')) return;
-  const p = S.projects.find(x => x.id === pid);
+  const p = S.projects.find(x => x.id === pid); if (!p || p.deleted) return say('This project was deleted on another phone.');
   const list = live(S.expenses).filter(e => e.project !== pid).sort((a, b) => byAt(b, a));
   openSheet(`${head('Add expenses to project', '', p.name)}
     <p class="hint">Tick the expenses that belong to <b>${esc(p.name)}</b>. Expenses without a project are shown.</p>
@@ -752,7 +735,7 @@ function updatePick(f) {
   $('#pickBtn').textContent = chosen.length ? `Add ${chosen.length} to project` : 'Add to project';
 }
 function saveAssign(f) {
-  const pid = f.dataset.id, p = S.projects.find(x => x.id === pid);
+  const pid = f.dataset.id, p = S.projects.find(x => x.id === pid); if (!p || p.deleted) return formErr(f, null, 'This project was deleted on another phone.');
   const ids = new Set($$('input[name=pick]:checked', f).map(i => i.value));
   if (!ids.size) return formErr(f, null, 'Tick at least one expense.');
   const by = clean(f.elements.by.value);
@@ -781,11 +764,14 @@ function saveCredit(f) {
   const amount = parseAmount(v.amount);
   if (amount === null) return formErr(f, 'amount', 'Type a correct amount, like 50000');
   const by = clean(v.by);
+  if (overtaken(f, old)) return;
   const [project, projects, seq0] = projectFromForm(v);
   if (project === null || project === undefined) return formErr(f, 'newProject', 'Type the new project name'); // '' = general: only offered for an invoice's payment
   if (!by) return formErr(f, 'by', 'Type your name');
   const cur = formCur(f), rate = rateFrom(f, cur);
   if (rate === null) return formErr(f, 'rate', RATE_ERR);
+  const moved = !old && v.invoice && invoiceMoved(v.invoice); // invoices.js: paid or cancelled on another phone while this was open
+  if (moved) return formErr(f, null, moved);
   const rec = { cur, amount, rate, project, mode: v.mode || 'Bank', note: clean(v.note), ...dateFrom(v, old) };
   if (projects !== S.projects) update({ projects, seq: seq0 }); // a new project must exist before describe()/log
   if (old) {
@@ -798,7 +784,7 @@ function saveCredit(f) {
   } else {
     const [[id], seq] = nextIds('R', 1, S.seq);
     update({
-      credits: [...S.credits, { id, ...rec, ...(invOf(v.invoice) ? { invoice: v.invoice } : {}), by, createdAt: stampSec() }], seq, lastProject: project, lastBy: by, lastCur: rec.cur, ...(rate ? { lastRate: rate } : {}),
+      credits: [...S.credits, { id, ...rec, ...(invOf(v.invoice) ? { invoice: v.invoice } : {}), by, createdAt: stampSec() }], seq, lastProject: project, lastBy: by, ...(rate ? { lastRate: rate } : {}),
       log: rec.manualDate ? logWith([['Old date', id, `Added with date ${fmtAbs(rec.at)} (password used) — ${describe('R', rec)}`]], by) : S.log,
     });
     toast(`Saved ✓ ${money(amount, rec.cur)} received`);
@@ -815,7 +801,7 @@ function updateBulk(f) {
   $('#bcount').textContent = `${rows.length} ${rows.length === 1 ? 'payment' : 'payments'}`;
   $('#bsum').textContent = money(rows.reduce((t, r) => t + cents(parseAmount(r.amount)), 0) / 100, formCur(f));
 }
-function saveBulk(f) {
+async function saveBulk(f) {
   $$('.bad', f).forEach(x => x.classList.remove('bad'));
   const rows = bulkRows(f);
   if (!rows.length) return formErr(f, null, 'Fill at least one line.');
@@ -829,20 +815,23 @@ function saveBulk(f) {
   const by = clean(f.elements.by.value);
   if (!by) return formErr(f, 'by', 'Type your name');
   const v = { cur: formCur(f), location: clean(f.elements.location.value), project: f.elements.project.value, mode: f.elements.mode.value || 'Cash', at: f.elements.at?.value };
+  if (!v.cur) return formErr(f, null, 'Choose dollars or pounds.');
   const rate = rateFrom(f, v.cur);
   if (rate === null) return formErr(f, 'rate', RATE_ERR);
   const { at, manualDate } = dateFrom(v);
+  const right = await rightMoney(rows.map(r => ({ cur: v.cur, amount: parseAmount(r.amount), rate, paidTo: r.paidTo, reason: r.reason, location: v.location, project: v.project, mode: v.mode, at, manualDate })));
+  if (!right) return;
   let seq = S.seq, batch, ids;
   [[batch], seq] = nextIds('B', 1, seq);
   [ids, seq] = nextIds('E', rows.length, seq);
-  const recs = rows.map((r, i) => ({ id: ids[i], cur: v.cur, amount: parseAmount(r.amount), rate, paidTo: r.paidTo, reason: r.reason, location: v.location, project: v.project, mode: v.mode, at, manualDate, by, createdAt: stampSec(), batch }));
+  const recs = right.map((r, i) => ({ id: ids[i], ...r, by, createdAt: stampSec(), batch })), sum = sumText(recs), used = (recs.find(r => r.rate) || {}).rate;
   update({
     expenses: [...S.expenses, ...recs], seq,
-    log: manualDate ? logWith([['Old date', batch, `${recs.length} expenses (${ids[0]} to ${ids[ids.length - 1]}) added with date ${fmtAbs(at)} (password used), total ${money(total(recs), v.cur)}`]], by) : S.log,
-    lastLoc: v.location, lastMode: v.mode, lastExpProject: v.project, lastBy: by, lastCur: v.cur, ...(rate ? { lastRate: rate } : {}),
+    log: manualDate ? logWith([['Old date', batch, `${recs.length} expenses (${ids[0]} to ${ids[ids.length - 1]}) added with date ${fmtAbs(at)} (password used), total ${sum}`]], by) : S.log,
+    lastLoc: v.location, lastMode: v.mode, lastExpProject: v.project, lastBy: by, ...(used ? { lastRate: used } : {}),
   });
   closeSheet(); render();
-  toast(`Saved ✓ ${recs.length} payments · ${money(total(recs), v.cur)}`);
+  toast(`${plural(recs.length, 'payment')} saved ✓ ${sum}`);
 }
 function saveProject(f) {
   const v = Object.fromEntries(new FormData(f));
@@ -854,6 +843,7 @@ function saveProject(f) {
   if (S.projects.some(p => !p.deleted && p.id !== old?.id && p.name.toLowerCase() === name.toLowerCase())) return formErr(f, 'name', 'A project with this name already exists');
   const by = clean(v.by);
   if (!by) return formErr(f, 'by', 'Type your name');
+  if (overtaken(f, old)) return;
   if (old) {
     const changes = [old.name !== name && `Name: ${old.name} → ${name}`, (old.value !== value || (old.valueCur || 'USD') !== valueCur) && `Project value: ${money(old.value || 0, old.valueCur || 'USD')} → ${money(value, valueCur)}`].filter(Boolean);
     if (!changes.length) { closeSheet(); return toast('Nothing changed'); }
@@ -893,21 +883,24 @@ async function doSetup(f) {
 async function deleteRecord(k, id) {
   if (!await unlock('Enter the password to delete this entry.')) return;
   const key = KIND_KEY[k];
-  const r = S[key].find(x => x.id === id);
-  const by = confirmBy(k === 'W'
+  const find = () => S[key].find(x => x.id === id && !x.deleted), r = find(), gone = () => { closeSheet(); render(); toast('Already deleted on another phone'); };
+  if (!r) return gone();
+  const by = await confirmBy(k === 'W'
     ? `Delete ${whatIs(k, r)}?\n\nTheir payments stay in the accounts. The employee leaves the list, and their folder in Google Drive moves to "08 DELETED EMPLOYEES". A record stays in the Change Log.`
     : `Delete ${k === 'A' ? whatIs(k, r) : `${id} — ${money(r.amount, r.cur)}`}?\n\nIt will be removed from all totals. A record stays in the Change Log.`);
   if (!by) return;
+  if (!find()) return gone(); // a sync can bring changes while the question is open
+  if (wasOf(find()) !== wasOf(r)) return say('This was changed on another phone just now.\n\nLook at it again before you delete it.');
   update({ [key]: S[key].map(x => x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x), log: logWith([['Deleted', id, whatIs(k, r)]], by), lastBy: by });
   closeSheet(); render(); toast('Deleted');
 }
 async function deleteProject(id) {
-  const used = [...live(S.expenses), ...live(S.credits)].some(x => x.project === id);
-  if (used) return alert('This project has entries. Delete or move those entries first.');
+  const used = () => [...live(S.expenses), ...live(S.credits)].some(x => x.project === id) && say('This project has entries. Delete or move those entries first.');
+  if (used()) return;
   if (!await unlock('Enter the password to delete this project.')) return;
   const p = S.projects.find(x => x.id === id);
-  const by = confirmBy(`Delete project "${p.name}"?`);
-  if (!by) return;
+  const by = await confirmBy(`Delete project "${p.name}"?`);
+  if (!by || used()) return; // asked again: a sync can bring an entry for it while the question is open
   update({ projects: S.projects.map(x => x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x), log: logWith([['Deleted', id, `Project "${p.name}"`]], by), lastBy: by });
   closeSheet(); render(); toast('Project deleted');
 }
@@ -938,11 +931,11 @@ function validBackup(d) {
 async function doRestore(file) {
   if (!file) return;
   let data;
-  try { data = JSON.parse(await file.text()); } catch { return alert('This file could not be read. Pick a backup file saved from this app.'); }
-  if (!validBackup(data)) return alert('This is not a backup file from this app.');
+  try { data = JSON.parse(await file.text()); } catch { return say('This file could not be read. Pick a backup file saved from this app.'); }
+  if (!validBackup(data)) return say('This is not a backup file from this app.');
   if (S) {
     if (!await unlock('Enter the password to restore a backup. It replaces the data on this computer.')) return;
-    if (!confirm(`Replace ALL current data with this backup?\n\nBackup of: ${data.company}\n${live(data.expenses).length} expenses · ${live(data.credits).length} money received\n\nTip: save a backup of the current data first.`)) return;
+    if (!await sure(`Replace ALL current data with this backup?\n\nBackup of: ${data.company}\n${live(data.expenses).length} expenses · ${live(data.credits).length} money received\n\nTip: save a backup of the current data first.`, 'Replace everything', true)) return;
   }
   // a fresh device code, so ids never clash with the device the backup came from;
   // migrate() also upgrades backups saved by older versions of the app

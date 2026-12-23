@@ -8,10 +8,12 @@ const QUESTIONS_SCRIPT = 24;
 // what a question is about: one entry, or several (owner, 9 Nov 2026: "select what transaction or transactions I am talking about")
 // — an array, which the sheet keeps from script v26 on; one entry stays a single object, which every script since v24 keeps
 const MULTI_LINK_SCRIPT = 26, MAX_LINKS = 20;
-const aboutsOf = q => (Array.isArray(q.about) ? q.about : q.about ? [q.about] : []);
+// (an older question may still say how much money was received or moved: only the admins read that)
+const MONEY_WORD = { R: 'Money received', T: 'Cash and bank', X: 'Dollars and pounds' };
+const aboutsOf = q => (Array.isArray(q.about) ? q.about : q.about ? [q.about] : []).map(a => (MONEY_WORD[a.k] && !can('money') ? { ...a, what: MONEY_WORD[a.k] } : a));
 const aboutText = q => { const a = aboutsOf(q); return a.length ? `${a[0].what}${a.length > 1 ? ` and ${a.length - 1} more` : ''}` : ''; };
 const LINK_KINDS = { E: 'expenses', R: 'credits', T: 'transfers', I: 'invoices', Y: 'receipts', O: 'stockOut', D: 'deliveries' };
-const LINK_ICON = { E: '💵', R: '💰', T: '⇄', I: '🧾', Y: '🚢', O: '−', D: '🚚', W: '👷' };
+const LINK_ICON = { E: 'cash', R: 'bank', T: 'swap', I: 'receipt', Y: 'ship', O: 'box', D: 'truck', W: 'worker' };
 let askLinks = []; // [kind, id] ticked in the Ask form that is open
 // what needs fixing (owner, 9 Nov 2026: payments logged a day late kept that day's date). The one asked fixes each linked transaction
 // from the question; each moves from to fix → sent for approval → fixed, worked out from the change requests, edits, files and
@@ -71,35 +73,37 @@ function peopleSeen() {
 function askInto(k, r) {
   if (!r || !canAsk()) return;
   const about = threads().filter(t => aboutsOf(t.q).some(a => a.id === r.id));
-  $('#sheetIn').insertAdjacentHTML('beforeend', `${about.length ? `<h3 class="subh">Questions about this (${about.length})</h3><div class="card list">${about.map(threadRow).join('')}</div>` : ''}
-    <button class="btn ghost" data-act="ask" data-kind="${esc(k)}" data-id="${esc(r.id)}" style="margin-top:12px">❓ ${can('edit') ? 'Ask about this' : 'Ask the admins about this'}</button>`);
+  $('#sheetIn').insertAdjacentHTML('beforeend', `${about.length ? `<h3 class="subh">Questions about this (${about.length})</h3><div class="card list inset">${about.map(threadRow).join('')}</div>` : ''}
+    <button class="btn ghost" data-act="ask" data-kind="${esc(k)}" data-id="${esc(r.id)}" style="margin-top:12px">${ico('chat')} ${can('edit') ? 'Ask about this' : 'Ask the admins about this'}</button>`);
 }
-const threadRow = t => `<button class="row" data-act="thread" data-id="${esc(t.q.id)}"><span class="dot">${t.done ? '✓' : waitsOnMe(t) ? '❓' : '💬'}</span>
-  <span class="main"><span class="t"><span class="tt">${esc(t.q.text.slice(0, 70))}${t.q.text.length > 70 ? '…' : ''}</span>${t.done ? '<i class="tag">Sorted</i>' : waitsOnMe(t) ? '<i class="tag warn">Your turn</i>' : ''}${t.q.fix && !t.done ? `<i class="tag">${fixStates(t).filter(s => s === 'done').length} of ${aboutsOf(t.q).length} fixed</i>` : ''}</span>
-  <span class="s">${esc([t.q.uid === myUid() ? `To ${toName(t)}` : `From ${t.q.by || 'someone'}`, aboutText(t.q), `${plural(t.msgs.length, 'message')}`, fmtAbs(t.last.createdAt)].filter(Boolean).join(' · '))}</span></span></button>`;
-async function askForm(k, id) {
-  if (!canAsk()) return alert(`Questions reach people once the Google Sheet script is updated to version ${QUESTIONS_SCRIPT} (Sheet tab → Show me how).`);
+const threadRow = t => { const mine = t.q.uid === myUid(), who = mine ? toName(t) : t.q.by || 'someone', turn = waitsOnMe(t), n = aboutsOf(t.q).length;
+  return `<button class="row talk ${turn ? 'turn' : ''}" data-act="thread" data-id="${esc(t.q.id)}"><span class="ava">${esc(who === 'the admins' ? 'Ad' : initials(who))}</span>
+    <span class="main" data-raw><span class="t"><span class="tt">${esc(who === 'the admins' ? 'The admins' : who)}</span><time>${esc(ago(t.last.createdAt))}</time></span>
+    <span class="s">${esc(t.last.uid === myUid() ? `You: ${t.last.text}` : t.last.text)}</span>
+    <small>${turn ? '<i class="tag warn">Your turn</i>' : t.done ? '<i class="tag">Sorted</i>' : ''}${esc(t.q.fix ? `${FIXES[t.q.fix][0]}, ${fixStates(t).filter(s => s === 'done').length} of ${n} fixed` : aboutText(t.q))}</small></span></button>`; };
+async function askForm(k, id, to) {
+  if (!canAsk()) return say(`Questions reach people once the Google Sheet script is updated to version ${QUESTIONS_SCRIPT} (see Settings).`);
   const r = k ? (S[KIND_KEY[k]] || []).find(x => x.id === id) : null, admin = can('edit');
   if (admin && !usersCache.length && can('logins')) { try { usersCache = (await callServer(S.link, { op: 'users' })).users || []; } catch (e) { /* offline: the people this phone has seen */ } }
-  const people = admin ? peopleSeen() : [], pick = r && r.uid && r.uid !== myUid() ? r.uid : '';
+  const people = admin ? peopleSeen() : [], pick = to && to !== myUid() ? to : r && r.uid && r.uid !== myUid() ? r.uid : ''; // to: the one who asked for a change
   askLinks = r ? [[k, r.id]] : [];
   openSheet(`${head(admin ? 'Ask a question' : 'Ask the admins', '', 'A question or a problem')}
     <form data-form="ask">
-      ${admin ? `<label class="fld"><span>To</span><select name="to" required><option value="">Choose who…</option>${people.map(p => `<option value="${esc(p.id)}" ${p.id === pick ? 'selected' : ''}>${esc(p.name)}${p.id === pick ? ' (entered this)' : ''}</option>`).join('')}<option value="admins">The admins</option></select></label>` : '<p class="muted">Every admin sees it and can answer.</p>'}
+      ${admin ? `<label class="fld"><span>To</span><select name="to" required><option value="">Choose who…</option>${people.map(p => `<option value="${esc(p.id)}" ${p.id === pick ? 'selected' : ''}>${esc(p.name)}${p.id === pick && !to ? ' (entered this)' : ''}</option>`).join('')}<option value="admins">The admins</option></select></label>` : '<p class="muted">Every admin sees it and can answer.</p>'}
       ${admin ? `<label class="fld"><span>What needs fixing?</span><select name="fix"><option value="">Nothing — just a question</option>${Object.entries(FIXES).map(([v, [n]]) => `<option value="${v}">${esc(n)}</option>`).join('')}</select></label>` : ''}
-      <label class="fld"><span>Your question</span><textarea name="text" rows="4" maxlength="2000" required placeholder="${r ? 'e.g. Which site was this for? Please attach the receipt.' : 'e.g. The cement store roof is leaking.'}"></textarea></label>
+      <label class="fld"><span>Your question</span><textarea class="plain" name="text" rows="4" maxlength="2000" required placeholder="${r ? 'e.g. Which site was this for? Please attach the receipt.' : 'e.g. The cement store roof is leaking.'}"></textarea></label>
       <div class="fld"><span>About <em>(optional — tick the transactions you mean)</em></span>
         <div id="askChosen">${askChosen()}</div>
-        <input class="shop-q" id="askFind" placeholder="🔍 Search: amount, who was paid, invoice no., date" autocomplete="off" aria-label="Search the transactions to link">
+        <input class="shop-q" id="askFind" placeholder="Search: amount, who was paid, date" autocomplete="off" aria-label="Search the transactions to link">
         <div id="askHits">${askHits('')}</div></div>
       <p class="err"></p>
-      <button class="btn primary">Send</button>
+      <div class="foot"><button class="btn primary">${ico('send')} Send</button></div>
     </form>`);
   const find = $('#askFind'), fixSel = $('#sheet [name=fix]');
   if (fixSel) fixSel.addEventListener('change', () => { $('#sheet [name=text]').placeholder = FIXES[fixSel.value] ? FIXES[fixSel.value][1] : 'e.g. Which site was this for? Please attach the receipt.'; });
   find.addEventListener('input', () => { $('#askHits').innerHTML = askHits(find.value); });
   find.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }); // a search, not sending the question
-  comeBack(() => askForm(k, id));
+  comeBack(() => askForm(k, id, to));
 }
 // the transactions to choose from: everything this phone may see, newest first — the chosen person's own entries first
 const linkRec = ([k, id]) => (S[KIND_KEY[k]] || []).find(x => x.id === id && !x.deleted);
@@ -112,13 +116,15 @@ function askHits(q) {
     .filter(([k, r]) => words.every(w => hay(k, r).includes(w)))
     .sort((a, b) => ((b[1].uid === to) - (a[1].uid === to)) || linkDate(b[1]).localeCompare(linkDate(a[1])) || String(b[1].createdAt).localeCompare(String(a[1].createdAt))).slice(0, 25);
   if (!list.length) return `<p class="muted">${words.length ? 'Nothing matches. Try fewer words, or only the amount.' : 'Nothing to link yet.'}</p>`;
-  return `<div class="card list inset">${list.map(([k, r]) => { const on = askLinks.some(([lk, lid]) => lk === k && lid === r.id);
-    return `<button type="button" class="row link-pick ${on ? 'on' : ''}" data-act="askLink" data-kind="${esc(k)}" data-id="${esc(r.id)}" aria-pressed="${on}"><span class="dot">${on ? '✓' : LINK_ICON[k]}</span>
-      <span class="main"><span class="t"><span class="tt">${esc(linkLabel(k, r))}</span></span><span class="s">${esc([r.by && `by ${r.by}`, r.reason && k === 'E' ? r.reason : '', fmtDate(linkDate(r))].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`;
+  return `<div class="card list inset">${list.map(([k, r]) => { const on = askLinks.some(([lk, lid]) => lk === k && lid === r.id), [t, sub] = linkParts(k, r);
+    return `<button type="button" class="row link-pick ${on ? 'on' : ''}" data-act="askLink" data-kind="${esc(k)}" data-id="${esc(r.id)}" aria-pressed="${on}"><span class="ntile">${ico(on ? 'tick' : LINK_ICON[k])}</span>
+      <span class="main" data-raw><span class="t"><span class="tt">${esc(t)}</span></span><span class="s">${esc([sub, r.by && `by ${r.by}`].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`;
 }
+// an entry in two short lines: how much to whom, then what for and when
+const linkParts = (k, r) => (k === 'E' ? [`${money(r.amount, r.cur)} to ${r.paidTo}`, [r.reason, fmtDate(linkDate(r))].filter(Boolean).join(' · ')] : [linkLabel(k, r), '']);
 function askChosen() {
   const recs = askLinks.map(l => [l[0], linkRec(l)]).filter(([, r]) => r);
-  return recs.length ? `<div class="link-chips">${recs.map(([k, r]) => `<button type="button" class="chip-x" data-act="askLink" data-kind="${esc(k)}" data-id="${esc(r.id)}" aria-label="Remove ${esc(linkLabel(k, r))}">${LINK_ICON[k] || '📎'} ${esc(linkLabel(k, r))} <b>×</b></button>`).join('')}</div>` : '<p class="muted" style="margin:0 0 6px">Nothing linked.</p>';
+  return recs.length ? `<div class="link-chips">${recs.map(([k, r]) => `<button type="button" class="chip-x" data-act="askLink" data-kind="${esc(k)}" data-id="${esc(r.id)}" aria-label="Remove ${esc(linkLabel(k, r))}">${ico(LINK_ICON[k])}<span data-raw>${esc(linkParts(k, r)[0])}</span><b aria-hidden="true">×</b></button>`).join('')}</div>` : '';
 }
 // tick or untick one; the first one ticked chooses who is asked when nobody is chosen yet (who entered it)
 function askLink(k, id) {
@@ -145,41 +151,71 @@ function saveAsk(f) {
   if (!text) return formErr(f, 'text', 'Type the question.');
   const fix = FIXES[v.fix] ? v.fix : '';
   if (fix && !about.length) return formErr(f, null, 'Tick the transactions to fix.');
-  if (fix && (S.link.v || 2) < MULTI_LINK_SCRIPT) return formErr(f, null, `Asking for a fix needs the Google Sheet script version ${MULTI_LINK_SCRIPT} (Sheet tab → Show me how). A plain question works now.`);
-  if (about.length > 1 && (S.link.v || 2) < MULTI_LINK_SCRIPT) return formErr(f, null, `To link more than one transaction, first update the Google Sheet script to version ${MULTI_LINK_SCRIPT} (Sheet tab → Show me how). One is fine now.`);
+  if (fix && (S.link.v || 2) < MULTI_LINK_SCRIPT) return formErr(f, null, `Asking for a fix needs the Google Sheet script version ${MULTI_LINK_SCRIPT} (see Settings). A plain question works now.`);
+  if (about.length > 1 && (S.link.v || 2) < MULTI_LINK_SCRIPT) return formErr(f, null, `To link more than one transaction, first update the Google Sheet script to version ${MULTI_LINK_SCRIPT} (see Settings). One is fine now.`);
   const qid = newMsg({ to, text, ...(about.length ? { about: about.length === 1 ? about[0] : about } : {}), ...(fix ? { fix } : {}) });
   askLinks = [];
-  toast('Sent ✓ They see it in their 🔔'); threadSheet(qid); paintBell();
+  toast('Sent ✓'); threadSheet(qid); paintBell();
 }
+// one conversation: what it is about, then the messages day by day, the box to write in at the bottom
 function threadSheet(id) {
   const t = threadOf(id);
   if (!t) return false;
-  const uid = myUid(), links = aboutsOf(t.q);
-  // each linked entry opens where this phone has it; one it may not see (an admin's payment) shows what it is
-  const linkHtml = a => { const there = (S[KIND_KEY[a.k]] || []).some(x => x.id === a.id && !x.deleted && !x.stub), act = ['E', 'R', 'T'].includes(a.k) ? `data-act="open" data-kind="${esc(a.k)}"` : `data-act="${OPEN_ACT[a.k] || 'open'}"`;
-    return there ? `<button class="row" ${act} data-id="${esc(a.id)}"><span class="dot">${LINK_ICON[a.k] || '📎'}</span><span class="main"><span class="t"><span class="tt">${esc(a.what)}</span></span></span></button>` : `<div class="row"><span class="dot">${LINK_ICON[a.k] || '📎'}</span><span class="main"><span class="t"><span class="tt">${esc(a.what)}</span></span></span></div>`; };
-  openSheet(`${head(t.q.uid === uid ? `To ${toName(t)}` : `From ${t.q.by || 'someone'}`, '', t.done ? 'Sorted ✓' : waitsOnMe(t) ? 'Waiting for your answer' : 'Waiting for an answer')}
-    ${t.q.fix ? fixBlock(t, linkHtml) : links.length ? `<h3 class="subh" style="margin-top:0">About (${links.length})</h3><div class="card list" style="margin-bottom:14px">${links.map(linkHtml).join('')}</div>` : ''}
-    <div class="msgs">${t.msgs.map(m => `<div class="msg ${m.uid === uid ? 'me' : ''}"><p>${esc(m.text)}</p><small>${esc([m.uid === uid ? 'You' : m.by, fmtAbs(m.createdAt), m.state === 'done' ? 'marked sorted' : m.state === 'open' ? 'opened again' : ''].filter(Boolean).join(' · '))}</small></div>`).join('')}</div>
-    <form data-form="reply" data-id="${esc(t.q.id)}">
-      <label class="fld"><span>${t.done ? 'Write to open it again' : 'Your answer'}</span><textarea name="text" rows="3" maxlength="2000" required></textarea></label>
-      <p class="err"></p>
-      <div class="two"><button class="btn primary">Send</button>${t.done ? '' : `<button type="button" class="btn in" data-act="qDone" data-id="${esc(t.q.id)}">✓ Sorted</button>`}</div>
+  const mine = t.q.uid === myUid(), who = mine ? toName(t) : t.q.by || 'someone';
+  openSheet(`${head(who === 'the admins' ? 'The admins' : who, '', t.done ? 'Sorted' : waitsOnMe(t) ? 'Waiting for you' : 'Waiting for an answer')}
+    <div class="chat" id="chat" data-id="${esc(id)}">${chatBody(t)}</div>
+    <form data-form="reply" data-id="${esc(id)}" class="foot say-box">
+      ${t.done ? '' : `<button type="button" class="btn small ghost" data-act="qDone" data-id="${esc(id)}">${ico('tick')} Mark as sorted</button>`}
+      <p class="err" role="alert"></p>
+      <div class="say-in"><textarea name="text" rows="1" maxlength="2000" required aria-label="${t.done ? 'Write to open it again' : 'Your message'}" placeholder="${t.done ? 'Write to open it again' : 'Message'}"></textarea><button class="say-go" aria-label="Send">${ico('send')}</button></div>
     </form>`);
+  if (!t.q.fix || t.msgs.length > 1) $('#sheet').scrollTop = $('#sheet').scrollHeight; // the newest message; a new fix starts at its list
+  clearShown(`thread:${id}`);
   comeBack(() => threadSheet(id));
 }
-// a fix: what is wrong, then the transactions to fix (each with what fixes it), those sent for approval, and those fixed
-function fixBlock(t, linkHtml) {
+function chatBody(t) {
+  const links = aboutsOf(t.q), uid = myUid(), days = new Map();
+  t.msgs.forEach(m => { const d = String(m.createdAt).slice(0, 10); days.set(d, [...(days.get(d) || []), m]); });
+  // marked sorted, opened again: a quiet line between the messages
+  const line = (m, w) => `<p class="chat-line">${esc(`${m.uid === uid ? 'You' : firstName(m.by || 'Someone')} ${w} · ${fmtTime(m.createdAt)}`)}</p>`, waits = new Set(S.dirty);
+  const bubble = (m, next) => (m.state === 'done' ? line(m, 'marked it as sorted') : `${m.state === 'open' ? line(m, 'opened it again') : ''}<div class="msg ${m.uid === uid ? 'me' : ''} ${next && next.uid === m.uid && !next.state ? 'more' : ''}"><p data-raw>${esc(m.text)}</p>
+    ${next && next.uid === m.uid && !next.state ? '' : `<small>${esc([m.uid === uid || (t.q.to !== 'admins' && m.uid === t.q.uid) ? '' : firstName(m.by || ''), fmtTime(m.createdAt), waits.has(m.id) ? 'not sent yet' : ''].filter(Boolean).join(' · '))}</small>`}</div>`);
+  return `${t.q.fix ? fixBlock(t) : links.length ? `<div class="clinks">${links.map(linkCard).join('')}</div>` : ''}
+    <div class="msgs">${[...days].map(([d, ms]) => `<h3 class="chat-day">${esc(fmtDay(d))}</h3>${ms.map((m, i) => bubble(m, ms[i + 1])).join('')}`).join('')}</div>`;
+}
+// each linked entry opens where this phone has it; one it may not see (an admin's payment) shows what it is
+function linkCard(a) {
+  const r = (S[KIND_KEY[a.k]] || []).find(x => x.id === a.id && !x.deleted && !x.stub), act = ['E', 'R', 'T'].includes(a.k) ? `data-act="open" data-kind="${esc(a.k)}"` : `data-act="${OPEN_ACT[a.k] || 'open'}"`, [title, sub] = r && a.k === 'E' ? linkParts('E', r) : [a.what, ''];
+  const inner = `<span class="ntile">${ico(LINK_ICON[a.k] || 'link')}</span><span class="ntx" data-raw><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</span>`;
+  return r ? `<button type="button" class="clink" ${act} data-id="${esc(a.id)}">${inner}</button>` : `<div class="clink">${inner}</div>`;
+}
+// news came while it is open: only the messages are drawn again when something is being written
+function chatRefresh() {
+  const el = onSheet('#chat'), t = el && threadOf(el.dataset.id), box = $('#sheet .say-in textarea');
+  if (!t) return;
+  if (!box.value && box !== document.activeElement) return threadSheet(t.q.id);
+  const d = $('#sheet'), low = d.scrollHeight - d.scrollTop - d.clientHeight < 80;
+  el.innerHTML = chatBody(t);
+  if (low) d.scrollTop = d.scrollHeight;
+}
+// the box grows with what is written; on a computer Enter sends, Shift+Enter makes a new line
+document.addEventListener('input', e => { if (e.target.matches('.say-in textarea')) { e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight}px`; } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && isDesk() && e.target.matches('.say-in textarea')) { e.preventDefault(); if (e.target.value.trim()) e.target.form.requestSubmit(); } });
+// a fix as a list to tick off: what is wrong, how far it is, and beside each entry what fixes it
+function fixBlock(t) {
   const links = aboutsOf(t.q), st = fixStates(t), done = st.filter(s => s === 'done').length;
   const act = a => {
-    if (!['E', 'R', 'T'].includes(a.k)) return `<button class="btn small ghost" data-act="${OPEN_ACT[a.k] || 'open'}" data-id="${esc(a.id)}">Open it to change</button>`;
-    if (t.q.fix === 'receipt') return attachButton(a.id, '📎 Attach the receipt');
-    if (t.q.fix === 'twice') return can('delete') ? `<button class="btn small danger" data-act="del" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">🗑 Delete</button>` : canChange() ? `<button class="btn small" data-act="askDelete" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">🗑 Ask to delete</button>` : '<small class="muted">Only an admin can delete it — say so in your answer.</small>';
-    return canChange() ? `<button class="btn small" data-act="edit" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">✏️ Fix it</button>` : '<small class="muted">Only an admin can change it — say so in your answer.</small>';
+    if (!['E', 'R', 'T'].includes(a.k)) return `<button type="button" class="btn small ghost" data-act="${OPEN_ACT[a.k] || 'open'}" data-id="${esc(a.id)}">Open it to change</button>`;
+    if (t.q.fix === 'receipt') return attachButton(a.id, 'Attach the receipt');
+    if (t.q.fix === 'twice') return can('delete') ? `<button type="button" class="btn small danger" data-act="del" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">Delete</button>` : canChange() ? `<button type="button" class="btn small primary" data-act="askDelete" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">Ask to delete</button>` : '<small>Only an admin can delete it. Say so in your answer.</small>';
+    return canChange() ? `<button type="button" class="btn small primary" data-act="edit" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">Fix it</button>` : '<small>Only an admin can change it. Say so in your answer.</small>';
   };
-  const group = (title, pick, withAct) => { const l = links.filter((a, i) => pick(st[i])); return l.length ? `<h3 class="subh">${title} (${l.length})</h3><div class="card list fixlist">${l.map(a => `<div class="fixrow">${linkHtml(a)}${withAct ? `<div class="fixact">${st[links.indexOf(a)] === 'refused' ? '<i class="tag bad">Change refused — fix it again</i>' : ''}${act(a)}</div>` : ''}</div>`).join('')}</div>` : ''; };
-  return `<p class="note" style="margin-top:0">🛠 <b>${esc(FIXES[t.q.fix][0])}</b> — ${done} of ${links.length} fixed.${allFixed(t) && !t.done ? ' All fixed ✓ — tap <b>✓ Sorted</b> below.' : ''}</p>
-    ${group('To fix', s => s === 'todo' || s === 'refused', true)}${group('Sent for approval', s => s === 'sent', false)}${group('Fixed ✓', s => s === 'done', false)}${group('Not on this phone', s => s === 'gone', false)}`;
+  const word = { done: 'Fixed', sent: 'Waiting for an admin to approve', refused: 'The change was refused: fix it again', gone: 'Not on this phone' };
+  const order = { refused: 0, todo: 1, sent: 2, gone: 3, done: 4 }, rows = links.map((a, i) => [a, st[i]]).sort((x, y) => order[x[1]] - order[y[1]]);
+  return `<section class="fix" aria-label="What to fix"><div class="fix-h"><b>${esc(FIXES[t.q.fix][0])}</b><span>${done} of ${links.length} fixed</span></div>
+    <div class="fix-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${links.length}" aria-valuenow="${done}" aria-label="Fixed"><i style="transform:scaleX(${links.length ? done / links.length : 0})"></i></div>
+    <ul>${rows.map(([a, s]) => `<li class="${s}"><span class="fix-t">${s === 'done' ? ico('tick') : s === 'sent' ? ico('clock') : ''}</span><div>${linkCard(a)}${word[s] ? `<small>${word[s]}</small>` : ''}${s === 'todo' || s === 'refused' ? `<div class="fixact">${act(a)}</div>` : ''}</div></li>`).join('')}</ul>
+    ${allFixed(t) && !t.done ? '<p>All fixed. Look at them, then mark it as sorted.</p>' : ''}</section>`;
 }
 function saveReply(f) {
   const t = threadOf(f.dataset.id), text = String(new FormData(f).get('text') || '').trim();
@@ -190,9 +226,10 @@ function saveReply(f) {
 }
 function qDone(id) { const t = threadOf(id); if (!t) return; newMsg({ re: t.q.id, text: '✓ Sorted', state: 'done' }); toast('Marked as sorted ✓'); threadSheet(id); paintBell(); }
 function messagesSheet() {
-  const list = threads().filter(isMine), open = list.filter(t => !t.done);
-  openSheet(`${head('Messages', '', `${open.length} open`)}
-    ${list.length ? `<div class="card list">${[...open, ...list.filter(t => t.done)].slice(0, 100).map(threadRow).join('')}</div>` : '<p class="muted">No questions yet.</p>'}
-    ${canAsk() ? `<button class="btn ghost" data-act="askNew" style="margin-top:14px">✉️ ${can('edit') ? 'Send someone a question' : 'Ask the admins'}</button>` : ''}`);
+  const list = threads().filter(isMine), open = list.filter(t => !t.done).sort((a, b) => waitsOnMe(b) - waitsOnMe(a)), done = list.filter(t => t.done).slice(0, 100);
+  const part = (title, l) => (l.length ? `<h3 class="subh">${title}</h3><div class="card list inset">${l.map(threadRow).join('')}</div>` : '');
+  openSheet(`${head('Messages', '', open.length ? `${open.length} open` : '')}
+    ${list.length ? `${part('Open', open)}${part('Sorted', done)}` : `<div class="nempty"><span class="ntile">${ico('chat')}</span><b>No messages yet</b><p>${can('edit') ? 'Ask someone about a payment, an invoice or a delivery.' : 'Ask the admins about a payment, or tell them of a problem.'}</p></div>`}
+    ${canAsk() ? `<div class="foot"><button class="btn primary" data-act="askNew">${ico('pen')} ${can('edit') ? 'Ask someone' : 'Ask the admins'}</button></div>` : ''}`);
   comeBack(messagesSheet);
 }

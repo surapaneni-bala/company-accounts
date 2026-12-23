@@ -70,8 +70,8 @@ async function prepareFile(file, side = PHOTO_SIDE, quality = 0.82, png = false)
 async function keepFile(meta, data) {
   const [[id], seq] = nextIds('F', 1, S.seq);
   const rec = { id, ...meta, by: myName() || S.lastBy || '', createdAt: stampSec() };
+  update({ seq }); // before the wait: an entry made meanwhile must not have its number given out again
   await filePut({ ...rec, data, pending: true });
-  update({ seq });
   outbox = [...outbox, rec];
   uploadFiles();
   return id;
@@ -135,8 +135,8 @@ const uncancelButton = (f, label) => `<button class="btn ghost" data-act="uncanc
 async function uncancelPaper(id) {
   const f = fileMeta(id);
   if (!f || !canUncancel(f)) return;
-  if (outbox.some(o => o.id === id)) return alert('It is still waiting to upload. Press Sync now, then try again.');
-  if (f.stamped && (S.link.v || 2) < 13) return alert(`First update the Google Sheet script to version ${NEWEST_SCRIPT} (Sheet tab → Show me how), then try again.`);
+  if (outbox.some(o => o.id === id)) return say('It is still waiting to upload. Press Sync now, then try again.');
+  if (f.stamped && (S.link.v || 2) < 13) return say(`First update the Google Sheet script to version ${NEWEST_SCRIPT} (see Settings), then try again.`);
   if (!await unlock(`Enter your code to make ${f.no || 'this paper'} valid again.`)) return;
   try {
     // the stamped copy took the original's place in Drive and the original went to the bin: the sheet takes it back out
@@ -145,7 +145,7 @@ async function uncancelPaper(id) {
     const { cancelled, cancelledBy, cancelReason, was, stamped, ...kept } = S.files.find(x => x.id === id);
     update({ files: S.files.map(x => (x.id === id ? { ...kept, fileId } : x)) });
     scheduleSync(0);
-  } catch (e) { return alert(e.offline ? 'No internet — try again when it is on.' : e.message); }
+  } catch (e) { return say(e.offline ? 'No internet — try again when it is on.' : e.message); }
   toast(`${f.no || 'The paper'} is valid again ✓`);
   closeSheet();
 }
@@ -334,7 +334,7 @@ async function attachPicked(input) {
     if (type === 'stamp') stampPrev = null;
     const keep = type === 'letterhead' && (latestFile('settings', 'letterhead') || {}).contact; // a new letterhead keeps the contacts
     await keepFile({ for: forId, type, name: p.name, mime: p.mime, ...(keep ? { contact: keep } : {}) }, p.data);
-  } catch (e) { return alert(e.message); }
+  } catch (e) { return say(e.message); }
   toast(`${FILE_NAME[type] || 'File'} added ✓`);
   reopenHere();
 }
@@ -380,7 +380,7 @@ async function replaceFile(input) {
     await setAside(old, 'replaced');
     toast(`${FILE_NAME[old.type] || 'File'} replaced ✓ — the old one is kept`);
     closeSheet();
-  } catch (e) { alert(e.message); }
+  } catch (e) { await say(e.message); }
 }
 // An old version (a cancelled paper, a replaced attachment) can be deleted from the app once the current one is there;
 // its copy stays in Drive under CHANGES (owner: "delete a receipt if it has changed").
@@ -389,17 +389,17 @@ const currentOf = f => filesFor(f.for).filter(x => !isOldVersion(x) && (SIGNED_T
 async function deleteOld(id) {
   const f = fileMeta(id);
   if (!f || !isOldVersion(f) || !currentOf(f) || !await unlock('Enter your code to delete the old version.')) return;
-  if (!confirm(`Delete the old "${f.no || f.name}" from this entry?\n\nThe current one stays. A copy stays in the company Google Drive, folder CHANGES.`)) return;
+  if (!await sure(`Delete the old "${f.no || f.name}" from this entry?\n\nThe current one stays. A copy stays in the company Google Drive, folder CHANGES.`, 'Delete', true)) return;
   if (outbox.some(o => o.id === f.id)) { await fileDel(f.id).catch(() => {}); outbox = outbox.filter(o => o.id !== f.id); }
   else update({ files: S.files.map(x => (x.id === f.id ? { ...x, deleted: stampSec(), deletedBy: myName() || S.lastBy || '' } : x)) });
   toast('Old version deleted ✓');
   closeSheet();
 }
-// Sheet tab: is a paper someone shows you genuine? Its number and check code are looked up in the company's records.
-const checkPaperCard = () => `<section class="card pad"><h3>🔎 Check a paper</h3>
-  <p class="muted">Shown a voucher, receipt, slip or statement? Type its number and check code (both are printed on it).</p>
-  <form data-form="checkPaper"><div class="two"><input name="no" placeholder="PV-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required><input name="code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
-  <button class="btn ghost" style="margin-top:10px">Check</button><div class="check-result"></div></form></section>`;
+// Settings: is a paper someone shows you genuine? Its number and check code are looked up in the company's records.
+const checkPaperSheet = () => openSheet(`${head('Check a paper')}
+  <p class="hint">Shown a voucher, receipt, slip or statement? Type its number and check code (both are printed on it).</p>
+  <form data-form="checkPaper"><div class="two"><input name="no" aria-label="Number of the paper" placeholder="PV-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required><input name="code" aria-label="Check code" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+  <button class="btn primary" style="margin-top:12px">Check</button><div class="check-result"></div></form>`);
 function checkPaper(f) {
   const no = clean(f.elements.no.value).toUpperCase(), code = clean(f.elements.code.value).toUpperCase().replace(/[^0-9A-Z]/g, '');
   const p = live(S.files).filter(x => String(x.no || '').toUpperCase() === no).pop(), box = $('.check-result', f);
@@ -454,17 +454,17 @@ async function saveMySig(input) {
   if (!file) return;
   try {
     const ink = inkOnly(cleanStamp(await imgFrom(file))); // see-through paper, cut to the ink
-    if (!ink) return alert('No signature found in that photo. Use a dark pen on white paper.');
+    if (!ink) return say('No signature found in that photo. Use a dark pen on white paper.');
     const k = Math.min(1, 900 / ink.width), c = document.createElement('canvas');
     c.width = Math.round(ink.width * k); c.height = Math.round(ink.height * k); c.getContext('2d').drawImage(ink, 0, 0, c.width, c.height);
     await filePut({ id: mySigId(), mime: 'image/png', data: await (await new Promise(r => c.toBlob(r, 'image/png'))).arrayBuffer(), pending: false, mine: true });
     mySigCache = null;
     toast('Signature saved ✓');
     mySigSheet();
-  } catch (e) { alert(e.message); }
+  } catch (e) { await say(e.message); }
 }
 async function removeMySig() {
-  if (!confirm('Remove your saved signature from this phone?')) return;
+  if (!await sure('Remove your saved signature from this phone?', 'Remove', true)) return;
   await fileDel(mySigId()).catch(() => {});
   mySigCache = null;
   mySigSheet();
@@ -518,7 +518,7 @@ const photoField = who => `<div class="fld photo-fld"><span>Photo of ${esc(who)}
   <div class="framer-tools" hidden><b aria-hidden="true">−</b><input type="range" name="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom the photo"><b aria-hidden="true">＋</b></div>
   <p class="muted framer-hint" hidden>Move the photo with your finger and zoom in or out (all the way out shows the whole photo) — it goes on the slip exactly like this.</p>
   <p class="note reused-note" hidden>📷 The photo from the old voucher: use it as it is, move or zoom it, or take another.</p></div>`;
-const startFramer = input => input.files[0] && frameFile(input.form, input.files[0]).catch(e => alert(e.message));
+const startFramer = input => input.files[0] && frameFile(input.form, input.files[0]).catch(e => say(e.message));
 // A round framer (a profile photo) is square, and never zooms out past filling it. crop: where it was framed before.
 async function frameFile(f, file, reused = false, crop = null) {
   const img = await imgFrom(file), a = img.naturalWidth / img.naturalHeight, round = $('.framer', f).classList.contains('round');
@@ -662,7 +662,7 @@ function placeSignature(g, sig, x, lineY, maxW, maxH) {
 }
 /* ---------- against forgery ----------
    Every signed paper gets a random check code, printed on it and kept with its record: a made-up paper has none that
-   matches, and an altered one shows when opened next to the original (Sheet tab → Check a paper). Every signature on it
+   matches, and an altered one shows when opened next to the original (Settings → Check a paper). Every signature on it
    is overprinted with fine text naming the paper and its code, so a signature lifted from it carries the wrong number. */
 const CHECK_ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const newCheck = () => { const b = crypto.getRandomValues(new Uint8Array(8)), s = [...b].map(x => CHECK_ABC[x % CHECK_ABC.length]).join(''); return `${s.slice(0, 4)}-${s.slice(4)}`; };
@@ -694,11 +694,7 @@ const IS_PRACTICE = KEY !== 'company-accounts-v1';
 const BRAND_WORD = { letterhead: 'letterhead', stamp: 'company stamp' };
 const brandMissing = () => BRAND_TYPES.filter(t => !latestFile('settings', t));
 const missingText = miss => `No ${miss.map(t => BRAND_WORD[t]).join(' and no ')}${IS_PRACTICE ? ' in this practice copy' : ' in the company records'} yet`;
-function brandBanner() {
-  const miss = can('settings') && S.link ? brandMissing() : [];
-  return miss.length ? `<div class="banner"><span>🖼 ${missingText(miss)} — vouchers, receipts and slips print without ${miss.length > 1 ? 'them' : 'it'}.</span><button class="btn small" data-act="${miss[0]}">Set ${miss.length > 1 ? 'them' : 'it'}</button></div>` : '';
-}
-const brandNote = () => { const miss = can('settings') ? brandMissing() : []; return miss.length ? `<p class="note">🖼 ${missingText(miss)}: this paper will print without ${miss.length > 1 ? 'them' : 'it'} (Sheet tab → Settings).</p>` : ''; };
+const brandNote = () => { const miss = can('settings') ? brandMissing() : []; return miss.length ? `<p class="note">🖼 ${missingText(miss)}: this paper will print without ${miss.length > 1 ? 'them' : 'it'} (Settings).</p>` : ''; };
 const brandWhere = () => `<p class="note">${IS_PRACTICE ? 'This is the <b>practice copy</b>: its letterhead and stamp are separate from the real app’s.' : 'Kept in the company Google Sheet: every phone and every update uses it until you choose a new one here.'}</p>`;
 // the small pictures beside Letterhead and Company stamp in Settings
 function paintBrandThumbs() {
@@ -1077,7 +1073,7 @@ const sumByCur = items => CURS.filter(c => items.some(x => x.cur === c)).map(c =
 async function shareStatement(st, fileName) {
   toast('Making the statement…');
   try { const blob = await renderStatement(st); readySheet(st.title, st.no, blob, fileName); }
-  catch (e) { alert(`The statement could not be made: ${e.message}`); }
+  catch (e) { await say(`The statement could not be made: ${e.message}`); }
 }
 const statementNo = () => { const [[no], seq] = nextIds('ST', 1, S.seq); update({ seq }); return no; };
 // all money received for a project (for its client), with the receipt numbers
@@ -1178,7 +1174,7 @@ function readySheet(title, no, blob, name) {
   shown = { blob, name };
   openSheet(`${head(title[0] + title.slice(1).toLowerCase(), 'in', no)}
     <p class="okbig">✓ Ready</p>
-    <p class="hint center">Kept with the entry${S.link ? ', and it goes to the company Google Drive by itself (the Sheet tab shows any file still waiting)' : ''}. Send it on WhatsApp now, or open it later from the entry.</p>
+    <p class="hint center">Kept with the entry${S.link ? ', and it goes to the company Google Drive by itself (Settings shows any file still waiting)' : ''}. Send it on WhatsApp now, or open it later from the entry.</p>
     <button class="btn in" data-act="shareShown">📤 Send on WhatsApp or save</button>
     <button class="btn ghost" data-act="close" style="margin-top:10px">Done</button>`);
 }

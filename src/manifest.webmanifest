@@ -5,11 +5,16 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F3EFE7",
-  "theme_color": "#F3EFE7",
+  "background_color": "#F4F5F9",
+  "theme_color": "#F4F5F9",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add expense", "url": "./?do=expense", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Daily wages", "url": "./?do=wages", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Notifications", "url": "./?bell=1", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
   ]
 }

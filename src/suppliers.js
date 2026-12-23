@@ -77,8 +77,9 @@ function saveSupplier(f) {
 async function deleteSupplier(id) {
   const u = supOf(id);
   if (!u || supItems(id).length || supQuoted(id).length || !await unlock('Enter the password to delete this supplier.')) return;
-  const by = confirmBy(`Delete the supplier "${u.name}"?`);
+  const by = await confirmBy(`Delete the supplier "${u.name}"?`);
   if (!by) return;
+  if (supItems(id).length || supQuoted(id).length) return say(`${u.name} has an order or a quote now, so they stay in the list.`);
   update({ suppliers: S.suppliers.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Supplier: ${u.name}`]], by) });
   toast('Deleted ✓'); closeAll(); suppliersSheet();
 }

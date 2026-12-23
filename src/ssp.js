@@ -18,13 +18,13 @@ function sspSheet() {
   openSheet(`${head('SSP', 'in')}
     <section class="ssp-big">
       <small>SSP left</small>
-      ${hide ? '<b class="mask">••••••</b><button class="link" data-act="revealSsp">Show it 🔒</button>' : `<b>${esc(money(b.Total, 'SSP'))}</b>
+      ${hide ? '<b class="mask">••••••</b><button class="link" data-act="revealSsp">Show it 🔒</button>' : `<b${b.Total < 0 ? ' class="neg"' : ''}>${esc(money(b.Total, 'SSP'))}</b>
       <span>💵 Cash ${esc(money(b.Cash, 'SSP'))} · 🏦 Bank ${esc(money(b.Bank, 'SSP'))}</span>${last ? `<span>≈ ${esc(money(Math.round(b.Total / xRate(last) * 100) / 100, 'USD'))} at the last rate, ${esc(plain(xRate(last)))}</span>` : ''}`}
     </section>
-    <div class="two"><button class="btn in" data-act="addExchange">💱 Change dollars</button><button class="btn ghost" data-act="paySsp">＋ Pay in SSP</button></div>
+    <div class="two"><button class="btn primary" data-act="addExchange">💱 Change dollars</button><button class="btn ghost" data-act="paySsp">＋ Pay in SSP</button></div>
     <p class="note" style="margin-top:12px">This month: changed <b>${esc(money(mo.xs.reduce((t, x) => t + x.usd, 0), 'USD'))}</b> into <b>${esc(money(mo.xs.reduce((t, x) => t + x.ssp, 0), 'SSP'))}</b> · spent <b>${esc(money(mo.spent.reduce((t, e) => t + e.amount, 0), 'SSP'))}</b></p>
     ${old.length ? `<h3 class="subh">Changes typed as payments (${old.length})</h3><p class="muted">Typed before as dollar payments. Say how much SSP each gave: then the dollars stay out, and the SSP shows here.</p>
-      <div class="card list inset">${old.map(e => `<div class="sugg">${itemRow(e, 'E', true)}<button class="btn small in" data-act="convertExchange" data-id="${esc(e.id)}">💱 It was a change to SSP</button></div>`).join('')}</div>` : ''}
+      <div class="card list inset">${old.map(e => `<div class="sugg">${itemRow(e, 'E', true)}<button class="btn small ghost" data-act="convertExchange" data-id="${esc(e.id)}">💱 It was a change to SSP</button></div>`).join('')}</div>` : ''}
     <h3 class="subh">Changes (${xs.length})</h3>${xs.length ? `<div class="card list inset">${xs.slice(0, 30).map(xRow).join('')}</div>` : '<p class="muted">None yet. Tap “Change dollars” each time you change USD into SSP.</p>'}
     <h3 class="subh">Spent in SSP (${spent.length})</h3>${spent.length ? `<div class="card list inset">${spent.slice(0, 30).map(e => itemRow(e, 'E', true)).join('')}</div>` : '<p class="muted">Nothing yet. Payments in SSP show here.</p>'}`);
   comeBack(sspSheet);
@@ -48,7 +48,7 @@ function exchangeForm(old, from, preset) {
       <label class="fld"><span>When</span><input type="datetime-local" name="at" value="${esc(d.at)}" max="${esc(stamp())}" required></label>
       ${textField('note', 'Note', '', d.note || '', false)}
       <p class="err"></p>
-      <button class="btn in">${old ? 'Save changes' : 'Save the change'}</button>
+      <button class="btn primary">${old ? 'Save changes' : 'Save the change'}</button>
     </form>`);
   refreshExchange($('#sheet form'));
 }
@@ -97,7 +97,7 @@ function exchangeDetail(id) {
 async function deleteExchange(id) {
   const x = xOf(id);
   if (!x || !await unlock('Enter the password to delete this change.')) return;
-  const by = confirmBy(`Delete the change of ${money(x.usd, 'USD')} into ${money(x.ssp, 'SSP')}?${x.was ? `\n\nIt was the payment ${x.was} before: that payment comes back.` : ''}`);
+  const by = await confirmBy(`Delete the change of ${money(x.usd, 'USD')} into ${money(x.ssp, 'SSP')}?${x.was ? `\n\nIt was the payment ${x.was} before: that payment comes back.` : ''}`);
   if (!by) return;
   update({ exchanges: S.exchanges.map(e => (e.id === id ? { ...e, deleted: stampSec(), deletedBy: by } : e)),
     ...(x.was ? { expenses: S.expenses.map(e => (e.id === x.was ? Object.fromEntries(Object.entries({ ...e, editedAt: stampSec(), editedBy: by }).filter(([k]) => !['deleted', 'deletedBy'].includes(k))) : e)) } : {}),

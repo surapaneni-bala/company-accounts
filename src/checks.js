@@ -3,7 +3,6 @@
 // the extra one or say they are two payments. ponytail: "two payments" is kept on this phone, like "Not regular"; a shared
 // note needs a sheet-script change.
 const doubles = () => (can('edit') ? findDoubles(live(S.expenses), S.notDouble || []) : []);
-const doubleBanner = () => { const n = doubles().length; return n ? `<div class="banner"><span>⚠️ ${n === 1 ? 'A payment' : `${n} payments`} may be entered twice.</span><button class="btn small" data-act="doubles">Check</button></div>` : ''; };
 function doublesSheet() {
   const list = doubles();
   openSheet(`${head('Entered twice?', 'out')}

@@ -1,0 +1,127 @@
+/* ---------- the warehouse, sales, deliveries, buying and papers ---------- */
+/* a state in words with its icon: tallies, low, to send, paid… */
+.state { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--t-foot); font-weight: 500; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; } .state .ic { width: 15px; height: 15px; margin: 0; align-self: flex-start; margin-top: 1px; stroke-width: 2.1; }
+.state.ok { color: var(--in); } .state.warn { color: var(--warn); } .state.bad { color: var(--out); background: none !important; box-shadow: none; }
+.s > .state { display: flex; margin-top: 4px; }
+.gap { margin-top: 12px; } .two + .facts, .list + .facts, .list + .fld, .btn.small + .fld, .btn.small + .use-only { margin-top: 18px; } .muted.under { display: block; margin: 6px 2px 0; font-size: var(--t-foot); }
+.two > :only-child { grid-column: 1 / -1; }
+@media (max-width: 340px) { #sheet form .two:has([type=date]) { grid-template-columns: minmax(0, 1fr); gap: 0; } } /* a small phone: a date is never cut */
+.ln-hint { margin: -2px 2px 14px; }
+button.mrow { width: 100%; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; } button.mrow:first-child { border-top: 0; } button.mrow:active { background: var(--fill); }
+.sin > .dbig small, .it-top .dbig small { font-size: .5em; font-weight: 500; letter-spacing: -.01em; color: var(--muted); }
+/* a page's figure with what is to be said about it right under it */
+.it-top { display: grid; gap: 5px; justify-items: start; margin-bottom: 18px; } .it-top .dbig { margin: 2px 0 0; } .it-top p { margin: 0; } .it-top .state { font-size: var(--t-sub); }
+/* a box that searches: its icon inside it */
+.find-box { position: relative; display: block; margin-bottom: 16px; }
+.find-box .ic { position: absolute; left: 15px; top: 50%; width: 20px; height: 20px; margin: -10px 0 0; color: var(--muted); pointer-events: none; }
+.find-box input { width: 100%; font: inherit; font-size: var(--t-body); padding: 13px 14px 13px 44px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: var(--shadow); -webkit-appearance: none; appearance: none; }
+#sheet .find-box input { background: var(--fill); box-shadow: none; }
+.find-box input:focus { outline: none; box-shadow: 0 0 0 2px var(--brand-2); } #sheet .find-box input:focus { background: var(--card); box-shadow: 0 0 0 2px var(--brand-2); }
+
+/* the Warehouse window: what the stock is worth (admins), what needs doing, what one comes here to do */
+.wh-top { display: grid; gap: 12px; margin-bottom: 22px; }
+.wh-worth { display: grid; gap: 2px; padding: 18px 20px; border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); } .wh-worth .lbl { color: var(--muted); font-size: var(--t-sub); }
+.wh-worth .big { font-size: var(--t-display); font-weight: 700; letter-spacing: -.035em; line-height: 1.12; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .wh-worth .wh-sub { color: var(--muted); font-size: var(--t-sub); }
+.wh-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; }
+.wh-n { position: relative; display: grid; align-content: start; gap: 1px; padding: 12px 4px 11px; border: 0; background: none; font: inherit; color: var(--muted); text-align: center; }
+.wh-n + .wh-n::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 1px; background: var(--line); }
+.wh-n b { font-size: 20px; line-height: 1.25; font-variant-numeric: tabular-nums; } .wh-n span { font-size: 12px; line-height: 1.25; }
+button.wh-n { cursor: pointer; transition: background .15s; } button.wh-n:active { background: var(--fill); }
+.wh-n.hot b { color: var(--warn); } .wh-n.hot span { color: var(--ink-2); font-weight: 500; }
+.wh-n.hot b::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 3px; border-radius: 50%; background: var(--accent); vertical-align: 9px; }
+.wh-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.wh-actions .btn, .wh-first { display: flex; align-items: center; justify-content: center; gap: 8px; } .wh-actions .btn .ic { width: 22px; height: 22px; margin: 0; }
+.wh-actions .btn.primary { flex: 1 0 100%; } .wh-first { margin-bottom: 16px; }
+.wh-actions .btn.ghost { flex: 1 1 0; width: auto; min-width: 0; flex-direction: column; justify-content: start; gap: 5px; padding: 12px 6px 11px; font-size: 14px; background: var(--card); box-shadow: var(--shadow); } .wh-actions .btn.ghost .ic { color: var(--brand); }
+.seg.wh-seg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; margin-bottom: 16px; } .wh-seg button { padding-inline: 2px; white-space: nowrap; font-size: min(var(--t-sub), 4.4vw); }
+
+/* categories and items, like a good shop: the picture, the name, the price, how many */
+.wh-cats, .wh-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr)); gap: 12px; }
+.wh-cat, .wh-item { display: grid; align-content: start; gap: 2px; padding: 0 0 13px; border: 0; border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; transition: transform .18s var(--ease), box-shadow .18s; }
+.wh-cat:active, .wh-item:active { transform: scale(.975); }
+.wh-pic { position: relative; display: grid; place-items: center; aspect-ratio: 2 / 1; background: var(--fill); color: var(--brand); overflow: hidden; }
+.wh-pic .ic { width: 34px; height: 34px; margin: 0; stroke-width: 1.5; } .wh-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wh-item .wh-pic { aspect-ratio: 4 / 3; }
+.wh-cat > :not(.wh-pic), .wh-item > :not(.wh-pic) { margin-inline: 13px; }
+.wh-name { margin-top: 11px; font-weight: 600; font-size: var(--t-sub); line-height: 1.28; overflow-wrap: break-word; }
+.wh-cat small { font-size: var(--t-foot); color: var(--muted); }
+.wh-price { margin-top: 2px; font-size: var(--t-sub); font-variant-numeric: tabular-nums; } .wh-price b { font-size: var(--t-body); }
+.wh-cat-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 12px; } .wh-cat-head .chip { flex: none; margin-right: 100%; border: 0; background: var(--card); color: var(--brand); box-shadow: var(--shadow); cursor: pointer; padding: 11px 16px; } .wh-cat-head .sec { margin: 6px 0 0; }
+.wh-found { margin: 0 2px 10px; }
+.wh-tools .dot { background: var(--brand-soft); color: var(--brand); }
+@media (hover: hover) { .wh-cat:hover, .wh-item:hover { box-shadow: var(--lift); } }
+/* a desktop: the worth on the left, the numbers and actions beside it */
+body.desk .wh-top:not(.plain) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); } body.desk .wh-top:not(.plain) > .wh-worth { grid-row: span 2; align-content: center; padding-inline: 30px; }
+body.desk .wh-first { width: auto; min-width: 240px; }
+body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fill, minmax(186px, 1fr)); gap: 16px; }
+
+/* long forms: every line is a card with its number, what it is on top, its numbers under it, each with its label */
+.rlines, .clines, .olines, .ilines { display: grid; gap: 12px; margin-bottom: 12px; counter-reset: ln; }
+.rline, .cline, .oline, .iline { counter-increment: ln; display: grid; gap: 12px; padding: 14px; border-radius: 18px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); }
+.ln-top { display: grid; grid-template-columns: 26px minmax(0, 1fr) 36px; gap: 8px; align-items: center; } .ln-top::before { content: counter(ln); display: grid; place-items: center; height: 26px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600; }
+.ln-top .x { position: relative; height: 44px; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; border-radius: 10px; } .ln-top .x:active { background: var(--fill); }
+:is(.rline, .cline, .oline, .iline) label { display: block; min-width: 0; } :is(.rline, .cline, .oline, .iline) label > span { display: block; margin: 0 0 5px 2px; font-size: var(--t-foot); font-weight: 500; color: var(--ink-2); } .rline label .wu { color: var(--muted); font-weight: 400; }
+:is(.rline, .cline, .oline, .iline) :is(input, select) { width: 100%; min-width: 0; font: inherit; font-size: 16px; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background-color: var(--card); color: var(--ink); font-variant-numeric: tabular-nums; } :is(.rline, .cline, .oline, .iline) select { padding-right: 30px; text-overflow: ellipsis; }
+:is(.rline, .cline, .oline, .iline) :is(input, select):focus { outline: none; border-color: var(--brand-2); box-shadow: 0 0 0 3.5px rgba(74,91,224,.16); }
+.ln-top select { font-weight: 600; }
+.rnew { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.rnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 10px; align-items: end; }
+.cnums { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(76px, 1fr) minmax(0, 1fr); gap: 10px; } .cnums:has(> [hidden]) { grid-template-columns: minmax(0, 1.5fr) minmax(76px, 1fr); }
+.ln-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+.rhint, .chint, .ohint, .ihint { font-size: var(--t-foot); font-variant-numeric: tabular-nums; } .rhint:empty, .chint:empty, .ohint:empty, .ihint:empty { display: none; } .rhint, .chint, .ihint { margin: -4px 2px 0; }
+.ln-qty { display: grid !important; grid-template-columns: minmax(0, 130px) minmax(0, 1fr); column-gap: 12px; align-items: center; } .ln-qty > span { grid-column: 1 / -1; }
+.wu-pick { display: flex; align-items: center; justify-content: space-between; gap: 14px; } .wu-pick > span { margin: 0; } .wu-pick .segs { grid-template-columns: 1fr 1fr; min-width: 150px; }
+/* what one costs, landed: the item, the figure for one, how it came about */
+.lc-row, .cost-row, .pr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 13px 16px; border-top: 1px solid var(--line); } :is(.lc-row, .cost-row, .pr-row):first-child { border-top: 0; }
+.lc-row > span:first-child, .cost-row > span:first-child { font-weight: 500; } :is(.lc-row, .cost-row, .pr-row) > b { font-variant-numeric: tabular-nums; text-align: right; }
+.lc-row .muted, .cost-row .muted { font-size: var(--t-foot); font-weight: 400; } .lc-row .muted { grid-column: 1 / -1; } .lc-row .muted b { color: var(--ink); } .cost-row .muted { display: block; margin-top: 1px; }
+.lc-out { margin-bottom: 18px; } .lc-total { color: var(--ink); } .foot .err { margin: 0 0 8px; } .foot .err:empty { display: none; }
+.cost-pays { grid-column: 1 / -1; display: grid; justify-items: start; margin-top: 4px; } .cost-pays .link { padding: 9px 0; font-size: 14px; text-align: left; }
+.pay-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; width: 100%; align-items: center; } .link.quiet { color: var(--muted); font-weight: 500; }
+.pr-row { align-items: center; } .pr-row .wh-name { margin: 0; } .pr-row .muted { font-size: var(--t-foot); } .pr-row .btn { width: auto; justify-self: end; }
+.act-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .act-note > span { flex: 1 1 180px; } .act-note .btn { width: auto; background: var(--card); }
+.it-pic { aspect-ratio: 16 / 10; border-radius: var(--r-md); margin-bottom: 14px; }
+/* the count: the item, what should be there, the box to type in, and at once whether it is right */
+.count-row { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 12px; align-items: center; padding: 10px 12px 10px 16px; border-top: 1px solid var(--line); } .count-row:first-child { border-top: 0; }
+.count-row b { font-weight: 500; } .count-row small { display: block; font-size: var(--t-foot); } .count-row .diff { display: block; } .count-row .diff:empty { display: none; }
+.count-row input { width: 100%; font: inherit; font-size: 19px; font-weight: 600; text-align: right; padding: 11px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); font-variant-numeric: tabular-nums; } .count-row input::placeholder { color: var(--faint); font-weight: 400; } .count-row input:focus { outline: none; border-color: var(--brand-2); box-shadow: 0 0 0 3.5px rgba(74,91,224,.16); }
+.count-sum { margin: 0 0 10px; font-weight: 500; }
+.rep-top { display: grid; gap: 2px; } .rep-top small { color: var(--muted); font-size: var(--t-sub); } .rep-top .dbig { margin: 0; } .rep-top p { margin: 0; }
+
+/* a shop: the picture, what it is, the price and how many there are, and how many to add */
+.cat-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 14px; padding: 2px 20px; scrollbar-width: none; } .cat-row::-webkit-scrollbar { display: none; }
+.cat-row button { flex: none; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 99px; background: var(--fill); color: var(--ink); font: inherit; font-size: var(--t-sub); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; } .cat-row button[aria-pressed=true] { background: var(--brand); color: #fff; }
+.shop-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 4px 12px; align-items: end; padding: 14px; border-top: 1px solid var(--line); } .shop-row:first-child { border-top: 0; }
+.shop-row .wh-pic { grid-row: span 3; align-self: start; width: 56px; aspect-ratio: 1; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); } .shop-row .wh-pic .ic { width: 24px; height: 24px; }
+.shop-row .wh-name { grid-column: 2 / -1; margin: 0; font-size: var(--t-body); } .shop-row > .state { grid-column: 2 / -1; } .shop-row.in-cart .wh-pic { box-shadow: 0 0 0 2px var(--brand); }
+.shop-what { display: grid; gap: 2px; font-variant-numeric: tabular-nums; } .shop-what small { color: var(--muted); font-size: var(--t-foot); }
+.stepper-q { display: grid; grid-template-columns: 42px minmax(44px, 60px) 42px; align-items: center; height: 44px; border-radius: 14px; background: var(--fill); }
+.stepper-q button { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 3px; padding: 0; border: 0; border-radius: 11px; background: var(--card); color: var(--brand); box-shadow: 0 1px 3px rgba(28,31,80,.14); cursor: pointer; transition: transform .12s var(--ease); } .stepper-q button .ic { width: 18px; height: 18px; margin: 0; stroke-width: 2.2; }
+.stepper-q button:active { transform: scale(.9); } .stepper-q button:disabled { background: none; box-shadow: none; color: var(--faint); cursor: default; }
+.stepper-q input { width: 100%; min-width: 0; height: 44px; padding: 0 2px; border: 0; background: none; text-align: center; font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; border-radius: 8px; } .stepper-q input::placeholder { color: var(--muted); font-weight: 500; }
+.cart-bar { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 76px; margin: 14px -20px 0; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.cart-bar .btn { width: auto; flex: none; padding-inline: 26px; } .cart-sum { display: grid; gap: 1px; min-width: 0; padding: 4px 0; border: 0; background: none; font: inherit; text-align: left; color: var(--ink); cursor: pointer; } .cart-sum b { font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; } .cart-sum small { font-size: var(--t-foot); color: var(--brand-2); }
+/* invoices */
+.row > :is(.ntile, .ava) { grid-row: 1 / span 2; } a.btn { gap: 6px; }
+.iline-n { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 10px; } .iline [readonly] { background: var(--fill); }
+.segs.pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.amt.struck { color: var(--muted); text-decoration: line-through; } .mrow.total > * { font-weight: 600; }
+.two:empty { display: none; }
+.price-card { margin-bottom: 14px; box-shadow: inset 0 0 0 1px var(--line); background: var(--field); } .price-card h3 { margin: 0; font-size: var(--t-sub); font-weight: 500; color: var(--ink-2); } .price-card .dbig { margin: 2px 0 10px; font-size: 32px; } .price-card p { margin: 0 0 6px; }
+.price-card ul { list-style: none; margin: 0 0 12px; padding: 0; } .price-card li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 10px 0; border-top: 1px solid var(--line); } .price-card li b { font-variant-numeric: tabular-nums; text-align: right; } .price-card li .state, .price-card li small { grid-column: 1 / -1; } .price-card .two { margin-top: 14px; }
+/* a delivery, from the note to the receiver: one line down through its three moments */
+.dn-line { list-style: none; margin: 0 0 14px; padding: 16px; background: var(--field); box-shadow: none; } .dn-line li { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; } .dn-line li:last-child { padding-bottom: 0; }
+.dn-line li:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 44px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--edge); }
+.dn-line b { display: block; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .dn-line small { display: block; color: var(--muted); font-size: var(--t-sub); line-height: 1.35; margin-top: 2px; } .dn-line li > div { padding-top: 1px; align-self: center; } .dn-line .next b { color: var(--ink-2); font-weight: 500; }
+/* choosing a photo or a paper: the phone's own file box, dressed; it names the file that was chosen */
+.fld input[type=file] { width: 100%; min-height: 50px; padding: 8px; border: 1px dashed var(--edge); border-radius: var(--r-sm); background: var(--field); color: var(--muted); font-size: 16px; } .fld input[type=file]::file-selector-button { min-height: 34px; margin-right: 10px; padding: 6px 14px; border: 0; border-radius: 10px; background: var(--brand-soft); color: var(--brand); font: inherit; font-size: var(--t-sub); font-weight: 600; cursor: pointer; }
+/* large text on a small phone: how many goes under the price, an amount under its line, and a button keeps to its words */
+@media (max-width: 340px) {
+  .shop-row > .shop-what, .shop-row > .stepper-q { grid-column: 2 / -1; } .shop-row > .stepper-q { justify-self: start; margin-top: 6px; }
+  .mrow:has(> .muted) { grid-template-columns: minmax(0, 1fr); } .mrow:has(> .muted) > :is(.muted, b, :last-child:not(.muted)) { grid-column: 1; grid-row: auto; justify-self: start; }
+  .two.gap > .btn > .ic { display: none; } .iline-n > :last-child { grid-column: 1 / -1; }
+}
+.ipick { width: 100%; min-width: 0; min-height: 48px; padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--field); color: var(--ink); font: inherit; font-size: 16px; }
+/* air between a card or note and the buttons under it; boxes side by side stand on one line */
+.btn + .facts, .note + .two, .facts + .two, .facts + .note, .note + .btn, .note + .note { margin-top: 14px; } .two:has(> .fld) { align-items: end; }
+.ssp-big .neg { color: var(--out); } .sugg { padding: 4px 0 14px; } .sugg > .row { padding-bottom: 4px; } .sugg > .btn { margin: 0 16px; width: auto; }

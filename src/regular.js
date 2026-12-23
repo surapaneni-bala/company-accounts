@@ -32,14 +32,6 @@ function refreshPeriods(f) {
 }
 const dueList = () => live(S.regulars).map(g => [g, dueOf(g)]).sort((a, b) => (a[1].next || '9').localeCompare(b[1].next || '9'));
 
-// at the top of Accounts: what is due within a week, or late
-function regularBanners() {
-  if (!can('staff')) return '';
-  const due = dueList().filter(([, d]) => isDueSoon(d));
-  return due.slice(0, 3).map(([g, d]) => `<div class="banner${daysTo(d.next) < 0 ? '' : ' new'}"><span>🔁 <b>${esc(g.name)}</b> · ${money(g.amount, g.cur)} to ${esc(g.paidTo)} — ${esc(dueText(d))}</span><button class="btn small" data-act="payRegular" data-id="${esc(g.id)}">Pay</button></div>`).join('')
-    + (due.length > 3 ? `<div class="banner"><span>🔁 ${due.length - 3} more regular payments are due.</span><button class="btn small" data-act="regulars">See all</button></div>` : '');
-}
-
 // Repeating payments found among the entries (calc.js findRegulars), for an admin to confirm; "not regular" is kept on
 // this phone. Confirming makes the regular payment and links those payments to it, so their months count as paid.
 const regularHints = () => (can('settings') ? findRegulars(live(S.expenses)).filter(s => !(S.notRegular || []).includes(s.key)) : []);
@@ -145,7 +137,7 @@ function saveRegular(f) {
 async function deleteRegular(id) {
   const g = regularOf(id);
   if (!g || !await unlock('Enter the password to delete this regular payment.')) return;
-  const by = confirmBy(`Delete the regular payment "${g.name}"?\n\nWhat was already paid stays in the accounts. It just stops reminding you.`);
+  const by = await confirmBy(`Delete the regular payment "${g.name}"?\n\nWhat was already paid stays in the accounts. It just stops reminding you.`);
   if (!by) return;
   update({ regulars: S.regulars.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Regular payment: ${g.name}`]], by) });
   toast('Deleted ✓'); closeAll(); render();

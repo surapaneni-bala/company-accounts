@@ -108,8 +108,9 @@ function tripDetail(id) {
 async function deleteTrip(id) {
   const j = tripOf(id);
   if (!j || tripItems(id).length || tripCosts(id).length || !await unlock('Enter the password to delete this trip.')) return;
-  const by = confirmBy(`Delete the trip to ${j.to} (${tripDays(j)})?`);
+  const by = await confirmBy(`Delete the trip to ${j.to} (${tripDays(j)})?`);
   if (!by) return;
+  if (tripItems(id).length || tripCosts(id).length) return say(`The trip to ${j.to} has items or payments now, so it stays.`);
   update({ trips: S.trips.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Trip: ${j.to}`]], by) });
   toast('Deleted ✓'); closeAll(); tripsSheet();
 }
@@ -172,5 +173,5 @@ function tripTextSheet(id) {
 async function copyText(btn) {
   const text = btn.dataset.text || '';
   if (btn.dataset.share) return navigator.share({ text }).catch(() => {});
-  try { await navigator.clipboard.writeText(text); toast('Copied ✓'); } catch { prompt('Copy it:', text); }
+  try { await navigator.clipboard.writeText(text); toast('Copied ✓'); } catch { askText('Copy it', text, 'Done'); }
 }

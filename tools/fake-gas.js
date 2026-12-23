@@ -158,14 +158,14 @@ function loadGas(code, state = {}, opts = {}) {
     ScriptApp: {
       AuthMode: { FULL: 'FULL' }, requireAllScopes: () => {},
       getProjectTriggers: () => triggers.map(t => ({ getHandlerFunction: () => t.fn })),
-      newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyDays: n => { t.days = n; return b; }, atHour: h => { t.hour = h; return b; }, create: () => { triggers.push(t); return t; } }; return b; },
+      newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyDays: n => { t.days = n; return b; }, atHour: h => { t.hour = h; return b; }, inTimezone: z => { t.zone = z; return b; }, create: () => { triggers.push(t); return t; } }; return b; },
     },
     MailApp: { sendEmail: m => { mails.push(m); } },
     UrlFetchApp: { fetch: (url, o = {}) => fetchOne({ url, ...o }), fetchAll: reqs => reqs.map(r => fetchOne(r)) },
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); }, remove: k => { delete cache[k]; } }) },
   };
   vm.createContext(sandbox);
-  const api = vm.runInContext(`${code}\n;({ setup, doGet, doPost, allowFiles: typeof allowFiles === 'function' ? allowFiles : null, morningEmail: typeof morningEmail === 'function' ? morningEmail : null })`, sandbox);
+  const api = vm.runInContext(`${code}\n;({ setup, doGet, doPost, allowFiles: typeof allowFiles === 'function' ? allowFiles : null, morningEmail: typeof morningEmail === 'function' ? morningEmail : null, eveningPush: typeof eveningPush === 'function' ? eveningPush : null })`, sandbox);
   const dump = () => ({ props, drive, triggers, sheets: ss.getSheets().map(s => ({ name: s.getName(), grid: s.grid, hidden: s.hidden })) });
   return { ...api, ss, props, dump, mails, triggers, fetches, fetchReply, clock, cache };
 }

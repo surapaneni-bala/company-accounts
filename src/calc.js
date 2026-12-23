@@ -279,6 +279,18 @@ function salaryDue(owedEnd, owedBefore, paidMonth, repay) {
   return { pay, debt, back: debt - left, left };
 }
 
+// Month by month until an advance is paid back, in cents: due = the salary of the first month before anything comes off, wage = every
+// month after it, repay = the most that comes off a month (0: all of the salary). left > 0 at the end: not within 10 years.
+function advancePlan(month, debt, due, wage, repay) {
+  const out = [];
+  for (let left = debt; left > 0 && out.length < 120; month = nextMonth(month), due = wage) {
+    const off = Math.min(left, due, repay > 0 ? repay : due);
+    left -= off;
+    out.push({ month, off, gets: due - off, left });
+  }
+  return out;
+}
+
 // What else an office manager may see in Accounts, besides what she entered (owner, 1 Nov 2026): every payment, or those for
 // some projects, at some places, or entered by some people. sees = { all, p: [project ids], l: [places], u: [login ids] }.
 // The Google Sheet decides what reaches her phone by the same rule (seesE_ in Code.gs); this only sorts what is there.
@@ -292,6 +304,8 @@ function seesEntry(sees, e) {
 /* ---------- the warehouse (owner, 2 Nov 2026): landed cost of what is imported, stock at average cost, sales ---------- */
 // to US dollars: amt in cur, rate = how many of cur make 1 US dollar that day (as on Accounts' SSP entries); null without a rate
 const toUsd = (amt, cur, rate) => (cur === 'USD' ? amt : rate > 0 ? amt / rate : null);
+// payments in both moneys as one figure in dollars: each pound payment at its own rate, else at the one given; null when one has none
+const usdAbout = (list, rate) => list.reduce((t, e) => { const u = toUsd(e.amount, e.cur, e.rate || rate); return t === null || u === null ? null : t + u; }, 0);
 // a payment in another currency's terms: as it is in the same currency, else brought over at the payment's own rate (and the
 // other's rate when that is not dollars) — an SSP payment for a cost typed in dollars, say; null without a rate
 const inCur = (p, cur, rate) => { if (p.cur === cur) return p.amount; const usd = toUsd(p.amount, p.cur, p.rate); return usd === null ? null : cur === 'USD' ? usd : rate > 0 ? usd * rate : null; };
@@ -303,6 +317,50 @@ function tally(amt, cur, rate, pays) {
   for (const p of pays) { const v = inCur(p, cur, rate); if (v === null) return { err: true }; cents += Math.round(v * 100); }
   const about = pays.some(p => p.cur !== cur), want = Math.round(amt * 100), diff = cents - want;
   return { paid: cents / 100, diff: diff / 100, ok: about ? Math.abs(diff) <= Math.max(100, want / 100) : diff === 0, about };
+}
+/* ---------- the right money (owner, 23 Dec 2026): a payment form that stayed in dollars saves pounds as dollars ---------- */
+// what payments of a kind usually come to, in dollars: by who was paid, by the reason, and all day wages together
+const WAGE_RE = /\b(dai?ly|day ?work|helpers?|masons?|labou?r(?:ers?)?|wages?|over ?time|porters?|carpenters?|painters?|steel ?fixers?|casuals?)\b/i;
+const payKey = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const WAGE_BATCH = 'BW'; // saved together on the daily wages sheet: a day's wage, whatever the work is called
+const isWage = e => !e.worker && (String(e.batch || '').startsWith(`${WAGE_BATCH}-`) || WAGE_RE.test(e.reason || ''));
+const middle = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+function moneyHabits(past, rate) {
+  const who = new Map(), why = new Map(), wage = [], add = (m, k, x) => { if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(x); } };
+  past.forEach(p => {
+    const usd = toUsd(p.amount, p.cur, p.rate || rate);
+    if (p.deleted || !(usd > 0)) return;
+    const x = { usd, cur: p.cur, amount: p.amount };
+    add(who, payKey(p.paidTo), x); add(why, payKey(p.reason), x); if (isWage(p)) wage.push(x);
+  });
+  return { who, why, wage };
+}
+// is this payment in the wrong money? As typed it is far (20 times or more) from what such payments come to, while the same number
+// in the other money is ordinary. Null when nothing is odd; else the other money, and what was usual (like: how many, about how much)
+const HABIT_MIN = 3, FAR = 20, ORDINARY = 8, TINY_USD = 0.5; // less than half a dollar: hardly a payment
+function curDoubt(e, habits, rate) {
+  const other = e.cur === 'USD' ? 'SSP' : e.cur === 'SSP' ? 'USD' : '', r = e.rate || rate;
+  if (!other || !(e.amount > 0) || !(r > 0)) return null;
+  const typed = toUsd(e.amount, e.cur, r), swapped = other === 'USD' ? e.amount : e.amount / r, off = (a, b) => (a > b ? a / b : b / a);
+  // all day wages together speak first: they are many, so a few wrong ones cannot make wrong look ordinary
+  const groups = [[isWage(e) ? habits.wage : null, 'wage'], [habits.why.get(payKey(e.reason)), 'why'], [habits.who.get(payKey(e.paidTo)), 'who']].filter(([g]) => g && g.length >= HABIT_MIN);
+  for (const [g, by] of groups) {
+    const mid = middle(g.map(x => x.usd));
+    if (off(typed, mid) < FAR) return null; // ordinary for this reason or this person
+    if (off(swapped, mid) > ORDINARY) continue;
+    const same = g.filter(x => x.cur === other), usual = same.length * 2 > g.length ? middle(same.map(x => x.amount)) : null; // "usually" needs most of them
+    if (usual !== null || other === 'SSP') return { other, by, like: g.length, usual };
+  }
+  // no history to go by: day wages of thousands of dollars, or pounds worth less than half a dollar
+  if (e.cur === 'USD' && isWage(e) && e.amount >= 2000 && swapped >= TINY_USD) return { other, by: 'wage', like: 0, usual: null };
+  if (e.cur === 'SSP' && typed < TINY_USD) return { other, by: 'tiny', like: 0, usual: null };
+  return null;
+}
+// an amount in pounds typed without its zeros (35 for 35,000) → what was probably meant: the nearest to what is usual, else the
+// first worth a dollar; 0 when nothing fits
+function withZeros(amount, usual, rate) {
+  const all = [10, 100, 1000].map(k => amount * k), off = x => Math.abs(Math.log(x / usual));
+  return (usual > 0 ? all.sort((a, b) => off(a) - off(b))[0] : all.find(x => x / rate >= 1)) || 0;
 }
 // whole cents split over shares in proportion; the cents left over go to the largest remainders, so the parts always add up
 function splitCents(total, shares) {

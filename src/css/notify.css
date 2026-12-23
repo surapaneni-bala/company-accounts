@@ -1,0 +1,73 @@
+/* ---------- notifications, conversations, what everyone did (owner, 23 Dec 2026: "like how high end apps get") ---------- */
+/* a title, its detail, the last line small: used by every row here */
+.ntx { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; text-align: left; overflow-wrap: anywhere; }
+.ntx b { font-weight: 600; font-size: var(--t-body); line-height: 1.28; letter-spacing: -.012em; text-wrap: pretty; } .ntx > span { color: var(--muted); font-size: var(--t-sub); line-height: 1.36; }
+.ntile.quiet { background: var(--fill); color: var(--muted); }
+/* the bell */
+.chip.bell .dot-new { min-width: 11px; width: 11px; height: 11px; padding: 0; top: 0; right: 0; }
+.nlist { overflow: hidden; } .nrow { position: relative; display: flex; align-items: flex-start; }
+.nrow + .nrow::before { content: ""; position: absolute; top: 0; right: 0; left: 66px; height: 1px; background: var(--line); }
+.nmain { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: flex-start; padding: 14px 14px 13px; border: 0; background: none; text-align: left; cursor: pointer; transition: background .12s; }
+.nmain:hover { background: var(--fill); } .nmain:active { background: var(--fill-2); } .nmain:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.nmain small { display: flex; gap: 10px; margin-top: 5px; font-size: 14px; color: var(--muted); } .nmain small i { font-style: normal; font-weight: 600; color: var(--brand-2); } .nmain small time { font-variant-numeric: tabular-nums; }
+.nrow.info .ntx b { font-weight: 500; }
+.nmore { flex: none; width: 44px; height: 44px; margin: 4px 2px 0 -12px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--faint); cursor: pointer; } .nmore:hover, .nmore:focus-visible { background: var(--fill); color: var(--ink); } .nmore .ic { width: 20px; height: 20px; margin: 0; }
+.nset { flex: none; width: 44px; height: 44px; margin: -5px 4px -5px auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; } .nset:hover { background: var(--fill); } .nset .ic { width: 23px; height: 23px; margin: 0; }
+.nempty { display: grid; justify-items: center; gap: 4px; padding: 44px 20px 36px; text-align: center; } .nempty .ntile { width: 60px; height: 60px; border-radius: 50%; margin-bottom: 10px; } .nempty .ntile .ic { width: 28px; height: 28px; } .nempty b { font-size: 19px; font-weight: 600; } .nempty p { margin: 0; max-width: 30ch; color: var(--muted); font-size: var(--t-sub); text-wrap: balance; }
+.go-wait { min-height: 220px; display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--muted); } .go-wait p { margin: 0; }
+
+/* the banner that slides in from the top */
+.heads { position: fixed; inset: calc(8px + env(safe-area-inset-top)) 0 auto; z-index: 60; width: min(440px, calc(100% - 16px)); margin: 0 auto; padding: 0; border: 0; background: none; overflow: visible; color: var(--ink); touch-action: none; transition: opacity .24s, transform .26s var(--ease); }
+.heads button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 12px; border: 0; border-radius: 22px; background: color-mix(in srgb, var(--card) 96%, transparent); backdrop-filter: blur(24px) saturate(1.5); -webkit-backdrop-filter: blur(24px) saturate(1.5); box-shadow: var(--lift); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.heads .ntx b { font-size: 16px; } .heads .ntx > span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.heads.bye { opacity: 0; transform: translateY(-120%) !important; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .heads { animation: heads .42s var(--spring); } @keyframes heads { from { transform: translateY(-130%); } } }
+@media (prefers-reduced-motion: reduce) { .heads { transition: none; } }
+
+/* asks once to turn notifications on */
+.nask { display: grid !important; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 16px !important; } .nask-b { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+
+/* settings: a switch like the phone's own */
+.sw { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 99px; background: #8B90A8; cursor: pointer; transition: background .2s; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(20,23,44,.24); transition: transform .28s var(--spring); }
+.sw:checked { background: var(--brand); } .sw:checked::after { transform: translateX(20px); } .sw:disabled { opacity: .4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .sw, .sw::after { transition: none; } }
+.sw-row { display: flex; align-items: center; gap: 12px; cursor: pointer; } .sw-row > .main { display: block; } .sw-row.off { cursor: default; } .sw-row .s, .sw-row .t { white-space: normal; }
+.nstate { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; margin: 6px 0 4px; } .nstate .ntile { width: 52px; height: 52px; border-radius: 16px; } .nstate .ntile .ic { width: 26px; height: 26px; } .nstate .ntx b { font-size: 19px; } .nstate .btn { grid-column: 1 / -1; }
+
+/* messages: who, the last words, when */
+.row.talk > .main { display: block; grid-column: 2 / -1; } .talk .t { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 8px; } .talk .tt { flex: 1; min-width: 0; } .talk time { flex: none; color: var(--muted); font-size: var(--t-foot); font-weight: 400; }
+.talk .s { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; } .talk.turn .s { color: var(--ink); } .talk small { display: block; margin-top: 5px; color: var(--muted); font-size: var(--t-foot); overflow-wrap: anywhere; } .talk small:empty { display: none; } .talk small .tag { margin-right: 6px; }
+
+/* one conversation: grouped by day, mine on the right in navy, the box to write in stays at the bottom */
+.chat { min-height: 34vh; } .msgs { display: flex; flex-direction: column; gap: 10px; padding: 0 0 14px; }
+.chat-day, .chat-line { align-self: center; margin: 12px 0 2px; font-size: var(--t-foot); font-weight: 500; color: var(--muted); text-align: center; } .chat-line { margin: 4px 0; font-weight: 400; }
+.msg { max-width: min(82%, 480px); align-self: flex-start; } .msg p { margin: 0; padding: 10px 14px; border-radius: 20px 20px 20px 6px; background: var(--fill); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.36; } .msg small { display: block; margin: 4px 6px 0; color: var(--muted); font-size: var(--t-cap); font-variant-numeric: tabular-nums; }
+.msg.me { align-self: flex-end; } .msg.me p { border-radius: 20px 20px 6px 20px; background: var(--brand); color: #fff; } .msg.me small { text-align: right; } .msg.more { margin-bottom: -6px; } .msg.more p { border-radius: 20px; }
+.clinks { display: grid; gap: 8px; margin: 2px 0 6px; }
+.clink { width: 100%; display: flex; align-items: center; gap: 11px; padding: 9px 12px 9px 9px; border: 0; border-radius: 16px; background: var(--field); color: inherit; font: inherit; text-align: left; } button.clink { cursor: pointer; } button.clink:hover { background: var(--fill); } button.clink:active { background: var(--fill-2); }
+.clink .ntile { width: 36px; height: 36px; border-radius: 11px; } .clink .ntile .ic { width: 19px; height: 19px; } .clink .ntx b { font-size: 16px; } .clink .ntx > span { font-size: 14px; }
+.say-box { display: grid; gap: 8px; z-index: 3; } .say-box .btn { width: auto; justify-self: center; } .say-box .err:empty { display: none; } .say-box .err { margin: 0; }
+.say-in { display: flex; align-items: flex-end; gap: 8px; } .say-in textarea { flex: 1; min-height: 46px; max-height: 150px; padding: 11px 17px; border: 1.5px solid var(--edge); border-radius: 23px; background: var(--card); color: var(--ink); font: inherit; line-height: 1.32; resize: none; } .say-in textarea:focus { border-color: var(--brand-2); box-shadow: 0 0 0 3.5px rgba(74,91,224,.16); outline: none; }
+.say-go { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--brand); color: #fff; cursor: pointer; transition: transform .18s var(--ease), opacity .15s; } .say-go .ic { width: 21px; height: 21px; margin: 0; } .say-go:active { transform: scale(.93); } .say-in textarea:placeholder-shown + .say-go { background: var(--fill); color: var(--muted); }
+
+/* what to fix, ticked off one by one */
+.fix { margin: 2px 0 12px; padding: 16px; border-radius: 20px; background: var(--field); } .fix-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; } .fix-h b { font-size: 18px; font-weight: 600; letter-spacing: -.016em; } .fix-h span { color: var(--muted); font-size: var(--t-sub); font-variant-numeric: tabular-nums; }
+.fix-bar { height: 6px; margin: 10px 0 6px; border-radius: 9px; background: var(--fill-2); overflow: hidden; } .fix-bar i { display: block; height: 100%; border-radius: 9px; background: var(--brand); transform-origin: left; }
+.fix ul { list-style: none; margin: 0; padding: 0; } .fix li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding: 12px 0; } .fix li + li { border-top: 1px solid var(--line); } .fix li:last-child { padding-bottom: 0; } .fix > p { margin: 14px 0 0; font-size: var(--t-sub); color: var(--ink-2); }
+.fix-t { width: 24px; height: 24px; margin-top: 6px; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 1.8px var(--faint); } .fix-t .ic { width: 15px; height: 15px; margin: 0; stroke-width: 2.6; } .fix li.done .fix-t { background: var(--brand); color: #fff; box-shadow: none; } .fix li.sent .fix-t { background: var(--warn-soft); color: var(--warn); box-shadow: none; } .fix li.refused .fix-t { box-shadow: inset 0 0 0 1.8px var(--out); }
+.fix .clink { padding: 0; background: none; border-radius: 8px; } .fix .clink .ntile { display: none; } .fix li.done .ntx b { font-weight: 500; color: var(--muted); } .fix li small { color: var(--muted); font-size: 14px; } .fix li.refused small { color: var(--out); } .fix li.sent small { color: var(--warn); }
+.fixact { margin-top: 9px; } .fixact .btn { width: auto; }
+
+/* asking: what is linked, and what can be */
+.link-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; } .chip-x { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 40px; padding: 7px 8px 7px 12px; border: 0; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font: inherit; font-size: 14px; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; } .chip-x .ic { flex: none; width: 17px; height: 17px; margin: 0; } .chip-x b { flex: none; width: 24px; height: 24px; display: grid; place-items: center; font-weight: 500; font-size: 19px; }
+.row.link-pick.on { background: var(--brand-soft); } .row.link-pick.on .ntile { background: var(--brand); color: #fff; }
+
+/* what everyone did: one line of time, the face once for what one person did in a row */
+.tline { position: relative; } .tline::before { content: ""; position: absolute; top: 24px; bottom: 26px; left: 19px; width: 2px; border-radius: 2px; background: var(--line); }
+.deed { position: relative; width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; } button.deed { cursor: pointer; } button.deed:hover .ntx > span, button.deed:focus-visible .ntx > span { color: var(--brand-2); }
+.deed .ava { box-shadow: 0 0 0 4px var(--card); } .deed-dot { flex: none; width: 40px; height: 22px; display: grid; place-items: center; } .deed-dot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--edge); box-shadow: 0 0 0 4px var(--card); }
+.deed.warn .deed-dot::before { background: var(--warn); } .deed.warn .ava { background: var(--warn-soft); color: var(--warn); }
+.deed .ntx { gap: 2px; padding-top: 1px; } .deed .ntx > span { color: var(--ink); font-size: 16px; line-height: 1.36; text-wrap: pretty; } .deed small { color: var(--muted); font-size: 14px; line-height: 1.4; } .deed.warn small { color: var(--warn); }
+.deed time { flex: none; margin-top: 3px; color: var(--muted); font-size: var(--t-foot); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 340px) { .deed { flex-wrap: wrap; } .deed time { margin: 0 0 0 52px; } .deed .ntx { flex-basis: calc(100% - 52px); } .sw-row .ntile { display: none; } }

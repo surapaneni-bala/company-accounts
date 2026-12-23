@@ -16,7 +16,7 @@ function bankText(list) {
   return `${S.company || 'Company'} — bank details\n\nPlease pay by bank transfer to:\n\n${groups.map(g => block(g.list)).join('\n\n')}`;
 }
 const waLink = text => `https://wa.me/?text=${encodeURIComponent(text)}`;
-const shareButtons = (text, act, id) => `<div class="two" style="margin-top:12px"><button class="btn in" data-act="${act}" data-id="${esc(id)}">📋 Copy</button>
+const shareButtons = (text, act, id) => `<div class="two" style="margin-top:12px"><button class="btn primary" data-act="${act}" data-id="${esc(id)}">📋 Copy</button>
   <a class="btn ghost" href="${esc(waLink(text))}" target="_blank" rel="noopener">💬 Send on WhatsApp</a></div>
   ${navigator.share ? `<button class="btn ghost" data-act="${act}" data-id="${esc(id)}" data-share="1" style="margin-top:10px">📤 Share another way</button>` : ''}`;
 
@@ -24,7 +24,7 @@ function banksSheet() {
   const list = bankList();
   openSheet(`${head('Company bank details', 'in')}
     <p class="hint">For anyone paying the company. Tap an account to copy it or send it on WhatsApp.</p>
-    ${can('settings') ? '<button class="btn in" data-act="addBank" style="margin-bottom:14px">＋ Add a bank account 🔒</button>' : ''}
+    ${can('settings') ? '<button class="btn primary" data-act="addBank" style="margin-bottom:14px">＋ Add a bank account 🔒</button>' : ''}
     ${list.length ? `<div class="card list inset">${list.map(b => `<button class="row in" data-act="openBank" data-id="${esc(b.id)}"><span class="dot">🏦</span>
       <span class="main"><span class="t"><span class="tt">${esc(b.bank)}</span>${b.cur ? `<i class="tag">${esc(b.cur)}</i>` : ''}</span><span class="s">${esc([b.accName, b.number].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>
       ${list.length > 1 ? `<h3 class="subh">All ${list.length} accounts together</h3>${shareButtons(bankText(list), 'copyBank', 'all')}` : ''}`
@@ -44,7 +44,7 @@ async function copyBank(btn) {
   const text = bankText(btn.dataset.id === 'all' ? bankList() : [bankOf(btn.dataset.id)].filter(Boolean));
   if (btn.dataset.share) return navigator.share({ text }).catch(() => {});
   try { await navigator.clipboard.writeText(text); toast('Bank details copied ✓ Paste them in WhatsApp, SMS or email'); }
-  catch { prompt('Copy the bank details:', text); } // no clipboard here: the text is selected to copy by hand
+  catch { askText('Copy the bank details', text, 'Done'); } // no clipboard here: the text is selected to copy by hand
 }
 
 const CUR_SUGGEST = ['USD', 'SSP', 'UGX', 'KES', 'EUR'];
@@ -61,7 +61,7 @@ function bankForm(old) {
       ${textField('swift', 'SWIFT code', 'For payments from abroad', d.swift, false)}
       ${textField('note', 'Anything else', 'e.g. IBAN, sort code, mobile money number', d.note, false)}
       <p class="err"></p>
-      <button class="btn in">${old ? 'Save changes' : 'Add bank account'}</button>
+      <button class="btn primary">${old ? 'Save changes' : 'Add bank account'}</button>
     </form>`);
 }
 function saveBank(f) {
@@ -87,7 +87,7 @@ function saveBank(f) {
 async function deleteBank(id) {
   const b = bankOf(id);
   if (!b || !await unlock('Enter the password to delete this bank account.')) return;
-  const by = confirmBy(`Delete ${b.bank} (${b.cur}) from the company bank details?`);
+  const by = await confirmBy(`Delete ${b.bank} (${b.cur}) from the company bank details?`);
   if (!by) return;
   update({ banks: S.banks.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Bank account: ${b.bank} (${b.cur})`]], by) });
   toast('Deleted ✓'); closeAll(); banksSheet();

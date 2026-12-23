@@ -7,8 +7,8 @@ const path = require('path');
 const vm = require('vm');
 
 const ctx = vm.createContext({ TextEncoder });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/calc.js'), 'utf8') + '\n;this.api = { payDays, workerLedger, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally };', ctx);
-const { payDays, workerLedger, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally } = ctx.api;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/calc.js'), 'utf8') + '\n;this.api = { payDays, workerLedger, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros };', ctx);
+const { payDays, workerLedger, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros } = ctx.api;
 const plain = x => JSON.parse(JSON.stringify(x));
 
 /* ---------- days on a 30-day month: joining and leaving days both count, day 31 counts as day 30 ---------- */
@@ -192,19 +192,29 @@ assert.deepStrictEqual(plain(spendByProject([{ order: toilets, project: 'P-1', s
 
 /* ---------- the same payment entered twice ---------- */
 const dpay = (id, at, amount, by, extra = {}) => ({ id, at: at + 'T10:00', amount, cur: 'USD', paidTo: 'Landlord', reason: 'Rent', by, ...extra });
-const doubles = plain(findDoubles([dpay('D1', '2026-10-15', 4200, 'Bala'), dpay('D2', '2026-10-15', 4200, 'Babu', { paidTo: 'Land rent', reason: 'Rent up to Jan' }),
-  dpay('D3', '2026-08-19', 100, 'Bala', { paidTo: 'Airport lounge', reason: 'Lounge' }), dpay('D4', '2026-08-19', 100, 'Bala', { paidTo: 'Airport', reason: 'Management fee' }),
-  dpay('D5', '2026-09-01', 300, 'Bala', { paidTo: 'Shop', reason: 'Nails' }), dpay('D6', '2026-09-01', 300, 'Bala', { paidTo: 'shop', reason: 'nails ' }),
-  dpay('D7', '2026-09-01', 100, 'Agnes', { worker: 'W-1' }), dpay('D8', '2026-09-01', 100, 'Bala', { worker: 'W-2' }),
-  dpay('D9', '2026-09-05', 50, 'Bala', { batch: 'B-1' }), dpay('D10', '2026-09-05', 50, 'Agnes', { batch: 'B-1' }),
-  dpay('D11', '2026-10-15', 4200, 'Babu', { cur: 'SSP' }), dpay('D12', '2026-10-25', 4200, 'Babu'), dpay('D13', '2026-10-16', 4200, 'Agnes', { deleted: 'x' }),
-  dpay('D14', '2026-09-10', 20, 'Store', { paidTo: 'Hardware', reason: 'Nails' }), dpay('D15', '2026-09-10', 20, 'Agnes', { paidTo: 'Taxi', reason: 'To the site' }),
-  dpay('D16', '2026-09-12', 75, 'bala ', { paidTo: 'Garage', reason: 'Tyre' }), dpay('D17', '2026-09-12', 75, 'Bala', { paidTo: 'garage', reason: 'Tyre repair' })])).map(d => d.key);
-assert.deepStrictEqual(doubles.sort(), ['D16|D17', 'D1|D2', 'D5|D6'], 'the rent typed by two people; one person twice to the same payee ("bala " is Bala); not two airport fees to different payees, nails and a taxi of the same $20, salaries, one bulk entry, another currency, ten days apart or a deleted one');
-assert.deepStrictEqual(plain(findDoubles([dpay('D1', '2026-10-15', 4200, 'Bala'), dpay('D2', '2026-10-15', 4200, 'Babu')], ['D1|D2'])), [], 'said not to be a double: not asked again');
+const doubles = plain(findDoubles([dpay('D1', '2026-10-15', 4200, 'Amina'), dpay('D2', '2026-10-15', 4200, 'Tomas', { paidTo: 'Land rent', reason: 'Rent up to Jan' }),
+  dpay('D3', '2026-08-19', 100, 'Amina', { paidTo: 'Airport lounge', reason: 'Lounge' }), dpay('D4', '2026-08-19', 100, 'Amina', { paidTo: 'Airport', reason: 'Management fee' }),
+  dpay('D5', '2026-09-01', 300, 'Amina', { paidTo: 'Shop', reason: 'Nails' }), dpay('D6', '2026-09-01', 300, 'Amina', { paidTo: 'shop', reason: 'nails ' }),
+  dpay('D7', '2026-09-01', 100, 'Rita', { worker: 'W-1' }), dpay('D8', '2026-09-01', 100, 'Amina', { worker: 'W-2' }),
+  dpay('D9', '2026-09-05', 50, 'Amina', { batch: 'B-1' }), dpay('D10', '2026-09-05', 50, 'Rita', { batch: 'B-1' }),
+  dpay('D11', '2026-10-15', 4200, 'Tomas', { cur: 'SSP' }), dpay('D12', '2026-10-25', 4200, 'Tomas'), dpay('D13', '2026-10-16', 4200, 'Rita', { deleted: 'x' }),
+  dpay('D14', '2026-09-10', 20, 'Store', { paidTo: 'Hardware', reason: 'Nails' }), dpay('D15', '2026-09-10', 20, 'Rita', { paidTo: 'Taxi', reason: 'To the site' }),
+  dpay('D16', '2026-09-12', 75, 'amina ', { paidTo: 'Garage', reason: 'Tyre' }), dpay('D17', '2026-09-12', 75, 'Amina', { paidTo: 'garage', reason: 'Tyre repair' })])).map(d => d.key);
+assert.deepStrictEqual(doubles.sort(), ['D16|D17', 'D1|D2', 'D5|D6'], 'the rent typed by two people; one person twice to the same payee ("amina " is Amina); not two airport fees to different payees, nails and a taxi of the same $20, salaries, one bulk entry, another currency, ten days apart or a deleted one');
+assert.deepStrictEqual(plain(findDoubles([dpay('D1', '2026-10-15', 4200, 'Amina'), dpay('D2', '2026-10-15', 4200, 'Tomas')], ['D1|D2'])), [], 'said not to be a double: not asked again');
 
 const many = Array.from({ length: 6000 }, (_, i) => dpay(`M${i}`, `2026-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, 10 + (i % 997), `P${i % 7}`, { paidTo: `Shop ${i % 50}`, reason: `Item ${i}` }));
 const t0 = Date.now(); findDoubles(many); assert.ok(Date.now() - t0 < 500, `6,000 payments are checked quickly (${Date.now() - t0} ms)`);
+
+/* ---------- the months an advance takes: $1,000 at $100 a month from a $200 wage ---------- */
+{
+  const p = plain(advancePlan('2026-12', 100000, 20000, 20000, 10000));
+  assert.deepStrictEqual([p.length, p[0], p[9]], [10, { month: '2026-12', off: 10000, gets: 10000, left: 90000 }, { month: '2027-09', off: 10000, gets: 10000, left: 0 }], 'ten months at half the salary, over the year end');
+  assert.deepStrictEqual(plain(advancePlan('2026-12', 25000, 20000, 20000, 10000)).map(x => [x.off, x.gets, x.left]), [[10000, 10000, 15000], [10000, 10000, 5000], [5000, 15000, 0]], 'the last one is smaller');
+  assert.deepStrictEqual(plain(advancePlan('2026-12', 50000, 20000, 20000, 0)).map(x => [x.off, x.gets, x.left]), [[20000, 0, 30000], [20000, 0, 10000], [10000, 10000, 0]], 'no plan: the whole salary goes to it');
+  assert.deepStrictEqual(plain(advancePlan('2026-12', 30000, 6000, 20000, 10000)).map(x => [x.off, x.gets]), [[6000, 0], [10000, 10000], [10000, 10000], [4000, 16000]], 'a short first month gives what it can');
+  assert.deepStrictEqual([plain(advancePlan('2026-12', 0, 20000, 20000, 0)).length, plain(advancePlan('2026-12', 100, 0, 0, 0)).pop().left], [0, 100], 'nothing owed: no months; no wage: never paid back');
+}
 
 /* ---------- an advance repaid a little each month (owner, 1 Nov 2026: "advance of 1000, I earn 200: cut 100 a month") ---------- */
 {
@@ -298,6 +308,64 @@ const t0 = Date.now(); findDoubles(many); assert.ok(Date.now() - t0 < 500, `6,00
   assert.deepStrictEqual(plain(tally(1000, 'USD', undefined, [p(2250000, 'SSP', 4500), p(500, 'USD')])), { paid: 1000, diff: 0, ok: true, about: true }, 'a dollar cost paid partly in SSP in Accounts: the SSP brought over at its own rate (owner, 3 Nov 2026)');
   assert.deepStrictEqual(plain(tally(1000, 'USD', undefined, [p(4500000, 'SSP', 4300)])), { paid: 1046.51, diff: 46.51, ok: false, about: true }, 'SSP at a rate 4.4 % off: shows the $46.51 difference, not hidden');
   assert.deepStrictEqual(plain(tally(100, 'USD', undefined, [])), { paid: 0, diff: -100, ok: false, about: false }, 'nothing linked');
+}
+
+/* ---------- spending in both moneys as one dollar figure (the chart on Accounts) ---------- */
+{
+  const usdAbout = vm.runInContext('usdAbout', ctx);
+  assert.strictEqual(usdAbout([{ amount: 100, cur: 'USD' }, { amount: 78000, cur: 'SSP', rate: 7800 }, { amount: 45000, cur: 'SSP', rate: 4500 }], 1), 120, 'each pound payment at its own rate, never added to dollars as it is');
+  assert.strictEqual(usdAbout([{ amount: 78000, cur: 'SSP' }], 7800), 10, 'no rate typed: the newest one');
+  assert.strictEqual(usdAbout([{ amount: 100, cur: 'USD' }, { amount: 78000, cur: 'SSP' }], 0), null, 'no rate at all: no figure, not a wrong one');
+  assert.strictEqual(usdAbout([], 0), 0);
+}
+{ // dollars or pounds? A payment typed in the wrong money is asked about; an ordinary one never is (owner, 23 Dec 2026)
+  const RATE = 7800, p = (paidTo, reason, cur, amount, x = {}) => ({ paidTo, reason, cur, amount, ...(cur === 'SSP' ? { rate: RATE } : {}), ...x });
+  const times = (n, ...a) => Array.from({ length: n }, () => p(...a));
+  const past = [...times(10, 'Sample Helper', 'Daily work helper', 'SSP', 35000), ...times(4, 'Sample Mason', 'Daily work mason', 'SSP', 70000), ...times(3, 'Sample Concrete', 'Ready mix concrete', 'USD', 1600),
+    ...times(3, 'Sample Network', 'Internet', 'USD', 100), ...times(3, 'Sample Water', 'Water tanker', 'SSP', 390000)];
+  const h = moneyHabits(past, RATE), told = d => d && [d.other, d.by, d.usual], ask = (...a) => told(curDoubt(p(...a), h, RATE));
+
+  // caught
+  assert.deepStrictEqual(ask('Sample Helper', 'Daily work helper', 'USD', 45000), ['SSP', 'wage', 35000], 'a day wage saved in dollars: pounds, and what a day usually costs');
+  assert.deepStrictEqual(ask('Somebody New', 'Salary and overtime', 'USD', 45000), ['SSP', 'wage', 35000], 'a name and a reason never seen: all day wages together still tell');
+  assert.deepStrictEqual(ask('Sample Water', 'Two trips', 'USD', 390000), ['SSP', 'who', 390000], 'someone always paid in pounds, now in dollars');
+  assert.deepStrictEqual(ask('Sample Network', 'December', 'SSP', 100), ['USD', 'who', 100], 'someone always paid in dollars, now in pounds');
+  assert.deepStrictEqual(ask('A new shop', 'Internet', 'SSP', 120), ['USD', 'why', 100], 'the reason tells when the name is new');
+  assert.deepStrictEqual(ask('Sample Concrete', 'Ready mix concrete', 'SSP', 1700), ['USD', 'why', 1600], 'far too little in the money typed, ordinary in the other');
+  assert.deepStrictEqual(ask('Sample Helper ', 'DAILY  work, helper', 'USD', 35000), ['SSP', 'wage', 35000], 'capitals, commas and spaces make no difference');
+  assert.deepStrictEqual(ask('Sample Helper', 'Daily work helper', 'SSP', 35), ['USD', 'tiny', null], 'a wage typed without its zeros: too small, not "usually in dollars" — nobody was ever paid a wage in dollars');
+  const poisoned = moneyHabits([...past, ...times(8, 'Sample Helper', 'Salary and overtime', 'USD', 45000)], RATE);
+  assert.deepStrictEqual(told(curDoubt(p('Sample Helper', 'Salary and overtime', 'USD', 45000), poisoned, RATE)), ['SSP', 'wage', 35000], 'eight wrong ones already in the books do not make the ninth look right');
+  assert.deepStrictEqual(told(curDoubt(p('Sample Helper', 'Daily work helper', 'SSP', 35), poisoned, RATE)), ['USD', 'tiny', null], 'nor make "about $45,000 a day" what is usual');
+
+  // ordinary: never asked about
+  [['Sample Concrete', 'Ready mix concrete', 'USD', 1600], ['Sample Concrete', 'Ready mix concrete', 'USD', 9600], ['Another plant', 'Concrete delivery', 'USD', 1600], ['A new shop', 'Paint', 'USD', 40], ['A new shop', 'Paint', 'SSP', 60000],
+    ['Sample Helper', 'Daily work helper', 'SSP', 45000], ['Sample Helper', 'Daily work helper', 'USD', 6], ['Sample Helper', 'Salary October', 'USD', 300], ['Sample Mason', 'Masons, whole floor', 'USD', 2500], ['Sample Network', 'Internet', 'USD', 600]]
+    .forEach(a => assert.strictEqual(ask(...a), null, `not questioned: ${a.join(', ')}`));
+  assert.strictEqual(curDoubt(p('Sample Clerk', 'Salary November 2026', 'USD', 400, { worker: 'W-1', pay: 'salary' }), h, RATE), null, 'an employee\'s salary in dollars');
+  assert.strictEqual(isWage(p('Sample Mason', 'Mason, November', 'USD', 4000, { worker: 'W-1' })), false, 'an employee on a monthly wage is not a day worker');
+  assert.deepStrictEqual([isWage(p('Sample Guard', 'Gate', 'SSP', 35000)), isWage(p('Sample Guard', 'Gate', 'SSP', 35000, { batch: 'BW-AAA-0001' })), isWage(p('Sample Shop', 'Nails', 'SSP', 35000, { batch: 'B-AAA-0001' }))], [false, true, false], 'whoever was paid on the daily wages sheet is a day worker, whatever the work is called; the bulk form is not that sheet');
+
+  // the first day: nothing to compare with, only what cannot be
+  const none = moneyHabits([], RATE), first = (...a) => told(curDoubt(p(...a), none, RATE));
+  assert.deepStrictEqual(first('Sample Helper', 'Daily work helper', 'USD', 45000), ['SSP', 'wage', null], 'a day wage of $45,000');
+  assert.deepStrictEqual(first('A new shop', 'Paint', 'SSP', 40), ['USD', 'tiny', null], 'pounds worth less than a cent');
+  assert.strictEqual(first('A new shop', 'Generator', 'USD', 45000), null, 'a large payment in dollars that is no wage: read back as large, not as wrong');
+
+  // no rate: pounds cannot be weighed against dollars, so nothing is asked and nothing breaks; a rate on the payment itself is enough
+  const noRate = moneyHabits(past.map(({ rate, ...x }) => x), 0);
+  assert.deepStrictEqual([noRate.wage.length, noRate.who.get('sample concrete').length], [0, 3], 'without a rate only the dollar payments count');
+  assert.strictEqual(curDoubt(p('Sample Helper', 'Daily work helper', 'USD', 45000), noRate, 0), null);
+  assert.strictEqual(curDoubt({ paidTo: 'Sample Network', reason: 'Internet', cur: 'SSP', amount: 100 }, noRate, 0), null);
+  assert.strictEqual(curDoubt(p('Sample Network', 'Internet', 'SSP', 100), noRate, 0).other, 'USD');
+  // half-typed or deleted: ignored
+  assert.strictEqual(curDoubt(p('Sample Helper', 'Daily work helper', '', 45000), h, RATE), null, 'no money chosen yet');
+  assert.strictEqual(curDoubt(p('Sample Helper', 'Daily work helper', 'USD', 0), h, RATE), null, 'no amount yet');
+  assert.strictEqual(moneyHabits(past.map(x => ({ ...x, deleted: 'x' })), RATE).wage.length, 0, 'deleted payments teach nothing');
+  assert.strictEqual(payKey('  Sample-Traders, LTD. '), 'sample traders ltd');
+
+  // zeros left out of an amount in pounds: what was probably meant
+  assert.deepStrictEqual([[35, 35000], [350, 35000], [3500, 35000], [7, 0], [35, 0], [350, 0], [2, 0]].map(([n, usual]) => withZeros(n, usual, RATE)), [35000, 35000, 35000, 0, 35000, 35000, 0], 'nearest to the usual; else the first worth a dollar; else nothing to offer');
 }
 
 console.log('Pay maths, words and PDF: all checks passed');

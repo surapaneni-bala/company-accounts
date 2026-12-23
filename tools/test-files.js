@@ -45,7 +45,29 @@ res = post({ token: m.token, since: 0, push: [
   ask('C-AG1-0008', { kind: 'W', target: 'W-AG1-0001', after: { clearedTo: '2026-09-30' } }),
   ask('C-AG1-0006', { action: 'pay' }),
 ] });
-assert.deepStrictEqual(res.refused.sort(), ['C-AG1-0002', 'C-AG1-0004', 'C-AG1-0006']);
+assert.deepStrictEqual(res.refused.sort(), ['C-AG1-0002', 'C-AG1-0004', 'C-AG1-0006', 'C-AG1-0008'], 'an office manager cannot ask to move "salary cleared up to": salary is paid with Pay salary (owner, 15 Nov 2026)');
+// the same for what was owed before the app; a request that leaves both as they are passes (an older app sends every box)
+const w1 = post({ token: m.token, since: 0, push: [] }).pull.find(p => p.id === 'W-AG1-0001').d;
+assert.deepStrictEqual(post({ token: m.token, since: 0, push: [
+  ask('C-AG1-0020', { kind: 'W', target: 'W-AG1-0001', after: { openingAmount: -200 } }),
+  ask('C-AG1-0021', { kind: 'W', target: 'W-AG1-0001', after: { phone: '0912', openingAmount: 0, ...(w1.clearedTo ? { clearedTo: w1.clearedTo } : {}) } }),
+] }).refused, ['C-AG1-0020'], 'nor "before the app"; an unchanged value is no change');
+// ...except to correct it in the 10 days after the employee was added, until the first salary is paid here (owner, 23 Dec 2026)
+const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10) + 'T09:00:00';
+assert.deepStrictEqual(post({ token: m.token, since: 0, push: [['W-AG1-0010', 2], ['W-AG1-0011', 12], ['W-AG1-0012', 2], ['W-AG1-0013', -30]].map(([id, n]) => worker(id, 12, m.me.id, { createdAt: daysAgo(n) }))
+  .concat([exp('E-AG1-0090', 13, m.me.id, { worker: 'W-AG1-0012', pay: 'salary', month: '2026-09' })]) }).refused, []);
+assert.deepStrictEqual(post({ token: m.token, since: 0, push: ['W-AG1-0010', 'W-AG1-0011', 'W-AG1-0012', 'W-AG1-0013'].map((t, i) => ask('C-AG1-003' + i, { kind: 'W', target: t, after: { clearedTo: '2026-09-30' } })) }).refused.sort(),
+  ['C-AG1-0031', 'C-AG1-0032', 'C-AG1-0033'], 'open for 10 days only; not after a salary, nor with a made-up date');
+
+// approved: the admin's app keeps what the entry said until then beside the request (was, for Undo). The sheet stores it and gives it
+// back to admins; an office manager gets it only with her own request on an entry she sees anyway, with nothing in it but the boxes she asked about
+{
+  const c = post({ token: owner, since: 0, push: [] }).pull.find(p => p.id === 'C-AG1-0005').d, u = Date.now();
+  assert.deepStrictEqual(post({ token: owner, since: 0, push: [{ id: 'C-AG1-0005', k: 'C', u, d: { ...c, status: 'approved', decidedBy: 'Owner', decidedAt: '2026-10-16T09:00:00', was: { status: 'active', left: '' } } }] }).refused, []);
+  const back = t => (post({ token: t, since: 0, push: [] }).pull.find(p => p.id === 'C-AG1-0005') || { d: {} }).d.was;
+  assert.deepStrictEqual([back(owner), back(m.token), back(s.token)], [{ status: 'active', left: '' }, { status: 'active', left: '' }, undefined], 'kept as sent; never to a store keeper');
+  assert.deepStrictEqual(post({ token: m.token, since: 0, push: [ask('C-AG1-0005', { kind: 'W', target: 'W-AG1-0001', after: c.after, was: { status: 'left' } })] }).refused, ['C-AG1-0005'], 'an office manager cannot write one');
+}
 
 /* ---------- days not worked: one dated record per day, by admins and the office manager ---------- */
 const absent = (id, u, uid, extra = {}) => ({ id, k: 'A', u, d: { id, worker: 'W-AG1-0001', date: '2026-09-03', note: 'Sick', uid, ...extra } });

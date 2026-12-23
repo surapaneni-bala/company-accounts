@@ -37,18 +37,18 @@ function viewStaff() {
     ${gone.length ? `<details class="gone"><summary>Left the company (${gone.length})</summary><div class="card list">${gone.map(workerRow).join('')}</div></details>` : ''}`;
 }
 function workerRow(w) {
-  const l = ledgerOf(w), photo = latestFile(w.id, 'profile');
-  return `<button class="row" data-act="openWorker" data-id="${esc(w.id)}">
+  const l = toPay(w), photo = latestFile(w.id, 'profile');
+  return `<button class="row who" data-act="openWorker" data-id="${esc(w.id)}">
     <span class="dot avatar" ${photo ? `data-photo="${esc(photo.id)}"` : ''}>${photo && thumbs.has(photo.id) ? avatarImg(photo, thumbs.get(photo.id)) : esc(initials(w.name))}</span>
     <span class="main"><span class="t"><span class="tt">${esc(w.name)}</span>${waitingFor(w.id).length ? '<i class="tag warn">Waiting</i>' : ''}</span>
-    <span class="s">${esc([w.job, `${money(w.wage, w.cur)} a month`].filter(Boolean).join(' · '))}</span></span>
-    <span class="amt${l.balance < 0 ? ' neg' : ''}">${money(l.balance, l.cur)}<small>${owedLabel(l)}</small></span></button>`;
+    <span class="s">${esc([w.job, `${money(w.wage, w.cur)} a month`].filter(Boolean).join(' · '))}</span>${l.adv ? `<span class="s adv-s">Advance: ${esc(money(l.adv.debt, w.cur))} left</span>` : ''}</span>
+    <span class="amt${l.amount < 0 ? ' neg' : ''}">${money(l.amount, w.cur)}<small>${l.label}</small></span></button>`;
 }
 
 function workerDetail(id) {
   const w = workerOf(id);
   if (!w || w.deleted) return false;
-  const l = ledgerOf(w), left = w.status === 'left';
+  const l = ledgerOf(w), left = w.status === 'left', next = toPay(w);
   const pays = live(S.expenses).filter(e => e.worker === id).sort((a, b) => byAt(b, a));
   const facts = [['Job', w.job], ['Phone', w.phone], ['Monthly wage', money(w.wage, w.cur)], ['Started', fmtDate(w.start)], ['Salary cleared up to', w.clearedTo && fmtDate(w.clearedTo)], ['Left on', w.left && fmtDate(w.left)],
     ['ID number', w.idNo], ['Before the app', w.openingAmount ? beforeText(w.openingAmount, w.cur) : '']];
@@ -59,63 +59,100 @@ function workerDetail(id) {
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   openSheet(`${head(w.name, '', w.id)}
     <div class="wtop"><button type="button" class="wphoto" id="wPhoto" data-act="profilePhoto" data-id="${esc(id)}" aria-label="${photo ? 'Move or change' : 'Add'} the profile photo">${esc(initials(w.name))}</button>
-      <div><div class="dbig ${l.balance < 0 ? 'out' : ''}" style="margin:0">${money(l.balance, l.cur)}</div><small class="muted">${l.balance >= 0 ? `still to pay ${esc(w.name)}` : 'paid more than earned so far'}${left ? ' · has left' : ''}</small></div></div>
+      <div><div class="dbig ${next.amount < 0 ? 'out' : ''}" style="margin:0">${money(next.amount, l.cur)}</div><small class="muted">${next.adv ? next.long : l.balance >= 0 ? `still to pay ${esc(w.name)}` : 'paid more than earned so far'}${left ? ' · has left' : ''}</small></div></div>
     ${waitingNote(id)}
-    ${left ? '' : advanceNote(w)}
     ${approvedAdvances(id).map(c => `<div class="banner new"><span>✅ Advance of ${money(+c.after.amount, c.after.cur)} approved by ${esc(c.decidedBy)}.</span><button class="btn small" data-act="payWorker" data-pay="advance" data-id="${esc(id)}" data-approval="${esc(c.id)}">Give it</button></div>`).join('')}
-    <div class="two">${left
+    <div class="w-acts">${left
       ? `<button class="btn out" data-act="settle" data-id="${esc(id)}">${l.balance > 0.004 ? '💵 Pay final settlement' : '📑 Final settlement statement'}</button>`
-      : `<button class="btn out" data-act="payWorker" data-pay="salary" data-id="${esc(id)}">💵 Pay salary</button><button class="btn ghost" data-act="payWorker" data-pay="advance" data-id="${esc(id)}">➖ Advance</button>`}<button class="btn ghost" data-act="workerStatement" data-id="${esc(id)}">📄 Statement</button></div>
-    <dl class="facts" style="margin-top:16px">${facts.filter(f => f[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
-    <div class="two">${canChange() ? `<button class="btn ghost" data-act="editWorker" data-id="${esc(id)}">✏️ Edit 🔒</button>` : ''}${left || !canChange() ? '' : `<button class="btn danger" data-act="markLeft" data-id="${esc(id)}">🚪 Has left 🔒</button>`}</div>
-    <div class="two" style="margin-top:10px"><button type="button" class="btn ghost" data-act="profilePhoto" data-id="${esc(id)}">🙂 ${photo ? 'Adjust profile photo' : 'Add profile photo'}</button>${idPhoto ? `<button class="btn ghost" data-act="showFile" data-id="${esc(idPhoto.id)}">🪪 ID photo</button>` : attachButton(id, '🪪 Add ID photo', 'idphoto')}</div>
-    <h3 class="subh">Wage by month</h3>
-    <div class="card list inset">${[...l.months].reverse().slice(0, 12).map(m => `<div class="mrow"><span>${monthName(m.month)}</span><span class="muted">${m.days} days${m.daysOff ? ` − ${m.daysOff} not worked` : ''}</span><b>${money(m.earned, l.cur)}</b></div>`).join('') || '<p class="muted pad">Starts on ' + esc(fmtDate(w.start)) + '.</p>'}</div>
-    <p class="muted">Earned ${money(l.earned, l.cur)}${l.opening > 0 ? ` + ${money(l.opening, l.cur)} owed from before the app` : l.opening < 0 ? ` − ${money(-l.opening, l.cur)} paid before the app` : ''} − paid ${money(l.paid, l.cur)} = ${money(l.balance, l.cur)}.${l.unconverted.length ? ` ⚠️ ${l.unconverted.length} payment(s) in another currency without a rate are not counted.` : ''}</p>
-    <h3 class="subh">Days not worked (${absencesOf(id).length})</h3>
+      : `<button class="btn out" data-act="payWorker" data-pay="salary" data-id="${esc(id)}">💵 Pay salary</button><button class="btn ghost" data-act="payWorker" data-pay="advance" data-id="${esc(id)}">Give an advance</button>`}<button class="btn ghost" data-act="workerStatement" data-id="${esc(id)}">📄 Statement</button></div>
+    ${next.adv ? advanceCard(w, next.adv) : ''}
+    <div class="sec-head"><h3 class="subh">Details</h3>${canChange() ? `<button class="btn small ghost" data-act="editWorker" data-id="${esc(id)}">✏️ Edit 🔒</button>` : ''}</div>
+    <dl class="facts">${facts.filter(f => f[1]).map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>
+    <div class="sec-head"><h3 class="subh">Payments (${pays.length})</h3></div>
+    ${pays.length ? `<div class="card list inset">${pays.slice(0, 5).map(x => itemRow(x, 'E', true)).join('')}</div>${pays.length > 5 ? `<details class="more"><summary>${pays.length - 5} older</summary><div class="card list inset">${pays.slice(5).map(x => itemRow(x, 'E', true)).join('')}</div></details>` : ''}` : '<p class="muted">Nothing paid yet.</p>'}
+    <div class="sec-head"><h3 class="subh">Days not worked (${absencesOf(id).length})</h3>${left ? '' : `<button class="btn small ghost" data-act="addAbsence" data-id="${esc(id)}">＋ Add</button>`}</div>
     ${absencesOf(id).length ? `<div class="card list inset">${absencesOf(id).slice(0, 40).map(a => `<button class="row" data-act="openAbsence" data-id="${esc(a.id)}"><span class="dot">📅</span><span class="main"><span class="t"><span class="tt">${esc(fmtDay(a.date))}</span>${waitingFor(a.id).length ? '<i class="tag warn">Delete asked</i>' : ''}</span><span class="s">${esc([a.note, a.by && 'recorded by ' + a.by].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : '<p class="muted">None recorded.</p>'}
-    ${left ? '' : `<button class="btn ghost" data-act="addAbsence" data-id="${esc(id)}" style="margin-top:10px">📅 Record days not worked</button>`}
+    <details class="more"><summary>Wage by month</summary>
+    <div class="card list inset">${[...l.months].reverse().slice(0, 12).map(m => `<div class="mrow"><span>${monthName(m.month)}</span><span class="muted">${m.days} days${m.daysOff ? ` − ${m.daysOff} not worked` : ''}</span><b>${money(m.earned, l.cur)}</b></div>`).join('') || '<p class="muted pad">Starts on ' + esc(fmtDate(w.start)) + '.</p>'}</div>
+    <p class="muted">Earned ${money(l.earned, l.cur)}${l.opening > 0 ? ` + ${money(l.opening, l.cur)} owed from before the app` : l.opening < 0 ? ` − ${money(-l.opening, l.cur)} paid before the app` : ''} − paid ${money(l.paid, l.cur)} = ${money(l.balance, l.cur)}.${next.adv && l.balance < 0 ? ' An advance counts as paid, so this stays below zero until it is paid back.' : ''}</p></details>
+    ${l.unconverted.length ? `<p class="note">⚠️ ${plural(l.unconverted.length, 'payment')} in another currency without a rate ${l.unconverted.length === 1 ? 'is' : 'are'} not counted.</p>` : ''}
     ${filesList(docs, 'Slips and statements')}
-    <h3 class="subh">Payments (${pays.length})</h3>
-    ${pays.length ? `<div class="card list inset">${pays.map(x => itemRow(x, 'E', true)).join('')}</div>` : '<p class="muted">Nothing paid yet.</p>'}
     ${filesBlock(id)}
-    ${can('delete') ? `<button class="btn danger" data-act="del" data-kind="W" data-id="${esc(id)}" style="margin-top:18px">🗑 Delete employee 🔒</button>`
-      : can('suggest') && !waitingFor(id).length ? `<button class="btn danger" data-act="askDelete" data-kind="W" data-id="${esc(id)}" style="margin-top:18px">🗑 Ask to delete employee 🔒</button>` : ''}`);
+    <div class="sec-head"><h3 class="subh">Photo, ID and leaving</h3></div>
+    <div class="w-more"><button type="button" class="btn ghost" data-act="profilePhoto" data-id="${esc(id)}">🙂 ${photo ? 'Adjust photo' : 'Add a photo'}</button>${idPhoto ? `<button class="btn ghost" data-act="showFile" data-id="${esc(idPhoto.id)}">🪪 ID photo</button>` : attachButton(id, '🪪 Add ID photo', 'idphoto')}
+    ${left || !canChange() ? '' : `<button class="btn ghost" data-act="markLeft" data-id="${esc(id)}">🚪 Has left 🔒</button>`}
+    ${can('delete') ? `<button class="btn danger" data-act="del" data-kind="W" data-id="${esc(id)}">🗑 Delete 🔒</button>`
+      : can('suggest') && !waitingFor(id).length ? `<button class="btn danger" data-act="askDelete" data-kind="W" data-id="${esc(id)}">🗑 Ask to delete 🔒</button>` : ''}</div>`);
   askInto('W', w);
   comeBack(() => workerDetail(id));
   if (photo) { $('#wPhoto').dataset.photo = photo.id; loadThumbs(); }
 }
 
-// An advance not yet repaid: how much, and how it comes back (all from the next salary, or a part each month)
-function advanceNote(w) {
-  const month = payMonth(w);
-  if (!month) return '';
-  const now = month === today().slice(0, 7), d = dueFor(w, month, '', now);
-  if (!d.debt) return '';
-  const n = d.repay && monthsToRepay(w, d.debt, d.repay);
-  return `<div class="note">💵 Advance to repay: <b>${money(d.debt, w.cur)}</b> — ${d.repay ? `${money(d.repay, w.cur)} comes off each salary, about ${n} more month${n === 1 ? '' : 's'}` : 'all of it comes off the next salary'}. ${now ? `At the end of ${monthName(month)} pay` : `To pay for ${monthName(month)}:`} <b>${money(d.pay, w.cur)}</b>.
-    ${can('edit') && latestAdvance(w.id) ? `<button class="link" data-act="repayForm" data-id="${esc(w.id)}">${d.repay ? 'Change' : 'Take it back a little each month instead'} 🔒</button>` : ''}</div>`;
+// Where an advance stands, in the wage's money: debt = still to pay back, of = what it was (the newest advances that make up what is
+// left: given), month and due = the next salary, before anything comes off it, plan = month by month until it is paid back (calc.js
+// advancePlan), done = that month's salary is paid already. extra and repay: an advance, or a plan, being typed. null: no advance.
+function advanceOf(w, extra = 0, repay = repayOf(w.id)) {
+  const m = w.status === 'left' ? '' : payMonth(w);
+  if (!m) return null;
+  const d = dueFor(w, m, '', m === today().slice(0, 7)), mine = live(S.expenses).filter(e => e.worker === w.id);
+  const done = !cents(d.pay) && mine.some(e => e.pay === 'salary' && e.month === m), debt = cents(done ? d.left : d.debt) + cents(extra);
+  if (debt <= 0) return null;
+  const month = done ? nextMonth(m) : m, due = done ? cents(w.wage) : cents(d.pay) + cents(d.back), given = [];
+  let of = cents(extra);
+  for (const e of mine.filter(x => x.pay === 'advance').sort(byAt).reverse()) { if (of >= debt) break; of += inWage(e, w.cur) || 0; given.push(e); }
+  return { month, done: done ? m : '', debt: debt / 100, of: Math.max(of, debt) / 100, given, due: due / 100, repay,
+    plan: advancePlan(month, debt, due, cents(w.wage), cents(repay)).map(x => ({ month: x.month, off: x.off / 100, gets: x.gets / 100, left: x.left / 100 })) };
+}
+// what to pay someone next. While an advance is being paid back: the month's salary less what comes off it (their plain balance would
+// read "minus hundreds", as an advance counts as paid)
+function toPay(w) {
+  const l = ledgerOf(w), adv = advanceOf(w);
+  if (!adv) return { amount: l.balance, label: owedLabel(l) };
+  return adv.done ? { amount: 0, label: `${monthName(adv.done).slice(0, 3)} paid`, long: `${monthName(adv.done)} is paid`, adv }
+    : { amount: adv.plan[0].gets, label: `for ${monthName(adv.month).slice(0, 3)}`, long: `to pay for ${monthName(adv.month)}`, adv };
+}
+// the plan in one or two sentences; stuck = they would get nothing for a while, or it never ends
+function planSays(a, w) {
+  const M = n => money(n, w.cur), n = a.plan.length, last = a.plan[n - 1], none = a.plan.filter(x => !x.gets).length;
+  if (last.left > 0) return { text: w.wage ? 'It would take more than 10 years. Take more off each month.' : 'Their wage is 0, so nothing can come off it.', stuck: true };
+  if (none > 1) return { text: `No salary until it is paid back, in ${monthName(last.month)}.${a.repay ? '' : ' Choose “A little each month” so they still get paid.'}`, stuck: true };
+  if (n === 1) return { text: `Paid back in full with the ${monthName(last.month)} salary.` };
+  return { text: `${a.repay ? `${M(Math.min(a.repay, w.wage))} comes off each month` : 'It comes off the next salaries'} until ${monthName(last.month)}: ${n} months. Then the full salary again.` };
+}
+// the next salary as a sum (salary − advance = they get), what follows, and every month for who wants to see it
+function planHtml(a, w) {
+  const M = n => esc(money(n, w.cur)), now = a.plan[0], says = planSays(a, w);
+  return `<div class="eq"><span><small>${monthName(a.month).split(' ')[0]} salary</small><b>${M(a.due)}</b></span><i>−</i><span><small>For advance</small><b>${M(now.off)}</b></span><i>=</i><span class="eq-get"><small>They get</small><b>${M(now.gets)}</b></span></div>
+    <p class="plan-says${says.stuck ? ' stuck' : ''}">${esc(says.text)}</p>
+    ${a.plan.length > 1 && !(a.plan[a.plan.length - 1].left > 0) ? `<details class="more"><summary>Month by month</summary><div class="card list inset plan-list"><div class="plan-r plan-h"><span>Month</span><span>Comes off</span><span>They get</span><span>Left</span></div>${a.plan.map(x => `<div class="plan-r"><span>${monthName(x.month).replace(/^(...)\S*/, '$1')}</span><span>${M(x.off)}</span><b>${M(x.gets)}</b><span>${M(x.left)}</span></div>`).join('')}</div></details>` : ''}`;
+}
+// on the employee's page: what is left, the next salary, when it ends, and the way to change it
+function advanceCard(w, a) {
+  const M = n => esc(money(n, w.cur)), back = a.of - a.debt;
+  return `<section class="card adv" aria-label="Advance"><div class="adv-h"><h3>Advance</h3>${can('edit') ? `<button class="btn small ghost" data-act="repayForm" data-id="${esc(w.id)}">Change</button>` : ''}</div>
+    <p class="adv-left"><b>${M(a.debt)}</b> left to pay back${cents(back) ? ` of ${M(a.of)}` : ''}</p>
+    ${cents(back) ? `<div class="adv-bar" role="img" aria-label="${M(back)} of ${M(a.of)} is paid back"><i style="width:${Math.max(2, Math.round(back / a.of * 100))}%"></i></div>` : ''}
+    ${planHtml(a, w)}
+    ${a.given.map(e => `<button class="ask-entry" data-act="open" data-kind="E" data-id="${esc(e.id)}"><span>Given ${esc(fmtDate(e.at.slice(0, 10)))}</span><b>${esc(money(e.amount, e.cur))}</b></button>`).join('')}</section>`;
 }
 async function repayForm(id) {
-  const w = workerOf(id), a = latestAdvance(id);
-  if (!w || !a || !await unlock('Enter the password to change how the advance is taken back.')) return;
-  const d = dueFor(w, payMonth(w));
-  openSheet(`${head('Advance taken back from salary', 'out', w.name)}
+  const w = workerOf(id), a = w && advanceOf(w);
+  if (!a || !await unlock('Enter the password to change how the advance is paid back.')) return;
+  openSheet(`${head('Paying back the advance', 'out', `${w.name} · ${money(a.debt, w.cur)} left`)}
     <form data-form="repay" data-id="${esc(id)}">
-      <p class="note">Still to repay: <b>${money(d.debt, w.cur)}</b>. Their wage: ${money(w.wage, w.cur)} a month.</p>
       ${repayField(w, repayOf(id))}
-      <p class="err"></p>
-      <button class="btn out">Save</button>
+      <div class="foot"><p class="err"></p><button class="btn out">Save</button></div>
     </form>`);
+  refreshBack($('#sheet form'));
 }
-// kept on their latest advance (an admin's change; it does not touch what was paid or signed)
+// kept on their latest advance, or on the employee when it was given before the app (it does not touch what was paid or signed)
 function saveRepay(f) {
   const w = workerOf(f.dataset.id), a = latestAdvance(f.dataset.id), repay = repayFrom(f);
-  if (!w || !a) return closeSheet();
+  if (!w) return closeSheet();
   if (repay === null) return formErr(f, 'repay', REPAY_ERR);
-  const by = myName() || S.lastBy || '';
-  update({ expenses: S.expenses.map(x => (x.id === a.id ? { ...x, repay, editedAt: stampSec(), editedBy: by } : x)),
-    log: logWith([['Edited', a.id, `${w.name}'s advance: ${repay ? `taken back at ${money(repay, w.cur)} a month` : 'all of it from the next salary'}`]], by) });
+  const by = myName() || S.lastBy || '', key = a ? 'expenses' : 'workers', target = a || w;
+  update({ [key]: S[key].map(x => (x.id === target.id ? { ...x, repay, editedAt: stampSec(), editedBy: by } : x)),
+    log: logWith([['Edited', target.id, `${w.name}'s advance: ${repay ? `taken back at ${money(repay, w.cur)} a month` : 'all of it from the next salary'}`]], by) });
   toast('Saved ✓');
   workerDetail(w.id);
 }
@@ -171,8 +208,7 @@ function workerForm(old) {
       ${curChips(d.cur, 'Wage is paid in')}
       ${amountField(d.wage, d.cur, 'wage', 'Monthly wage')}
       <label class="fld"><span>Started work on</span><input type="date" name="start" value="${esc(d.start)}" max="${today()}" required></label>
-      ${old ? `<label class="fld"><span>Salary cleared up to <em>(optional — wages before this day were paid outside the app)</em></span><input type="date" name="clearedTo" value="${esc(d.clearedTo || '')}"></label>
-      <label class="fld"><span>Before the app <em>(optional — owed to them, or put − for what was already paid)</em></span><input name="openingAmount" inputmode="decimal" value="${esc(d.openingAmount || '')}" placeholder="0" autocomplete="off"></label>` : `
+      ${old ? paidBefore(old) : `
       <div class="oldpay" hidden>
         <div class="fld"><span>Has their salary been paid?</span><div class="curseg roles">
           <label class="opt-month"><input type="radio" name="cleared" value="month" checked><span><b>Yes, up to the end of last month</b><small class="lm"></small></span></label>
@@ -190,6 +226,15 @@ function workerForm(old) {
       <button class="btn primary">${old ? saveLabel() : 'Add employee'}</button>
     </form>${datalists()}`);
   refreshOld($('#sheet form'));
+}
+// Where their salary starts to count (paid outside the app until then): an admin's to correct, and the office manager's to ask for in the
+// first days (plain.js paidTillOpen; the sheet has the same rule). Never a way to record a salary: that is Pay salary
+function paidBefore(w) {
+  const till = can('edit') ? '' : paidTillOpen(w);
+  if (!can('edit') && !till) return `<p class="note">Their salary counts from ${esc(fmtDate(w.clearedTo ? plusDays(w.clearedTo, 1) : w.start))}. Only an admin can change this.<br>Did you pay a salary? Tap <b>Pay salary</b> on ${esc(w.name)}'s page.</p>`;
+  return `<fieldset class="paid-before"><legend>Paid before the app</legend><p class="hint">Only for wages paid outside the app. To record a salary paid now, use <b>Pay salary</b>: changing these makes no payment.${till ? `<br>You can correct this until ${esc(fmtDate(till))}. After that only an admin can.` : ''}</p>
+      <label class="fld"><span>Salary cleared up to <em>(optional)</em></span><input type="date" name="clearedTo" value="${esc(w.clearedTo || '')}"></label>
+      <label class="fld"><span>Before the app <em>(optional — owed to them, or put − for what was already paid)</em></span><input name="openingAmount" inputmode="decimal" value="${esc(w.openingAmount || '')}" placeholder="0" autocomplete="off"></label></fieldset>`;
 }
 // Started on an old date: was the salary paid up to the end of last month, up to today, or only partly?
 function refreshOld(f) {
@@ -219,11 +264,15 @@ async function saveWorker(f) {
   if (!rec.job) return formErr(f, 'job', 'Type their job');
   if (wage === null) return formErr(f, 'wage', 'Type the monthly wage, like 300');
   if (!DATE_RE.test(rec.start) || rec.start > today()) return formErr(f, 'start', 'Pick the day they started');
-  if (old) {
-    rec.openingAmount = opening ? Math.round(Number(opening) * 100) / 100 : 0;
-    rec.clearedTo = DATE_RE.test(v.clearedTo || '') ? v.clearedTo : undefined;
-    if (!Number.isFinite(rec.openingAmount)) return formErr(f, 'openingAmount', 'Type a number, like 150 or −50');
-  } else {
+  if (old && f.elements.clearedTo) { // shown to an admin, and to the office manager in the first days (paidBefore)
+    if (!can('edit') && !paidTillOpen(old)) return formErr(f, 'clearedTo', 'Only an admin can change this now. Close the form and open it again for the rest.');
+    rec.openingAmount = opening ? Math.round(Number(opening) * 100) / 100 : old.openingAmount === undefined ? undefined : 0; // an empty box that was empty is no change
+    rec.clearedTo = DATE_RE.test(v.clearedTo || '') ? v.clearedTo : can('edit') ? undefined : ''; // '' travels with a request, undefined does not
+    if (opening && !Number.isFinite(rec.openingAmount)) return formErr(f, 'openingAmount', 'Type a number, like 150 or −50');
+    const was = ledgerOf(old).balance, now = ledgerOf({ ...old, ...rec }).balance;
+    if ((!sameVal('clearedTo', old.clearedTo, rec.clearedTo) || !sameVal('openingAmount', old.openingAmount, rec.openingAmount)) && cents(now) < cents(was)
+      && !await sure(`This marks ${money(Math.round((was - now) * 100) / 100, old.cur)} of ${old.name}'s salary as paid, with NO payment recorded in Accounts.\n\nIf the salary was paid now, press Cancel and use "Pay salary" instead.\n\nChange it anyway?`, 'Change it anyway', true)) return;
+  } else if (!old) {
     if (!f.elements.idphoto.files[0]) return formErr(f, 'idphoto', 'Add a photo of their national ID or passport');
     const choice = $('.oldpay', f).hidden ? '' : v.cleared;
     if (choice === 'month') rec.clearedTo = lastMonthEnd();
@@ -248,8 +297,8 @@ async function saveWorker(f) {
   update({ workers: [...S.workers, { id, ...rec, status: 'active', by, createdAt: stampSec() }], seq, lastBy: by,
     log: logWith([['Employee', id, `${rec.name} added · ${rec.job} · ${money(wage, rec.cur)} a month from ${fmtDate(rec.start)}${extra ? ' · ' + extra : ''}`]], by) });
   try { const file = f.elements.idphoto.files[0], p = file && await prepareFile(file); if (p) await keepFile({ for: id, type: 'idphoto', name: p.name, mime: p.mime }, p.data); }
-  catch (e) { alert(`${FILE_NAME.idphoto}: ${e.message}`); }
-  try { await keepProfile(f, id); } catch (e) { alert(`${FILE_NAME.profile}: ${e.message}`); }
+  catch (e) { await say(`${FILE_NAME.idphoto}: ${e.message}`); }
+  try { await keepProfile(f, id); } catch (e) { await say(`${FILE_NAME.profile}: ${e.message}`); }
   render(); workerDetail(id); toast(`${rec.name} added ✓`);
 }
 
@@ -404,7 +453,7 @@ function owedFor(w, month) {
 // given (0: all of it from the next salary, as before). The latest advance that says decides, for all they still owe; a new
 // advance starts with the plan already there, so an advance typed in a hurry never changes it by itself.
 const latestAdvance = id => live(S.expenses).filter(e => e.worker === id && e.pay === 'advance').sort(byAt).pop();
-const repayOf = id => { const a = live(S.expenses).filter(e => e.worker === id && e.pay === 'advance' && Number.isFinite(e.repay) && e.repay >= 0).sort(byAt).pop(); return a ? a.repay : 0; };
+const repayOf = id => { const a = live(S.expenses).filter(e => e.worker === id && e.pay === 'advance' && Number.isFinite(e.repay) && e.repay >= 0).sort(byAt).pop(); return (a || workerOf(id) || {}).repay || 0; }; // on the employee: an advance from before the app
 // the plan to keep on a new advance: what was typed, or 0 when the box was emptied while there was a plan (nothing when there never was)
 const planFields = (id, repay) => (repay || repayOf(id) ? { repay } : {});
 // a month's salary with the plan applied (calc.js salaryDue), in the wage's money: pay, debt (advance owed as the month starts),
@@ -417,31 +466,49 @@ function dueFor(w, month, skip = '', whole = false) {
   const repay = repayOf(w.id), d = salaryDue(owed(at), owed(dayBefore(`${month}-01`)), paidMonth, cents(repay));
   return { pay: d.pay / 100, debt: d.debt / 100, back: d.back / 100, left: d.left / 100, repay };
 }
-// "about 9 more months": what is owed at what comes off a month (never more than the wage can give)
-const monthsToRepay = (w, owed, repay) => Math.ceil(owed / Math.min(repay, w.wage || repay));
-// w = the employee (null: not chosen yet — the amount is then in their wage's money)
-const repayField = (w, val = '') => `<label class="fld"><span>Taken back from salary <em>(optional — how much a month, in ${!w ? "their wage's money" : w.cur === 'USD' ? 'US dollars' : w.cur}; empty: all of it from the next salary)</em></span>
-  <input name="repay" inputmode="decimal" placeholder="e.g. ${!w || w.cur === 'USD' ? 100 : 100000}" value="${esc(val || '')}" autocomplete="off">${w ? `<small class="muted repay-note">Their wage: ${money(w.wage, w.cur)} a month.</small>` : ''}</label>`;
-// the plan typed in a form: 0 for none, null when it is not a number
-const repayFrom = f => { const t = String(f.elements.repay ? f.elements.repay.value : '').trim(); if (!t) return 0; const n = parseAmount(t); return n && n > 0 ? n : null; };
-const REPAY_ERR = 'Type how much comes off each month, like 100 — or leave it empty';
-function payInfo(f) {
-  const w = workerOf(f.dataset.id), pay = f.dataset.pay;
-  if (pay === 'advance') {
-    const used = advancesUsd(live(S.expenses).filter(e => e.worker === w.id), today().slice(0, 7));
-    const amount = parseAmount(f.elements.amount.value), repay = repayFrom(f), same = formCur(f) === w.cur, owed = payMonth(w) ? dueFor(w, payMonth(w)).debt : 0;
-    const plan = amount && repay ? ` <b>${money(repay, w.cur)}</b> comes off each salary${same ? ` — about ${monthsToRepay(w, owed + amount, repay)} months${owed ? `, with the ${money(owed, w.cur)} already owed` : ''}` : ''}.` : '';
-    return `Advances given to ${esc(w.name)} this month: <b>${money(used, 'USD')}</b> of the ${money(ADVANCE_LIMIT_USD, 'USD')} limit.${plan}`;
-  }
-  const month = f.elements.month ? f.elements.month.value : '';
-  const l = owedFor(w, month), m = l.months.find(x => x.month === month), offs = month ? absencesOf(w.id, month) : [];
-  const worked = m ? `${monthName(month)}: ${m.days - m.daysOff} days worked of ${m.days}${offs.length ? ` (not worked: ${esc(dayList(offs))})` : ''} → <b>${money(m.earned, l.cur)}</b><br>` : '';
-  const d = month ? dueFor(w, month) : null;
-  if (!d || !d.debt) return `${worked}Still to pay ${esc(w.name)}${month ? ` up to the end of ${monthName(month)}` : ''}: <b>${money(l.balance, l.cur)}</b>`;
-  return `${worked}Advance still to repay: <b>${money(d.debt, l.cur)}</b> · ${d.repay
-    ? `<b>${money(d.back, l.cur)}</b> comes off now (${money(d.repay, l.cur)} a month) · ${money(d.left, l.cur)} left after`
-    : `all of it comes off now (to take it back a little each month, set it on ${esc(w.name)}'s page)`}<br>To pay for ${monthName(month)}: <b>${money(d.pay, l.cur)}</b>`;
+// an amount in the wage's money, whatever the payment itself is made in
+const wageIn = (name, cur, val, label) => `<label class="fld wage-fld"><span>${label}</span><span class="wage-in"><b>${cur === 'USD' ? '$' : esc(cur)}</b><input name="${name}" inputmode="decimal" placeholder="0" value="${val ? esc(plain(val)) : ''}" autocomplete="off"></span></label>`;
+// How an advance is paid back: all from the next salary, or a little each month; what that means shows underneath as it is typed.
+// w = the employee (null: not chosen yet)
+const repayField = (w, val = '') => `<div class="fld back"><span>How is it paid back?</span>
+  <div class="segs pair"><label><input type="radio" name="backHow" value="once" ${val ? '' : 'checked'}><span>From next salary</span></label><label><input type="radio" name="backHow" value="month" ${val ? 'checked' : ''}><span>A little each month</span></label></div>
+  <div class="back-m" ${val ? '' : 'hidden'}>${wageIn('repay', w ? w.cur : 'USD', val, 'Taken off each month')}</div><div class="back-plan"></div></div>`;
+// the plan typed in a form: 0 = all from the next salary, null when no amount is typed for each month
+const repayFrom = f => { if (!f.elements.backHow || f.elements.backHow.value !== 'month') return 0; const n = parseAmount(f.elements.repay.value); return n && n > 0 ? n : null; };
+const REPAY_ERR = 'Type how much comes off each month, like 100';
+// in the three forms that hold it: a new advance, a payment linked as one, and a change of the plan
+function refreshBack(f, t) {
+  const link = f.dataset.form === 'empAdvance', w = workerOf(link ? f.elements.worker.value : f.dataset.id), box = $('.back-m', f), month = f.elements.backHow.value === 'month';
+  box.hidden = !month;
+  if (month && t && t.name === 'backHow') f.elements.repay.focus();
+  if (w) $('.wage-in b', box).textContent = w.cur === 'USD' ? '$' : w.cur;
+  const r = link ? S.expenses.find(x => x.id === f.dataset.id) : f.dataset.form === 'pay' ? { cur: formCur(f), amount: parseAmount(f.elements.amount.value) || 0, rate: rateFrom(f, formCur(f)) } : null;
+  const extra = r && w ? (inWage(r, w.cur) || 0) / 100 : 0, repay = repayFrom(f), a = w && repay !== null && (extra || !r) && advanceOf(w, extra, repay);
+  $('.back-plan', f).innerHTML = a ? planHtml(a, w) : '';
 }
+// the salary of a month before anything comes off for an advance, and that advance
+const beforeBack = d => (cents(d.pay) + cents(d.back)) / 100;
+// what the form says will be paid, in the wage's money; null when nothing (or no rate) is typed
+function typedInWage(f, w) { const amount = parseAmount(f.elements.amount.value), c = amount === null ? null : inWage({ cur: formCur(f), amount, rate: rateFrom(f, formCur(f)) }, w.cur); return c === null ? null : c / 100; }
+function payInfo(f) {
+  const w = workerOf(f.dataset.id), pay = f.dataset.pay, M = n => esc(money(n, w.cur));
+  if (pay === 'advance') {
+    const used = advancesUsd(live(S.expenses).filter(e => e.worker === w.id), today().slice(0, 7)), old = advanceOf(w);
+    return `${old ? `${esc(w.name)} still has <b>${M(old.debt)}</b> to pay back from before.<br>` : ''}Given this month: <b>${money(used, 'USD')}</b>. Above ${money(ADVANCE_LIMIT_USD, 'USD')} a month an admin decides.`;
+  }
+  const month = f.elements.month ? f.elements.month.value : '', l = owedFor(w, month);
+  if (!month) return `Still to pay ${esc(w.name)}: <b>${M(l.balance)}</b>`;
+  const m = l.months.find(x => x.month === month) || { days: 0, daysOff: 0, earned: 0 }, offs = absencesOf(w.id, month), d = dueFor(w, month), due = beforeBack(d), typed = typedInWage(f, w);
+  const other = minus(due, m.earned), off = d.debt ? offNow(f, d) : 0, rest = minus(minus(due, off), typed === null ? minus(due, off) : typed);
+  const row = (t, v, sub = '', cls = '') => `<div class="${cls}"><dt>${t}${sub ? `<small>${sub}</small>` : ''}</dt><dd>${v}</dd></div>`;
+  return `<dl class="pay-sum">${row(`Salary for ${monthName(month)}`, M(m.earned), `${m.days - m.daysOff} of ${m.days} days${offs.length ? `, not worked: ${esc(dayList(offs))}` : ''}${month === today().slice(0, 7) ? ', up to today' : ''}`)}
+    ${cents(other) > 0 ? row('Earlier months still unpaid', `+ ${M(other)}`) : cents(other) < 0 ? row('Already paid', `− ${M(-other)}`) : ''}
+    ${d.debt ? row('For the advance', `− ${M(off)}`, `${M(minus(d.debt, off))} left after this`) : ''}
+    ${row('To pay', M(minus(due, off)), '', 'pay-tot')}
+    ${cents(rest) > 0 ? row('Still to pay after this', M(rest), '', 'pay-rest') : cents(rest) < 0 ? row('More than is due', M(-rest), 'It becomes an advance and comes off the next salary', 'pay-rest') : ''}</dl>`;
+}
+// what comes off for the advance now: what the box says, never more than is owed or than the salary gives
+const offNow = (f, d) => Math.min(d.debt, beforeBack(d), Math.max(0, parseAmount(f.elements.back.value) || 0));
 function payForm(id, pay, approval) {
   const w = workerOf(id), appr = approval && approvedAdvances(id).find(c => c.id === approval);
   const month = pay === 'salary' ? payMonth(w) : '';
@@ -453,7 +520,8 @@ function payForm(id, pay, approval) {
       ${pay === 'salary' ? `<label class="fld"><span>For the month of</span><select name="month">${monthsOf(w).map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${monthName(m)}</option>`).join('')}</select></label>
       <div class="fld"><span>Days not worked that month <em>(${money(Math.round(w.wage / 30 * 100) / 100, w.cur)} a day comes off)</em></span>
         <div class="addoff"><input type="date" name="offDate" min="${esc(w.start)}" max="${today()}" aria-label="Day not worked"><button type="button" class="btn small ghost" data-act="addOffHere">＋ Add this day</button></div></div>` : ''}
-      <p class="note payinfo"></p>
+      ${pay === 'salary' ? `<div class="back-now" hidden>${wageIn('back', w.cur, '', 'Take off for the advance this month')}<small class="back-hint muted"></small></div>` : ''}
+      <div class="note payinfo"></div>
       ${appr ? `<input type="hidden" name="cur" value="${esc(cur)}"><p class="muted">Approved by ${esc(appr.decidedBy)}: ${money(+appr.after.amount, cur)}</p>` : curChips(cur, 'Paid in')}
       ${amountField(suggested, cur)}
       ${rateField(cur)}
@@ -463,16 +531,25 @@ function payForm(id, pay, approval) {
       <p class="err"></p>
       <button class="btn out">Save, then sign the slip</button>
     </form>${datalists()}`);
-  const f = $('#sheet form');
-  $('.payinfo', f).innerHTML = payInfo(f);
+  refreshPay($('#sheet form'));
 }
 function refreshPay(f, t) {
-  $('.payinfo', f).innerHTML = payInfo(f);
-  if (t && (t.name === 'month' || t.name === 'offDate') && !f.dataset.typed) { // keep the suggested amount in step until they type their own
-    const w = workerOf(f.dataset.id);
-    f.elements.amount.value = dueFor(w, f.elements.month.value).pay || '';
-    refreshAmount(f.elements.amount);
+  const w = workerOf(f.dataset.id), by = t ? t.name : 'month';
+  if (f.dataset.pay === 'salary') {
+    const d = dueFor(w, f.elements.month.value), box = f.elements.back, amt = f.elements.amount;
+    $('.back-now', f).hidden = !d.debt;
+    $('.back-hint', f).textContent = d.debt ? `${d.repay ? `${money(d.repay, w.cur)} a month was agreed. ` : ''}Type 0 to take nothing off this month.` : '';
+    if (by === 'month' || by === 'offDate') box.value = d.back ? plain(d.back) : '';
+    if (by === 'back') delete f.dataset.typed;
+    if (by === 'amount') { const v = typedInWage(f, w); if (d.debt && v !== null && cents(v) > cents(minus(beforeBack(d), offNow(f, d)))) box.value = plain(Math.max(0, minus(beforeBack(d), v))) || '0'; } // paying more: less comes off
+    if (!f.dataset.typed && ['month', 'offDate', 'back', 'cur', 'rate'].includes(by)) { // the amount follows until they type their own, in the money it is paid in
+      const cur = formCur(f), rate = rateFrom(f, cur), v = inCur({ cur: w.cur, amount: minus(beforeBack(d), offNow(f, d)), rate: rate || rateNow() }, cur, rate);
+      amt.value = v ? Math.round(v * (cur === 'SSP' ? 1 : 100)) / (cur === 'SSP' ? 1 : 100) : '';
+      refreshAmount(amt);
+    }
   }
+  $('.payinfo', f).innerHTML = payInfo(f);
+  if (f.elements.backHow) refreshBack(f, t);
 }
 // a day not worked added straight from the salary screen
 function addOffHere(b) {
@@ -485,28 +562,43 @@ function addOffHere(b) {
   $('.err', f).textContent = '';
   refreshPay(f, f.elements.offDate);
 }
-function savePay(f) {
-  const w = workerOf(f.dataset.id), pay = f.dataset.pay, v = Object.fromEntries(new FormData(f));
-  const amount = parseAmount(v.amount), cur = formCur(f), rate = rateFrom(f, cur);
+// an advance of several months of wages is often typed in the wrong money: said before it is saved ('' = ordinary)
+function manyMonths(w, amount, cur, rate) {
+  const inWage = inCur({ amount, cur, rate: rate || rateNow() }, w.cur, rate || rateNow()), months = inWage !== null && w.wage > 0 ? inWage / w.wage : 0;
+  return months > MANY_MONTHS ? { months, says: `${money(amount, cur)} is ${plain(Math.round(months))} months of ${w.name}'s salary (${money(w.wage, w.cur)} a month).` } : null;
+}
+async function savePay(f) {
+  const w = workerOf(f.dataset.id), pay = f.dataset.pay, v = Object.fromEntries(new FormData(f)), month = pay === 'salary' ? v.month : '';
+  let amount = parseAmount(v.amount), cur = formCur(f), rate = rateFrom(f, cur), many = pay === 'advance' && !f.dataset.approval && amount && manyMonths(w, amount, cur, rate);
   if (amount === null) return formErr(f, 'amount', 'Type the amount paid, like 250');
   if (rate === null) return formErr(f, 'rate', RATE_ERR);
   const repay = pay === 'advance' ? repayFrom(f) : 0;
   if (repay === null) return formErr(f, 'repay', REPAY_ERR);
   const by = clean(v.by);
   if (!by) return formErr(f, 'by', 'Type your name');
+  if (!can('edit')) { // dollars or pounds? asked here as on every other payment (right.js)
+    const typed = cur, right = await rightMoney([{ cur, amount, rate, paidTo: w.name, reason: PAY_REASON[pay](month), at: stamp(), mode: v.mode, worker: w.id }], null, { why: many ? many.says : '' });
+    if (!right) return;
+    [{ cur, amount, rate }] = right;
+    if (cur !== typed) { many = many && manyMonths(w, amount, cur, rate); if (!f.dataset.approval) { setCur(f, cur); f.elements.rate.value = rate; } }
+    else if (many && many.months <= 12) many = null; // said and answered in that question
+  }
   const appr = f.dataset.approval && approvedAdvances(w.id).find(c => c.id === f.dataset.approval);
   if (pay === 'advance' && !appr) {
+    const other = cur === 'USD' ? 'SSP' : 'USD';
+    if (many && many.months > 12 && !can('edit')) return formErr(f, 'amount', `${many.says} If you meant ${other} ${plain(amount)}, change "Paid in" to ${other}. An advance this large is given by an admin.`);
+    if (many && !await sure(`${many.says}\n\nIf you meant ${other} ${plain(amount)}, press Cancel and change "Paid in" to ${other}.\n\nIs ${money(amount, cur)} right?`, 'The amount is right')) return;
     const used = advancesUsd(live(S.expenses).filter(e => e.worker === w.id), today().slice(0, 7));
     const usd = cur === 'USD' ? amount : amount / rate;
     if (cents(used + usd) > cents(ADVANCE_LIMIT_USD)) {
       if (!can('edit')) return askAdvance(w, amount, cur, by, repay);
-      if (!confirm(`This is more than the ${money(ADVANCE_LIMIT_USD, 'USD')} a month limit (${money(used, 'USD')} given this month already).\n\nGive it anyway?`)) return;
+      if (!await sure(`This is more than the ${money(ADVANCE_LIMIT_USD, 'USD')} a month limit (${money(used, 'USD')} given this month already).\n\nGive it anyway?`, 'Give it anyway')) return;
     }
   }
-  if (appr && (cur !== appr.after.cur || amount > +appr.after.amount)) return formErr(f, 'amount', `The admin approved ${money(+appr.after.amount, appr.after.cur)} — not more.`);
-  const month = pay === 'salary' ? v.month : '';
+  if (appr && (cur !== appr.after.cur || amount > +appr.after.amount)) return formErr(f, 'amount', cur !== appr.after.cur ? `The admin approved ${money(+appr.after.amount, appr.after.cur)}. If it should be in ${cur}, ask again for it in ${cur}.` : `The admin approved ${money(+appr.after.amount, appr.after.cur)} — not more.`);
+  const now = pay === 'salary' && dueFor(w, month), owes = now && now.debt ? now : null;
   const rec = { cur, amount, rate, paidTo: w.name, reason: PAY_REASON[pay](month), location: '', project: '', mode: v.mode || 'Cash', ...dateFrom({}),
-    worker: w.id, pay, ...(month ? { month } : {}), ...(appr ? { approval: appr.id } : {}), ...(pay === 'advance' ? planFields(w.id, repay) : {}) };
+    worker: w.id, pay, ...(month ? { month } : {}), ...(appr ? { approval: appr.id } : {}), ...(pay === 'advance' ? planFields(w.id, repay) : {}), ...(owes ? { back: offNow(f, owes) } : {}) }; // back: what came off for an advance (the slip says it)
   const [[id], seq] = nextIds('E', 1, S.seq);
   update({ expenses: [...S.expenses, { id, ...rec, by, createdAt: stampSec(), batch: null }], seq, lastBy: by, lastMode: rec.mode, ...(rate ? { lastRate: rate } : {}) });
   render(); toast(`Saved ✓ ${money(amount, cur)} to ${w.name}`);
@@ -539,10 +631,10 @@ function payslipSpec(r) {
     const offs = dayList(absencesOf(w.id, r.month));
     if (m.daysOff) lines.push({ t: `Less ${m.daysOff} day${m.daysOff === 1 ? '' : 's'} not worked${offs ? `: ${offs}` : ''}`, v: `−${M(round2(w.wage * m.days / 30) - m.earned)}` });
     lines.push({ t: `Earned for ${monthName(r.month)}`, v: M(m.earned), strong: true });
-    // an advance taken back a little each month: what was due before this payment, and what came off the advance
-    const plan = due === null ? null : dueFor(w, r.month, r.id);
-    const owing = plan && plan.repay && plan.debt ? { due: plan.pay, back: plan.back } : null;
-    if (owing) lines.push({ t: `Less advance taken back (${M(plan.repay)} a month)`, v: `−${M(owing.back)}` });
+    // an advance being paid back: what was due before this payment, and what came off for it
+    const plan = due === null ? null : dueFor(w, r.month, r.id), whole = plan ? beforeBack(plan) : 0;
+    const back = plan && plan.debt ? Math.min(plan.debt, r.back === undefined ? plan.back : r.back, Math.max(0, minus(whole, paidNow / 100))) : 0, owing = back ? { due: minus(whole, back), back } : null;
+    if (owing) lines.push({ t: 'Less for the advance', v: `−${M(owing.back)}` });
     const shown = owing ? owing.due : due, other = shown === null ? 0 : round2(shown - m.earned + (owing ? owing.back : 0));
     if (other) lines.push({ t: other > 0 ? 'Earlier months still unpaid' : 'Less advances and earlier payments', v: `${other > 0 ? '+' : '−'}${M(Math.abs(other))}` });
     if (shown !== null) lines.push({ t: `Total due to end of ${MON[+r.month.slice(5, 7) - 1]} ${r.month.slice(0, 4)}`, v: M(shown), strong: true });
@@ -551,7 +643,7 @@ function payslipSpec(r) {
     if (r.repay > 0) lines.push({ t: 'Taken back from salary', v: `${M(r.repay)} a month` });
   }
   else if (due !== null) lines.push({ t: `Total due up to the last day of work${w.left ? `, ${fmtDate(w.left)}` : ''}`, v: M(due), strong: true });
-  lines.push(r.pay === 'salary' && upTo.balance < 0 && repayOf(w.id) ? { ...after, t: 'Advance still to repay after this payment' } : after); // a month's salary settled: what is left is the advance
+  lines.push(r.pay === 'salary' && upTo.balance < 0 && live(S.expenses).some(e => e.worker === w.id && e.pay === 'advance') ? { ...after, t: 'Advance left to pay back after this payment' } : after); // a month's salary settled: what is left is the advance
   const salary = r.pay === 'salary';
   return { title: SLIP_TITLE[r.pay] || SLIP_TITLE.voucher, party: ['Employee', `${w.name}${w.job ? ` · ${w.job}` : ''}`], when: [salary ? 'Pay period' : 'Date', salary ? monthName(r.month) : slipDay(r)],
     forLabel: salary ? 'Pay details' : 'Being payment for', lines,

@@ -1,0 +1,79 @@
+/* ---------- people: wages, salaries, approvals, money put right ---------- */
+
+/* the app asks about an amount: the figure first, then the answers under each other, the likely one on top */
+.askbox-c { display: grid; gap: 8px; margin-top: 18px; transition: opacity .2s; } .askbox-c[inert] { opacity: .45; }
+.askbox-c .btn { width: 100%; padding: 13px 16px; font-size: 18px; } .askbox-c .btn small { display: block; margin-top: 2px; font-size: var(--t-foot); font-weight: 400; opacity: .85; }
+.askbox-c .btn.primary { padding-block: 16px; font-size: 21px; } .askbox-c .btn:not(.primary):last-child { background: none; color: var(--muted); font-size: var(--t-body); }
+.askbox h2:focus { outline: none; }
+.ask-fig { display: grid; gap: 2px; margin: 10px 0 12px; } .ask-fig b { font-size: clamp(30px, 10vw, 40px); font-weight: 700; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .ask-fig span { color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* what waits for an admin: who, what they want, now → after, what is odd about it, the answer within reach */
+.ask-card { margin-bottom: 14px; padding: 18px 18px 0; container-type: inline-size; }
+.ask-top { display: flex; align-items: center; gap: 12px; } .ask-top b, .ask-top small { display: block; } .ask-top small { color: var(--muted); font-size: var(--t-foot); }
+.ask-card .ask-title { margin: 14px 0 2px; font-size: 20px; font-weight: 600; line-height: 1.28; text-wrap: pretty; overflow-wrap: anywhere; }
+.ask-entry { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; font: inherit; font-size: var(--t-sub); color: var(--muted); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ask-entry::after { content: ""; width: 8px; height: 8px; margin-right: 3px; flex: none; border: solid var(--faint); border-width: 2px 2px 0 0; transform: rotate(45deg); } .ask-entry:hover { color: var(--ink); }
+.ask-table { margin: 6px 0 14px; padding: 4px 14px; background: var(--field); border-radius: 16px; }
+.ask-r { display: grid; grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 11px 0; font-variant-numeric: tabular-nums; } .ask-r + .ask-r { border-top: 1px solid var(--line); }
+.ask-r > * { min-width: 0; overflow-wrap: anywhere; } .ask-r i { font-style: normal; color: var(--muted); } .ask-l { grid-column: 1 / -1; font-size: var(--t-foot); color: var(--muted); } .ask-was { color: var(--ink-2); } .ask-will { font-size: 18px; font-weight: 600; line-height: 1.3; }
+@container (max-width: 300px) { .ask-r { grid-template-columns: 16px minmax(0, 1fr); } .ask-was { grid-column: 1 / -1; } } /* a narrow phone: under each other, so a figure never breaks */
+@container (min-width: 460px) { .ask-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16px minmax(0, 1fr); } .ask-l { grid-column: auto; } }
+.ask-means { margin: 0 0 14px; color: var(--ink-2); } .ask-means p, .ask-warn p { margin: 0; } .ask-means p + p { margin-top: 6px; }
+.ask-warn { display: flex; gap: 12px; margin: 0 0 14px; padding: 14px; border-radius: 16px; background: var(--warn-soft); color: var(--ink); } .ask-warn .ntile { background: var(--card); } .ask-warn p:first-child { font-weight: 600; } .ask-warn p + p { margin-top: 4px; }
+.ask-btns { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -18px; padding: 10px 18px 18px; background: var(--card); border-radius: 0 0 var(--r-md) var(--r-md); }
+.ask-btns .btn { flex: 1 1 100px; width: auto; padding-inline: 10px; } .ask-btns .btn.primary { order: -1; flex-basis: 100%; } .ask-btns .link { flex: 1 1 100%; min-height: 44px; margin-bottom: -8px; text-align: center; color: var(--ink-2); font-weight: 500; }
+.done-list { padding: 0 16px; } .done-card { display: flex; gap: 12px; padding: 14px 0; } .done-card + .done-card { border-top: 1px solid var(--line); } .done-card > div { min-width: 0; flex: 1; }
+.done-t { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; } button.done-t { cursor: pointer; } .done-card small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--t-foot); overflow-wrap: anywhere; } .done-card .btn { width: auto; margin-top: 10px; }
+
+/* daily wages: one line a person — tick, who and what for, how much */
+.two-seg button, .seg-date { min-height: 44px; }
+.seg-date { position: relative; display: grid; place-items: center; border-radius: 10.5px; color: var(--muted); font-size: var(--t-sub); font-weight: 500; text-align: center; cursor: pointer; }
+.seg-date.on { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(28,31,80,.14); } .seg-date:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.seg-date input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; } .seg-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.w-same:not(:empty) { margin-bottom: 12px; } .w-same .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.crews { margin-bottom: 12px; border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.crew { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 10px 14px 10px 12px; transition: background .15s; } .crew + .crew { border-top: 1px solid var(--line); }
+.crew-t { position: relative; display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; } .crew-t input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.crew-t .ava { width: 40px; height: 40px; font-size: 14px; transition: background .15s, color .15s; } .crew.on .crew-t .ava { background: var(--brand); color: transparent; }
+.crew.on .crew-t::after { content: ""; position: absolute; left: 18px; top: 13px; width: 7px; height: 13px; border: solid #fff; border-width: 0 2.6px 2.6px 0; transform: rotate(42deg); pointer-events: none; }
+.crew-t input:focus-visible + .ava { outline: 2px solid var(--focus); outline-offset: 2px; }
+.crew-w { display: grid; min-width: 0; } .crew-w b { font-weight: 600; overflow-wrap: anywhere; }
+.crew-w input { width: 100%; min-width: 0; padding: 3px 0; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 16px; color: var(--ink); } .crew-w input[name=who] { padding: 6px 0 2px; font-size: var(--t-body); font-weight: 600; } .crew-w .crew-job { color: var(--muted); text-overflow: ellipsis; }
+.crew-w input::placeholder { color: var(--muted); font-weight: 400; }
+.crew-a { display: flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--field); } .crew-a small { color: var(--muted); font-size: var(--t-foot); font-weight: 600; }
+.crew-a input { width: 78px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); } .crew-a input:focus, .crew-w input:focus { outline: none; }
+.crew-a:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); } .crew-w input:focus { box-shadow: 0 1.5px 0 var(--focus); }
+.crew:not(.on):not(.done) .crew-a { opacity: .55; } .crew:not(.on) .crew-a:focus-within { opacity: 1; } .crew.done { color: var(--muted); } .crew-paid { background: var(--in-soft); color: var(--in); white-space: nowrap; }
+@media (max-width: 350px) { .crew { grid-template-columns: 44px minmax(0, 1fr); row-gap: 8px; } .crew-a, .crew-paid { grid-column: 2; justify-self: start; } }
+.btotal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; color: var(--muted); } .btotal b { color: var(--ink); font-size: var(--t-head); font-variant-numeric: tabular-nums; text-align: right; } .btotal small { display: block; color: var(--muted); font-size: var(--t-foot); font-weight: 400; }
+
+/* payments that look like the wrong money: tick the ones to put right */
+.fix-cur { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; } .fix-cur + .fix-cur { border-top: 1px solid var(--line); }
+.fix-cur input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); } .fix-w { min-width: 0; } .fix-w b, .fix-w small { display: block; overflow-wrap: anywhere; } .fix-w b { font-weight: 600; } .fix-w small { color: var(--muted); font-size: var(--t-foot); }
+.fix-a { display: grid; justify-items: end; white-space: nowrap; font-variant-numeric: tabular-nums; } .fix-a s { color: var(--muted); font-size: var(--t-foot); } .fix-a b { font-weight: 600; }
+@media (max-width: 350px) { .fix-cur { grid-template-columns: 24px minmax(0, 1fr); row-gap: 4px; } .fix-a { grid-column: 2; justify-items: start; } }
+
+/* an employee's advance: what is left, the next salary as a sum, when it ends */
+.adv-s { color: var(--ink-2); }
+.adv { margin: 18px 0; padding: 18px; } .adv-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; } .adv-h h3 { margin: 0; font-size: var(--t-sub); font-weight: 500; color: var(--muted); }
+.adv-left { margin: 2px 0 12px; color: var(--muted); } .adv-left b { font-size: var(--t-title); font-weight: 700; letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.adv-bar { height: 8px; margin-bottom: 18px; border-radius: 4px; background: var(--fill-2); overflow: hidden; } .adv-bar i { display: block; height: 100%; border-radius: 4px; background: var(--in); }
+.eq { display: flex; align-items: stretch; gap: 8px; } .eq > span { flex: 1 1 0; min-width: 0; display: grid; align-content: center; gap: 2px; padding: 11px 6px; border-radius: 14px; background: var(--field); text-align: center; }
+.eq small { color: var(--muted); font-size: var(--t-foot); line-height: 1.25; } .eq b { font-size: clamp(15px, 4.6vw, 19px); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } .eq > i { align-self: center; color: var(--muted); font-style: normal; font-weight: 600; }
+.eq .eq-get { background: var(--in-soft); } .eq .eq-get b { color: var(--in); }
+.plan-says { margin: 12px 0 0; color: var(--ink-2); font-size: var(--t-sub); line-height: 1.45; text-wrap: pretty; } .plan-says.stuck { padding: 12px 14px; border-radius: 14px; background: var(--warn-soft); color: var(--warn); }
+.adv details.more, .back-plan details.more { margin: 6px 0 0; } .adv .ask-entry { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.plan-list { max-height: 320px; overflow: auto; } .plan-r { display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 6px; padding: 10px 14px; font-size: var(--t-sub); font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); } .plan-r > :not(:first-child) { text-align: right; } .plan-r b { font-weight: 600; }
+.plan-h { position: sticky; top: 0; border: 0; background: var(--field); color: var(--muted); font-size: var(--t-foot); }
+/* how it is paid back, typed; and the salary as a sum */
+.back-m { margin-top: 14px; } .back-m[hidden] + .back-plan { margin-top: 0; } .back-plan:not(:empty) { margin-top: 16px; } .fld .wage-fld { margin: 0; }
+.fld .wage-in { display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--field); } .wage-in b { color: var(--muted); font-weight: 500; font-size: 20px; }
+.wage-in:focus-within { border-color: var(--brand-2); box-shadow: 0 0 0 3.5px rgba(74,91,224,.16); } .fld .wage-in input, .fld .wage-in input:focus { padding: 12px 0; border: 0; background: none; box-shadow: none; outline: none; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.back-now { margin-bottom: 18px; } .back-now .wage-fld { margin-bottom: 6px; } .back-hint { display: block; font-size: var(--t-foot); }
+.pay-sum { margin: 0; } .pay-sum > div { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 8px 0; } .pay-sum dt small { display: block; color: var(--muted); font-size: var(--t-foot); line-height: 1.35; } .pay-sum dd { margin: 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-sum .pay-tot { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--edge); font-weight: 600; } .pay-sum .pay-tot dd { font-size: var(--t-head); } .pay-sum .pay-rest { color: var(--warn); } .pay-sum .pay-rest dt small { color: inherit; }
+.w-acts, .w-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; } .w-acts > .btn.out { grid-column: 1 / -1; } .w-acts > .btn.out + .btn:last-child { grid-column: 1 / -1; }
+.w-acts { margin-bottom: 24px; } .w-more > * { width: 100%; margin: 0; }
+form[data-form=pay] .payinfo { margin-bottom: 24px; }
+.row.who > .main { display: block; grid-column: 2; } .row.who > .main > .s { display: block; } .row.who > .amt { grid-row: 1; }
+.paid-before { min-width: 0; margin: 0 0 18px; padding: 16px 16px 2px; border: 0; border-radius: var(--r-md); background: var(--field); } .paid-before > legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; font-weight: 600; } .paid-before > .hint { clear: both; margin: 0 0 14px; } .paid-before .fld input { background: var(--card); }

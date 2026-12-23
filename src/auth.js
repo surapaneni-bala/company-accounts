@@ -15,10 +15,19 @@ const RIGHTS = {
 // { token, user: { id, name, username, role }, check: { salt, hash } } — or { out: true, why } once signed out
 let session = loadSession();
 let usersCache = [];
+let asWho = null; // on the sign-in page: null = the last person who signed in here, '' = someone else, or the username chosen
 function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; } }
 function saveSession(s) {
   session = s;
-  try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { alert('⚠️ Could not save the sign-in: ' + e.message); }
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch (e) { say('⚠️ Could not save the sign-in: ' + e.message); }
+  if (s.token) rememberHere(s.user);
+}
+// Who signed in on this device before: names only, never passwords, so the next sign-in asks for the password alone
+// (owner, 23 Dec 2026). A slot of its own: a sign-in that ended keeps it.
+const WHO_KEY = KEY + '-who', WHO_MAX = 4;
+function knownHere() { try { return JSON.parse(localStorage.getItem(WHO_KEY)).filter(p => typeof p.u === 'string' && typeof p.n === 'string'); } catch { return []; } }
+function rememberHere(u) {
+  try { localStorage.setItem(WHO_KEY, JSON.stringify([{ u: u.username, n: u.name }, ...knownHere().filter(p => p.u !== u.username)].slice(0, WHO_MAX))); } catch { /* the username is typed next time */ }
 }
 const signedIn = () => !!(session && session.token);
 const myName = () => (signedIn() ? session.user.name : '');
@@ -36,21 +45,50 @@ async function slowHash(pw, salt) {
 // only the entries this phone hasn't sent yet (they must never be lost)
 const onlyUnsent = () => { const d = new Set(S.dirty); return Object.fromEntries(Object.keys(SYNC_KEYS).map(key => [key, S[key].filter(r => d.has(recId(key, r)))])); };
 
-// Signed in: remember who, and a check of the password so "unlock" works offline.
+async function pwCheck(pw) { const salt = randHex(); return { salt, hash: await slowHash(pw, salt) }; }
+// Is this the signed-in person's password? The device knows by itself once it was typed here. A computer let in by a phone has
+// never seen it: the Google Sheet checks it the first time (throws: no internet, or the sheet's own words).
+async function passwordOk(pw) {
+  const c = session.check;
+  if (c) return await slowHash(pw, c.salt) === c.hash;
+  await callServer(S.link, { op: 'checkPassword', password: pw });
+  saveSession({ ...session, check: await pwCheck(pw) });
+  return true;
+}
+const passwordErr = e => (e.offline ? 'No internet. Your password is checked online the first time on this computer.' : e.message);
+
+// Signed in: remember who, and a check of the password so "unlock" works offline (none when a phone let this computer in).
 // The company code is removed from this phone, so a closed login can't fall back to it.
 async function signedInAs(res, password) {
-  const salt = randHex();
-  saveSession({ token: res.token, user: res.me, check: { salt, hash: await slowHash(password, salt) } });
+  saveSession({ token: res.token, user: res.me, check: password ? await pwCheck(password) : null });
   // reload the company settings as this person may see them (only admins get the company password);
   // a store keeper sees only their own entries: drop everything else this phone held (it's all on the sheet)
   const clear = { settingsU: 0, ...(res.me.role === 'admin' ? {} : { pass: null }), ...(res.me.role === 'store' ? onlyUnsent() : {}) };
   if (res.me.role === 'store') dropFileCopies();
   S = { ...S, ...clear, link: { ...S.link, k: '', since: 0, logins: true }, lastBy: res.me.name };
   save();
+  navigator.storage?.persist?.().catch(() => {}); // or the browser may clear the app's storage, and the sign-in, when the device is full
+  if (password && window.PasswordCredential) { // Chrome and Android: offer to keep it in the person's password manager (iPhones and Safari offer it by themselves)
+    try { navigator.credentials.store(new PasswordCredential({ id: res.me.username, name: res.me.name, password })).catch(() => {}); } catch { /* not offered here */ }
+  }
 }
+// The one way in, for a typed password, an invite link (link: a device that has no company yet) and a phone that said yes
+// (no password: this computer never sees it).
+async function cameIn(res, { password = '', link = null, dev = '' } = {}) {
+  if (link) S = { v: 2, company: '', pass: null, ...noRecords(), kindsSeen: KINDS_SEEN, seq: {}, dev, dirty: [], settingsU: 0, createdAt: stampSec(), lastBackup: null, link: { u: link.u, k: '', since: 0, sheet: '', logins: true } };
+  await signedInAs(res, password);
+  history.replaceState(null, '', location.pathname); // the invite is used
+  if (!link) update({ log: logWith([['Signed in', '—', `${res.me.name} signed in on this ${thisDevice()} (${S.dev})${password ? '' : ', with their phone'}`]], res.me.name) });
+  asWho = null; tab = 'menu';
+  if (link) await syncNow(); else { closeSheet(); syncNow(); }
+  render(); toast(`Welcome, ${res.me.name} ✓`);
+  lockApp(); // a new sign-in chooses its 4-digit code first
+}
+const thisDevice = () => (isPhone() ? 'phone' : 'computer');
 // The sheet ended this sign-in (password reset, login disabled, or logins now required).
 function signedOutByServer(why) {
   saveSession({ out: true, why });
+  if (pin) pinDone(false); // the code pad of a sign-in that ended would never open again
   // nothing stays on a phone that lost access — except changes it hasn't sent yet
   S = { ...S, ...onlyUnsent(), pass: null, link: { ...S.link, since: 0 } }; // signing in again brings back what this login may see
   dropFileCopies();
@@ -58,47 +96,66 @@ function signedOutByServer(why) {
 }
 async function signOut() {
   const n = S.dirty.length + outbox.length;
-  if (n) return alert(`This phone has ${n} change${n === 1 ? '' : 's'} or file${n === 1 ? '' : 's'} not sent to the Google Sheet yet.\n\nConnect to the internet and wait until it says "Up to date", then sign out.`);
-  if (!confirm('Sign out of this phone?\n\nThe company records leave this phone. They come back when someone signs in.')) return;
+  if (n) return say(`This ${thisDevice()} has ${n} change${n === 1 ? '' : 's'} or file${n === 1 ? '' : 's'} not sent to the Google Sheet yet.\n\nConnect to the internet and wait until it says "Up to date", then sign out.`);
+  if (!await sure(`Sign out of this ${thisDevice()}?\n\nThe company records leave this ${thisDevice()}. They come back when someone signs in.`, 'Sign out', true)) return;
   const token = session.token;
   saveSession({ out: true }); // the sign-in screen shows at once, so nothing new can be added meanwhile
   closeAll(); render(); dropFileCopies();
+  navigator.credentials?.preventSilentAccess?.().catch(() => {}); // the browser never signs the next person in by itself
   try { await callServer(S.link, { op: 'logout', token }); } catch { /* already signed out on the sheet: fine */ }
   if (!S.dirty.length) { S = { ...S, ...noRecords(), link: { ...S.link, since: 0 } }; save(); } // never drop anything unsent
   render();
 }
 
-const signInFields = (autofocus = true) => `
-  <label class="fld"><span>Username</span><input name="username" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="30" ${autofocus ? 'autofocus' : ''}></label>
-  <label class="fld"><span>Password</span><input type="password" name="password" required autocomplete="current-password"></label>`;
+// The form a password manager knows (iPhone, Google, Chrome): the username is always in it, also when it is already known here.
+const pwField = (name, label, auto, extra = '') => `<label class="fld pwf"><span>${label}</span><input type="password" name="${name}" id="${name === 'password' ? auto : `pw-${name}`}" required autocomplete="${auto}" ${extra}><button type="button" data-act="showPw" aria-label="Show the password" aria-pressed="false">${ico('eye')}</button></label>`;
+const userHidden = u => `<input class="vh" name="username" type="text" value="${esc(u)}" autocomplete="username" readonly tabindex="-1" aria-hidden="true">`;
+function showPw(b) {
+  const i = $('input', b.closest('.pwf')), show = i.type === 'password';
+  i.type = show ? 'text' : 'password'; b.innerHTML = ico(show ? 'eyeoff' : 'eye');
+  b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Hide the password' : 'Show the password');
+}
+// Chrome and Android: choose a password saved on this device. It only fills the boxes: signing in stays a tap of the person.
+async function fillPw(b) {
+  const f = b.closest('form'), c = await navigator.credentials.get({ password: true, mediation: 'required' }).catch(() => null);
+  if (!c || !c.password) return toast('No saved password here yet. After you sign in, choose Save when the browser asks');
+  f.elements.username.value = c.id; f.elements.password.value = c.password; $('.btn.primary', f).focus();
+}
+const personHere = () => { const l = knownHere(); return asWho === null ? l[0] : l.find(p => p.u === asWho); };
+function signInFields(autofocus = true) {
+  const p = personHere(), others = p ? [] : knownHere();
+  return `${p ? `<div class="who-row"><span class="ava">${esc(initials(p.n))}</span><span><b>${esc(p.n)}</b><small>${esc(p.u)}</small></span><button type="button" class="link" data-act="asWho" data-u="">Not you?</button></div>${userHidden(p.u)}`
+    : `${others.length ? `<div class="who-pick">${others.map(o => `<button type="button" data-act="asWho" data-u="${esc(o.u)}"><span class="ava">${esc(initials(o.n))}</span>${esc(o.n)}</button>`).join('')}</div>` : ''}
+    <label class="fld"><span>Username</span><input name="username" id="username" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="30" ${autofocus ? 'autofocus' : ''}></label>`}
+  ${pwField('password', 'Password', 'current-password', p && autofocus ? 'autofocus' : '')}
+  ${window.PasswordCredential ? `<button type="button" class="link fill-pw" data-act="fillPw">${ico('key')} Use a saved password</button>` : ''}`;
+}
+const linkHint = () => (linkHash ? `<p class="note">${ico('qr')} That code signs in a computer. Open <b>Brookfield</b> where you are already signed in (from your home screen), tap your initials, then <b>Linked devices</b>, and scan it there.</p>` : '');
 function viewSignIn() {
-  const n = S.dirty.length;
-  return `${moveBanner()}<section class="setup card pad">${WIDE_LOGO}
-    <h1>Sign in</h1>
-    ${session.why ? `<p class="note">${esc(session.why)}</p>` : ''}
-    <form data-form="signin">${signInFields()}
-      <p class="err"></p>
+  const n = S.dirty.length, p = personHere();
+  return `${moveBanner()}<section class="gate card"><div class="gate-main">${WIDE_LOGO}
+    <h1>${p ? `Welcome back, ${esc(p.n.split(' ')[0])}` : 'Sign in'}</h1>
+    ${session.why ? `<p class="note">${esc(session.why)}</p>` : ''}${linkHint()}
+    <form data-form="signin" method="post">${signInFields()}
+      <p class="err" role="alert"></p>
       <button class="btn primary">Sign in</button>
     </form>
-    ${n ? `<p class="muted">${n} change${n === 1 ? '' : 's'} on this phone ${n === 1 ? 'is' : 'are'} waiting. ${n === 1 ? 'It is' : 'They are'} sent after you sign in.</p>` : ''}
-    <p class="muted center">Forgot your password? Ask an admin to give you a new one.</p>
-  </section>`;
+    ${n ? `<p class="muted">${n} change${n === 1 ? '' : 's'} on this ${thisDevice()} ${n === 1 ? 'is' : 'are'} waiting. ${n === 1 ? 'It is' : 'They are'} sent after you sign in.</p>` : ''}
+    <p class="muted">Forgot your password? Ask an admin to give you a new one.</p>
+  </div>${qrPanel()}</section>`;
 }
 function signInSheet() {
   openSheet(`${head('Sign in')}
     <p class="hint">Use the username and password an admin gave you.</p>
-    <form data-form="signin">${signInFields()}<p class="err"></p><button class="btn primary">Sign in</button></form>`);
+    <form data-form="signin" method="post">${signInFields()}<p class="err" role="alert"></p><button class="btn primary">Sign in</button></form>`);
 }
 async function doSignIn(f) {
   const v = Object.fromEntries(new FormData(f));
   $('.err', f).textContent = 'Signing in…';
   let res;
-  try { res = await callServer(S.link, { op: 'login', username: v.username, password: v.password, device: S.dev }); }
+  try { res = await callServer(S.link, { op: 'login', username: v.username, password: v.password }); }
   catch (e) { return formErr(f, e.offline ? null : 'password', e.offline ? 'No internet. Signing in needs internet.' : e.message); }
-  await signedInAs(res, v.password);
-  update({ log: logWith([['Signed in', '—', `${res.me.name} signed in on this phone (${S.dev})`]], res.me.name) });
-  closeSheet(); tab = 'menu'; render(); toast(`Welcome, ${res.me.name} ✓`);
-  syncNow(); lockApp();
+  await cameIn(res, { password: v.password });
 }
 
 /* the owner's first login, proven with a one-time setup code that only appears inside the Google Sheet */
@@ -109,8 +166,8 @@ function setupLoginsSheet() {
       <label class="fld"><span>Setup code <em>(open your Google Sheet → <b>Read me</b> tab → at the bottom)</em></span><input name="code" required maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" autofocus></label>
       <label class="fld"><span>Your name</span><input name="name" required maxlength="60" value="${esc(S.lastBy || '')}" autocomplete="name"></label>
       <label class="fld"><span>Choose a username <em>(what you type to sign in)</em></span><input name="username" required maxlength="30" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e.g. john"></label>
-      <label class="fld"><span>Your new password</span><input type="password" name="pw" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
-      <label class="fld"><span>Type it again</span><input type="password" name="pw2" required minlength="8" autocomplete="new-password"></label>
+      ${pwField('pw', 'Your new password', 'new-password', 'minlength="8" placeholder="At least 8 characters"')}
+      ${pwField('pw2', 'Type it again', 'new-password', 'minlength="8"')}
       <p class="err"></p>
       <button class="btn primary">Set up logins</button>
     </form>`);
@@ -120,9 +177,9 @@ async function doSetupLogins(f) {
   if (v.pw !== v.pw2) return formErr(f, 'pw2', "The two passwords don't match.");
   $('.err', f).textContent = 'Setting up…';
   let res;
-  try { res = await callServer(S.link, { op: 'setup', key: S.link.k, setupCode: v.code, name: clean(v.name), username: v.username, newPassword: v.pw, device: S.dev }); }
+  try { res = await callServer(S.link, { op: 'setup', key: S.link.k, setupCode: v.code, name: clean(v.name), username: v.username, newPassword: v.pw }); }
   catch (e) { return formErr(f, null, e.offline ? 'No internet. This needs internet.' : e.message); }
-  if (!res.token) return formErr(f, null, 'The Google Sheet script is too old for logins. Update it to version 3 first (Sheet tab → Show me how).');
+  if (!res.token) return formErr(f, null, 'The Google Sheet script is too old for logins. Update it to version 3 first (see Settings).');
   await signedInAs(res, v.pw);
   update({ log: logWith([['Logins', '—', `Logins set up. ${res.me.name} (${res.me.username}) is the first admin.`]], res.me.name) });
   render(); toast('Logins are ready ✓ Now give the others theirs.');
@@ -155,7 +212,7 @@ const myOff = () => (can('edit') ? Infinity : signedIn() && session.user.off > 0
 // the discount an admin allows an office manager (owner, 3 Nov 2026): none unless given; the sheet holds her to it
 const offField = u => `<label class="fld off-fld" ${u && u.role === 'manager' ? '' : 'hidden'}><span>May sell below the list price <em>(optional — up to this %, e.g. 2; empty: the list price only, a lower price waits for you)</em></span>
   <input name="off" inputmode="decimal" value="${u && u.off ? esc(u.off) : ''}" placeholder="0" autocomplete="off" ${(S.link && S.link.v || 0) < 23 ? 'disabled' : ''}></label>`;
-// What else an office manager may see (owner, 1 Nov 2026), in words: "every payment" or "Villa project, Juba, what Babu enters"
+// What else an office manager may see (owner, 1 Nov 2026), in words: "every payment" or "Villa project, Juba, what a colleague enters"
 const tidyPlace = s => String(s || '').trim().replace(/\s+/g, ' ');
 const placeName = key => tidyPlace((live(S.expenses).find(e => placeKey(e.location) === key) || { location: key }).location);
 function seesText(s) {
@@ -174,7 +231,7 @@ function seesField(u) {
   const box = (name, v, label, list) => `<label class="fld check"><input type="checkbox" name="${name}" value="${esc(v)}" ${on(list, v)}><span>${esc(label)}</span></label>`;
   const old = (S.link && S.link.v || 0) < 22;
   return `<fieldset class="fld sees" ${u && u.role === 'manager' ? '' : 'hidden'} ${old ? 'disabled' : ''}><span>What else may they see in Accounts? <em>(their own payments always; never money received or balances)</em></span>
-    ${old ? `<p class="note">This needs the Google Sheet script version 22 (the sheet runs ${S.link ? S.link.v || 2 : '—'}). Sheet tab → Show me how.</p>` : ''}
+    ${old ? `<p class="note">This needs the Google Sheet script version 22 (the sheet runs ${S.link ? S.link.v || 2 : '—'}). See Settings.</p>` : ''}
     <label class="fld check"><input type="checkbox" name="seeAll" ${s.all ? 'checked' : ''}><span><b>Every payment</b></span></label>
     ${projects.length ? `<p class="muted see-h">Or the payments for these projects</p>${projects.map(p => box('seeP', p.id, p.name, s.p)).join('')}` : ''}
     ${places.length ? `<p class="muted see-h">At these places</p>${places.map(([k, label]) => box('seeL', k, label, s.l)).join('')}` : ''}
@@ -222,9 +279,9 @@ async function saveUserForm(f) {
   usersSheet();
 }
 async function requireLogins(on) {
-  if (on && !confirm('Require logins for everyone?\n\nPhones that have not signed in stop syncing until they sign in. Old invite links and the company code stop working.\n\nOnly do this when everyone has their own login.')) return;
+  if (on && !await sure('Require logins for everyone?\n\nPhones that have not signed in stop syncing until they sign in. Old invite links and the company code stop working.\n\nOnly do this when everyone has their own login.', 'Require logins')) return;
   try { await callServer(S.link, { op: 'require', on: !!on }); }
-  catch (e) { return alert(e.offline ? 'No internet.' : e.message); }
+  catch (e) { return say(e.offline ? 'No internet.' : e.message); }
   update({ log: logWith([['Logins', '—', on ? 'Logins required for everyone — old invite links stopped' : 'Old invite links allowed again']]) });
   toast(on ? 'Done 🔒 Only signed-in people can use the app now' : 'Old invite links work again');
   usersSheet();
@@ -234,25 +291,32 @@ async function requireLogins(on) {
 function accountSheet() {
   const u = session.user, q = session.quick;
   openSheet(`${head(u.name, '', `${u.username} · ${ROLES[u.role]}`)}
-    <h3 class="subh" style="margin-top:0">Opening the app</h3>
-    <div class="setrow"><span>4-digit code<br><span class="muted">${q ? 'Asked every time you open the app' : 'Not set yet'}</span></span><button class="btn small ghost" data-act="changeCode">${q ? 'Change' : 'Set'}</button></div>
-    <div class="setrow" id="bioRow"><span>Face ID / Touch ID<br><span class="muted">${q && q.cred ? 'On — opens the app with your face or finger' : 'Checking this phone…'}</span></span><span></span></div>
-    <form data-form="password">
-      <h3 class="subh">Change my password</h3>
-      <label class="fld"><span>Current password</span><input type="password" name="old" required autocomplete="current-password"></label>
-      <label class="fld"><span>New password</span><input type="password" name="pw" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label>
-      <label class="fld"><span>New password again</span><input type="password" name="pw2" required minlength="8" autocomplete="new-password"></label>
-      <p class="err"></p>
-      <button class="btn primary">Change password</button>
-    </form>
-    <button class="btn ghost" data-act="signOut" style="margin-top:14px">Sign out of this phone</button>`);
+    ${setGroup('Opening the app', [
+      ['lock', '4-digit code', q ? 'Asked every time you open the app' : 'Not set yet', 'changeCode'],
+      [`<span class="ntile">${ico('face')}</span>`, 'Face ID / Touch ID', '<span id="bioSub">Checking…</span>', '', '<span id="bioEnd"></span>'],
+      ['key', 'Password', 'Change your password', 'changePw']])}
+    ${setGroup('Devices', [
+      ['computer', 'Linked devices', isPhone() ? 'Sign in a computer, or sign one out' : 'Where you are signed in', 'devices'],
+      !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp']])}
+    <button class="btn danger" data-act="signOut" style="margin-top:28px">Sign out of this ${thisDevice()}</button>`);
   here = accountSheet;
   bioAvailable().then(ok => {
-    const row = $('#bioRow');
-    if (!row) return;
+    if (!$('#bioSub')) return;
     const on = !!(session.quick && session.quick.cred);
-    row.outerHTML = `<div class="setrow" id="bioRow"><span>Face ID / Touch ID<br><span class="muted">${on ? 'On — opens the app with your face or finger' : ok ? 'Off' : 'This phone does not offer it to apps'}</span></span>${ok && session.quick ? `<button class="btn small ${on ? 'ghost' : 'primary'}" data-act="${on ? 'bioOff' : 'bioOn'}">${on ? 'Turn off' : 'Turn on'}</button>` : ''}</div>`;
+    $('#bioSub').textContent = on ? 'Opens the app with your face or finger' : !ok ? `This ${thisDevice()} does not offer it to apps` : session.quick ? 'Off' : 'Choose a 4-digit code first';
+    if (ok && session.quick) $('#bioEnd').innerHTML = `<button class="switch" role="switch" aria-checked="${on}" aria-label="Face ID / Touch ID" data-act="${on ? 'bioOff' : 'bioOn'}"></button>`;
   });
+}
+function passwordSheet() {
+  openSheet(`${head('Change password')}
+    <form data-form="password" method="post">${userHidden(session.user.username)}
+      ${pwField('old', 'Current password', 'current-password', 'autofocus')}
+      ${pwField('pw', 'New password', 'new-password', 'minlength="8" placeholder="At least 8 characters"')}
+      ${pwField('pw2', 'New password again', 'new-password', 'minlength="8"')}
+      <p class="hint">Your other phones and computers are signed out. This one stays.</p>
+      <p class="err" role="alert"></p>
+      <button class="btn primary">Change password</button>
+    </form>`);
 }
 async function doChangePassword(f) {
   const v = Object.fromEntries(new FormData(f));
@@ -260,28 +324,16 @@ async function doChangePassword(f) {
   $('.err', f).textContent = 'Saving…';
   try { await callServer(S.link, { op: 'password', old: v.old, password: v.pw }); }
   catch (e) { return formErr(f, e.offline ? null : 'old', e.offline ? 'No internet. Changing your password needs internet.' : e.message); }
-  const salt = randHex();
-  saveSession({ ...session, check: { salt, hash: await slowHash(v.pw, salt) } });
+  saveSession({ ...session, check: await pwCheck(v.pw) });
   closeSheet(); toast('Password changed ✓');
 }
 
+// on the settings page while nobody is signed in here (signed in: the person's own row is there)
 function loginsCard() {
   if (!S.link) return '';
-  if (signedIn()) {
-    return `<section class="card pad"><h3>👤 ${esc(session.user.name)}</h3>
-      <p class="muted">Signed in as <b>${esc(session.user.username)}</b> · ${ROLES[session.user.role]}</p>
-      <div class="two">${can('logins') ? '<button class="btn ghost" data-act="users">👥 Logins</button>' : ''}<button class="btn ghost" data-act="account">Code, Face ID, password</button></div></section>`;
-  }
-  if (S.link.logins) {
-    return `<section class="card pad"><h3>👥 Logins</h3><p class="muted">Everyone can have their own username and password. Sign in with yours.</p>
-      <button class="btn primary" data-act="signIn">Sign in</button></section>`;
-  }
-  if ((S.link.v || 2) < 3) {
-    return `<section class="card pad"><h3>👥 Logins</h3><p class="muted">Give each person their own username and password. This needs the newest Google Sheet script (version 3).</p>
-      <button class="btn ghost" data-act="howUpdate">Show me how to update it</button></section>`;
-  }
-  return `<section class="card pad"><h3>👥 Logins</h3><p class="muted">Give each person their own username and password, and decide what they may see and do. You become the first admin.</p>
-    <button class="btn primary" data-act="setupLogins">Set up logins 🔒</button></section>`;
+  return setGroup('Logins', [S.link.logins ? ['person', 'Sign in', 'With the username and password an admin gave you', 'signIn']
+    : (S.link.v || 2) < 3 ? ['people', 'Logins', 'Needs the newest Google Sheet script. Show me how', 'howUpdate']
+      : ['people', 'Set up logins', 'Each person gets their own, and you decide what they see', 'setupLogins']]);
 }
 
 /* ---------- edits waiting for approval ---------- */
@@ -303,7 +355,8 @@ const EDITABLE = {
   W: ['name', 'phone', 'job', 'site', 'wage', 'cur', 'start', 'idNo', 'status', 'left', 'openingAmount', 'openingNote', 'clearedTo'],
   A: ['date', 'note'],
 };
-const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after || {}).filter(([f]) => (EDITABLE[c.kind] || []).includes(f))));
+const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after || {}).filter(([f]) => (EDITABLE[c.kind] || []).includes(f)
+  && !(c.kind === 'P' && f !== 'name' && !c.after.value && !(c.before || {}).value)))); // an office manager never sees a project's value: her empty box is no change
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
   N: r => `Buying list: ${r.t}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
@@ -340,37 +393,38 @@ function approvalsBanner() {
   return mine ? `<div class="banner new"><span>✏️ ${mine} of your changes or prices ${mine === 1 ? 'is' : 'are'} waiting for an admin to approve.</span></div>` : '';
 }
 function approvalsSheet() {
-  const list = waiting().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), prices = can('edit') ? priceWaits() : [];
-  openSheet(`${head('Changes to approve', '', `${list.length + prices.length} waiting`)}
+  const list = waiting().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || ''))), prices = can('edit') ? priceWaits() : [], done = can('edit') ? recentDecided() : [];
+  openSheet(`${head('To approve', '', list.length + prices.length ? `${list.length + prices.length} waiting` : '')}
     ${prices.length ? `<h3 class="subh" style="margin-top:0">Prices below the list (${prices.length})</h3>${prices.map(priceCard).join('')}` : ''}
-    ${list.length ? `${prices.length ? `<h3 class="subh">Changes (${list.length})</h3>` : ''}${list.map(changeCard).join('')}` : prices.length ? '' : '<p class="muted">Nothing is waiting. ✓</p>'}`);
+    ${list.length ? askGroups(list) : prices.length ? '' : `<div class="empty"><span class="ntile quiet">${ico('tick')}</span><strong>Nothing is waiting</strong></div>`}
+    ${done.length ? `<details class="more" ${list.length + prices.length ? '' : 'open'}><summary>Decided in the last ${UNDO_DAYS} days (${done.length})</summary><div class="card done-list">${done.map(decidedCard).join('')}</div></details>` : ''}`);
+  $$('#sheet [data-act=decide][data-ok="1"]').forEach(b => (b._shown = targetOf(S.changes.find(c => c.id === b.dataset.id)))); // what the card says, for decide
   comeBack(approvalsSheet);
 }
-function changeCard(c) {
-  const r = targetOf(c);
-  const gone = !r || r.deleted, lines = changeLines(c, r);
-  // the entry was changed by someone else after this request: show it so the admin looks first
-  const moved = r && Object.keys(c.before || {}).some(f => String(r[f] ?? '') !== String(c.before[f] ?? ''));
-  return `<section class="card pad" style="margin-bottom:12px">
-    <p style="margin:0 0 6px"><b>${esc(r ? whatIs(c.kind, r) : c.target)}</b></p>
-    <ul style="margin:0 0 8px;padding-left:20px">${(lines.length ? lines : ['No real change — reject it']).map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-    <p class="muted" style="margin:0 0 10px">Asked by ${esc(c.by)} · ${esc(fmtAbs(c.at))}</p>
-    ${gone ? '<p class="note">This entry was deleted — the change can only be rejected.</p>' : moved ? '<p class="note">⚠️ This entry was changed after the request. Check it before approving.</p>' : ''}
-    <div class="two"><button class="btn danger" data-act="decide" data-id="${esc(c.id)}" data-ok="">Reject</button><button class="btn in" data-act="decide" data-id="${esc(c.id)}" data-ok="1" ${gone ? 'disabled' : ''}>Approve</button></div>
-  </section>`;
-}
+// why a request cannot be applied as things stand ('' = it can)
+const cantApply = (c, r) => (!r || r.deleted || !VALID[c.kind]({ ...r, ...editPart(c) }) ? "This change can't be applied: the entry is gone or the new values aren't valid. Reject it instead."
+  : c.action === 'delete' && c.kind === 'P' && [...live(S.expenses), ...live(S.credits)].some(x => x.project === c.target) ? 'This project still has entries. Move or delete them first, or reject this.' : '');
+const sameRecord = (a, b) => JSON.stringify({ ...a, u: 0 }) === JSON.stringify({ ...b, u: 0 }); // but for the time a sync puts on it
 async function decide(id, ok) {
   if (!await unlock('Enter the password to approve or reject changes.')) return;
-  const c = S.changes.find(x => x.id === id);
-  if (!c || c.status !== 'waiting') return approvalsSheet();
-  const me = myName() || S.lastBy || 'Admin', key = KIND_KEY[c.kind];
-  const r = targetOf(c), next = r && { ...r, ...editPart(c) };
-  if (ok && (!r || r.deleted || !VALID[c.kind](next))) return alert("This change can't be applied: the entry is gone or the new values aren't valid. Reject it instead.");
-  if (ok && c.action === 'delete' && c.kind === 'P' && [...live(S.expenses), ...live(S.credits)].some(x => x.project === c.target)) return alert('This project still has entries. Move or delete them first, or reject this.');
+  const asked = S.changes.find(x => x.id === id), entry = asked && targetOf(asked), card = $('#sheet').open && $(`#sheet [data-act=decide][data-ok="1"][data-id="${id}"]`), shown = (card && card._shown) || entry;
+  if (!asked || asked.status !== 'waiting') return approvalsSheet();
+  if (ok && cantApply(asked, entry)) return say(cantApply(asked, entry));
+  // what is unusual is read once more before it is approved; a rejection can say why (the one who asked sees it)
+  const risks = ok ? changeMeans(asked, entry).warn : [];
+  if (risks.length && !await sure(`Approve this anyway?\n\n${risks.join('\n\n')}`, 'Approve anyway', true)) return;
+  const why = ok ? '' : await askText(`Why are you rejecting it?\n\n${firstName(asked.by)} will see this. You can leave it empty.`, '', 'Reject');
+  if (why === null) return;
+  // read again: a sync may have brought another admin's decision, or a newer edit of the entry, while the card or the question was open
+  const c = S.changes.find(x => x.id === id), r = c && targetOf(c), me = myName() || S.lastBy || 'Admin', key = KIND_KEY[asked.kind];
+  const stop = !c ? 'This request is no longer there.' : c.status !== 'waiting' ? `${c.decidedBy || 'Another admin'} already ${c.status} this a moment ago.` : ok && !sameRecord(r, shown) ? 'This entry was changed a moment ago. Look at the request again: it shows the new values.' : ok ? cantApply(c, r) : '';
+  if (stop) { await say(`Nothing was ${ok ? 'approved' : 'rejected'}.\n\n${stop}`); return approvalsSheet(); }
+  // what it said until now, for Undo — not a project's value, which the office manager who asked may not see
+  const next = { ...r, ...editPart(c) }, was = Object.fromEntries(Object.keys(editPart(c)).filter(k => c.kind !== 'P' || k === 'name').map(k => [k, r[k] ?? '']));
   const what = changeLines(c, r).join(' ; ') || 'no real change';
   const patch = {
-    changes: S.changes.map(x => (x.id === id ? { ...x, status: ok ? 'approved' : 'rejected', decidedBy: me, decidedAt: stampSec() } : x)),
-    log: logWith([[ok ? 'Approved' : 'Rejected', c.target, `${what} — asked by ${c.by}`]], me),
+    changes: S.changes.map(x => (x.id === id ? { ...x, status: ok ? 'approved' : 'rejected', decidedBy: me, decidedAt: stampSec(), ...(ok && !c.action ? { was } : {}), ...(clean(why) ? { why: clean(why).slice(0, 300) } : {}) } : x)),
+    log: logWith([[ok ? 'Approved' : 'Rejected', c.target, `${what} — asked by ${c.by}${clean(why) ? ` — because: ${clean(why).slice(0, 300)}` : ''}`]], me),
   };
   // an approved advance changes nothing yet: whoever hands over the money then records it against this approval
   if (ok && c.action === 'delete') patch[key] = S[key].map(x => (x.id === c.target ? { ...x, deleted: stampSec(), deletedBy: `${c.by} (approved by ${me})` } : x));
@@ -382,7 +436,7 @@ async function decide(id, ok) {
 async function askDelete(k, id) {
   if (!await unlock('Enter the password to ask for this entry to be deleted.')) return;
   const r = S[KIND_KEY[k]].find(x => x.id === id);
-  if (!confirm(`Ask an admin to delete this?\n\n${whatIs(k, r)}\n\nIt stays as it is until an admin approves.`)) return;
+  if (!await sure(`Ask an admin to delete this?\n\n${whatIs(k, r)}\n\nIt stays as it is until an admin approves.`, 'Ask to delete', true)) return;
   const by = myName() || S.lastBy || '';
   const [[cid], seq] = nextIds('C', 1, S.seq), text = `Delete: ${whatIs(k, r)}`;
   update({
@@ -423,7 +477,7 @@ async function bioOn() {
     const c = await Promise.race([make, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 65000))]);
     saveSession({ ...session, quick: { ...session.quick, cred: bytesB64u(c.rawId) } });
     toast('Face ID / Touch ID is on ✓');
-  } catch { alert('Face ID / Touch ID could not be turned on. Your 4-digit code still works.'); }
+  } catch { say('Face ID / Touch ID could not be turned on. Your 4-digit code still works.'); }
   reopenHere();
 }
 function bioOff() { saveSession({ ...session, quick: { ...session.quick, cred: null } }); toast('Face ID / Touch ID is off'); reopenHere(); }
@@ -431,43 +485,59 @@ function bioOff() { saveSession({ ...session, quick: { ...session.quick, cred: n
 // The pad. mode: 'check' (type the code), 'new' then 'confirm' (choose a code), 'pass' (the password instead).
 // mandatory = it can't be closed (opening the app). Resolves true once unlocked or a code is chosen.
 let pin = null;
+const locked = () => !!(pin && pin.mandatory);
+// whatever opens while the app is locked (a notification, an answer that comes late) opens under the lock, never over it
+function lockOnTop() { const d = $('#lock'); if (locked() && d.open) { d.close(); d.showModal(); } }
 function pinPrompt({ why, mode = 'check', mandatory = false }) {
+  if (locked()) return Promise.resolve(false); // nothing takes the place of the lock: a prompt with a Cancel would open the app
   if (pin) pin.resolve(false); // a newer prompt replaces an older one
   return new Promise(resolve => {
     pin = { why, mode: mode === 'check' && !quick() ? 'pass' : mode, mandatory, typed: '', first: '', err: '', busy: false, resolve };
     const d = $('#lock');
-    pinDraw();
     if (!d.open) d.showModal();
+    pinDraw();
     if (pin.mode === 'check' && quick().cred) bioTry(false); // straight to Face ID; the pad is right there if it fails
   });
 }
 function pinDraw() {
-  const p = pin, q = quick();
-  const title = { check: 'Enter your code', new: 'Choose a 4-digit code', confirm: 'Type the code again', pass: 'Enter your password' }[p.mode];
-  const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-pin="${n}">${n}</button>`).join('');
-  $('#lockIn').innerHTML = `${WIDE_LOGO}<h2>${title}</h2><p class="lk-why">${esc(p.why)}</p>
-    ${p.mode === 'pass' ? `<form id="lkPwForm"><input type="password" id="lkPw" autocomplete="current-password" placeholder="Your password" required><p class="err">${esc(p.err)}</p><button class="btn primary">Unlock</button></form>`
-      : `<div class="dots${p.err ? ' shake' : ''}">${Array.from({ length: PIN_LEN }, (_, i) => `<i class="${i < p.typed.length ? 'on' : ''}"></i>`).join('')}</div>
-      <p class="err">${esc(p.busy ? 'Checking…' : p.err)}</p>
-      <div class="keypad">${keys}${p.mode === 'check' && q && q.cred ? '<button type="button" class="ghostkey" data-pin="bio" aria-label="Use Face ID">🙂</button>' : '<span></span>'}<button type="button" data-pin="0">0</button><button type="button" class="ghostkey" data-pin="del" aria-label="Delete">⌫</button></div>`}
-    <div class="lk-foot">${p.mode === 'check' ? '<button type="button" class="link" data-pin="pass">Use my password</button>' : ''}${p.mode === 'pass' && q ? '<button type="button" class="link" data-pin="code">Use my code</button>' : ''}${p.mandatory ? '' : '<button type="button" class="link" data-pin="cancel">Cancel</button>'}</div>`;
-  if (p.mode === 'pass') $('#lkPw').focus();
+  const p = pin, q = quick(), face = p.mode === 'check' && q && q.cred, kind = [p.mode, p.why, p.mandatory, face].join('|'), box = $('#lockIn');
+  if (box.dataset.kind !== kind) {
+    box.dataset.kind = kind;
+    const title = { check: 'Enter your code', new: 'Choose a 4-digit code', confirm: 'Type the code again', pass: 'Enter your password' }[p.mode];
+    const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-pin="${n}">${n}</button>`).join('');
+    box.innerHTML = `${WIDE_LOGO}<h2>${title}</h2><p class="lk-why">${esc(p.why)}</p>
+    ${p.mode === 'pass' ? `<form id="lkPwForm" method="post">${userHidden(signedIn() ? session.user.username : '')}<label class="fld pwf"><input type="password" id="lkPw" name="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password" required><button type="button" data-act="showPw" aria-label="Show the password" aria-pressed="false">${ico('eye')}</button></label><p class="err" role="alert"></p><button class="btn primary">Unlock</button></form>`
+      : `<div class="dots" role="img">${'<i></i>'.repeat(PIN_LEN)}</div>
+      <p class="err" role="alert"></p>
+      <div class="keypad">${keys}${face ? `<button type="button" class="ghostkey" data-pin="bio" aria-label="Use Face ID or Touch ID">${ico('face')}</button>` : '<span></span>'}<button type="button" data-pin="0">0</button><button type="button" class="ghostkey" data-pin="del" aria-label="Delete the last number">${ico('del')}</button></div>`}
+    <div class="lk-foot">${p.mode === 'check' ? '<button type="button" class="link" data-pin="pass">Use my password</button>' : ''}${p.mode === 'pass' && q ? '<button type="button" class="link" data-pin="code">Use my code</button>' : ''}${p.mandatory ? '' : '<button type="button" class="link" data-pin="cancel">Cancel</button>'}</div>
+    ${p.mode === 'pass' ? '<p class="muted">Forgot it? Ask an admin to give you a new one.</p>' : ''}`;
+    if (p.mode !== 'pass') box.focus(); // read out from the top; the keyboard's numbers work too
+  }
+  $('.err', box).textContent = p.busy ? 'Checking…' : p.err;
+  if (p.mode === 'pass') return $('#lkPw').select();
+  const dots = $('.dots', box);
+  dots.setAttribute('aria-label', `${p.typed.length} of ${PIN_LEN} numbers typed`);
+  $$('i', dots).forEach((d, i) => d.classList.toggle('on', i < p.typed.length));
+  dots.classList.remove('shake'); if (p.err && !p.typed) { void dots.offsetWidth; dots.classList.add('shake'); }
 }
 function pinDone(ok) {
   const p = pin;
-  pin = null;
+  pin = null; $('#lockIn').dataset.kind = $('#lockIn').innerHTML = ''; // nothing typed stays behind
   if (ok && session.quick && session.quick.tries) saveSession({ ...session, quick: { ...session.quick, tries: 0 } });
   $('#lock').close();
   p.resolve(ok);
 }
 async function bioTry(say) {
-  if (await bioCheck()) { if (pin) pinDone(true); }
-  else if (say && pin) { pin.err = 'Face ID did not work. Type your code.'; pinDraw(); }
+  const p = pin, ok = await bioCheck();
+  if (pin !== p) return; // answered another way, or the app locked meanwhile
+  if (ok) pinDone(true);
+  else if (say) { pin.err = 'Face ID did not work. Type your code.'; pinDraw(); }
 }
 async function pinKey(k) {
   const p = pin;
   if (!p || p.busy) return;
-  if (k === 'cancel') return pinDone(false);
+  if (k === 'cancel') return p.mandatory ? undefined : pinDone(false);
   if (k === 'bio') return bioTry(true);
   if (k === 'pass' || k === 'code') { p.mode = k === 'pass' ? 'pass' : 'check'; p.err = ''; p.typed = ''; return pinDraw(); }
   if (k === 'del') { p.typed = p.typed.slice(0, -1); return pinDraw(); }
@@ -486,6 +556,7 @@ async function pinKey(k) {
   // check: let the dots fill, then the slow check
   p.busy = true; pinDraw();
   const q = session.quick, good = await slowHash(p.typed, q.salt) === q.hash;
+  if (pin !== p) return;
   p.busy = false;
   if (good) return pinDone(true);
   const tries = (q.tries || 0) + 1;
@@ -498,20 +569,28 @@ async function pinKey(k) {
 async function pinPassword(e) {
   e.preventDefault();
   const p = pin, pw = $('#lkPw').value;
-  if (!p) return;
-  if (await slowHash(pw, session.check.salt) === session.check.hash) return pinDone(true);
-  p.err = 'Wrong password. Try again.'; pinDraw();
+  if (!p || p.busy) return;
+  p.busy = true; pinDraw();
+  const err = await passwordOk(pw).then(ok => (ok ? '' : 'Wrong password. Try again.'), passwordErr);
+  if (pin !== p) return;
+  if (!err) return pinDone(true);
+  p.busy = false; p.err = err; pinDraw();
 }
 
 // Every time the app is opened or comes back, it asks for the code (or Face ID). A new sign-in chooses the code first.
+// Resolves true once the app is open.
 let showMoney = false; // the balances on Accounts home, shown after the code was given; hidden again when the app locks
-function lockApp() {
-  if (!signedIn() || mustSignIn() || (pin && pin.mandatory)) return;
-  showMoney = false; unlockedUntil = 0;
+async function lockApp() {
+  if (!signedIn() || mustSignIn() || locked()) return false;
+  showMoney = false; unlockedUntil = 0; scanStop();
   if (!quick() && !(session.quick && session.quick.len === PIN_LEN)) {
-    return pinPrompt({ mode: 'new', mandatory: true, why: 'You type it (or use Face ID) every time you open the app.' }).then(() => { render(); offerBio(); });
+    const chosen = await pinPrompt({ mode: 'new', mandatory: true, why: 'You type it (or use Face ID) every time you open the app.' });
+    if (chosen) { render(); offerBio(); }
+    return chosen;
   }
-  pinPrompt({ mandatory: true, why: session.user.name }).then(() => render());
+  const open = await pinPrompt({ mandatory: true, why: session.user.name });
+  if (open) render();
+  return open;
 }
 async function offerBio() {
   if (!(await bioAvailable()) || session.quick.cred) return;

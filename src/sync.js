@@ -51,11 +51,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 // what a Google Sheet script from before cash/bank moves can store
 const OLD_SERVER_KINDS = ['E', 'R', 'P', 'L', 'S'];
 const OUTDATED_MSG = 'The Google Sheet script needs updating before some new records (employees, files, days not worked …) can reach the sheet. Everything else is syncing; those are kept safe on this device.';
-const NEWEST_SCRIPT = 27; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
+const NEWEST_SCRIPT = 29; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
 // What an older script still keeps on the phones: the version that first stores it. From NEEDED_SCRIPT on, everything goes
 // up and a newer script only improves things — said quietly, never as a warning (owner, 23 Oct 2026: the message showed
 // "needed" while everything worked).
-const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour']];
+const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment']];
 const NEEDED_SCRIPT = 23, SCRIPT_GAINS = [[16, 'regular payments, bank details, documents and invoices'], [19, 'the buying list, suppliers and trips'], [20, 'SSP changes and photos on detail lines'], [22, 'what you let an office manager see'], [23, 'the warehouse — stock, goods received, goods out and delivery notes']];
 // what a record is, in a few words: messages about changes the sheet did not take say which ones
 function recordLabel(id) {
@@ -124,17 +124,19 @@ function manualLink(f) {
 function inviteHint(f) {
   const v = f.elements.invite.value.trim(), box = $('.invite-hint', f), link = parseInvite(v);
   const needLogin = !!link && !link.k;
-  if (needLogin) $('.loginfields', f).hidden = false;
+  // an old kind of invite carries the company code: nothing to sign in with
+  const fields = $('.loginfields', f); fields.hidden = !!link && !needLogin; $$('input', fields).forEach(i => { i.required = !fields.hidden; });
   box.className = 'invite-hint ' + (!v ? '' : link ? 'good' : 'bad');
-  box.textContent = !v ? '' : link ? (needLogin ? '✓ Invite link OK — type your username and password, then tap Sign in.' : '✓ Invite link OK — tap Sign in.') : /join=/.test(v) ? '✗ This link is cut off or changed. Copy it again from the message, or use the web app link and code below.' : `✗ This is not an invite link. It starts with ${appUrl()}#join=`;
+  box.textContent = !v ? '' : link ? (needLogin ? '✓ Invite link OK — type your username and password.' : '✓ Invite link OK — tap Sign in.') : /join=/.test(v) ? '✗ This link is cut off or changed. Copy it again from the message, or use the web app link and code below.' : `✗ This is not an invite link. It starts with ${appUrl()}#join=`;
 }
 
 // Every request says who is asking: this phone's sign-in, or (no sign-in yet) the company code.
-// Signing in and setting up logins send their own details instead.
+// Signing in, setting up logins and a computer waiting to be let in by a phone send their own details instead.
+// device: what this phone or computer is called in the list of linked devices ("K7Q Chrome on Mac").
 async function callServer(link, body) {
-  const who = body.op === 'login' || body.op === 'setup' ? {} : signedIn() ? { token: session.token } : { key: link.k };
+  const who = ['login', 'setup', 'linkWait'].includes(body.op) ? {} : signedIn() ? { token: session.token } : { key: link.k };
   // sees: 1 = this app knows what an office manager may be given (sheet script v22 sends it only then)
-  const text = JSON.stringify({ ...body, ...who, sees: 1 }), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SYNC_TIMEOUT_MS + text.length / SLOWEST_BPS * 1000);
+  const text = JSON.stringify({ device: `${S ? S.dev : ''} ${browserName()}`.trim(), ...body, ...who, sees: 1 }), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SYNC_TIMEOUT_MS + text.length / SLOWEST_BPS * 1000);
   let res;
   // text/plain body = no CORS preflight, which Apps Script cannot answer
   try { res = await fetch(link.u, { method: 'POST', body: text, signal: ctl.signal }); }
@@ -275,6 +277,7 @@ async function syncNow() {
     if (S.dirty.some(id => !sent.has(id))) syncAgain = true; // more waiting than one batch: send the rest straight after
     sync = notAllowed.size ? { state: 'error', at: stampSec(), err: notAllowedMsg([...notAllowed]) }
       : refused.size ? { state: 'error', at: stampSec(), err: OUTDATED_MSG } : { state: 'ok', at: stampSec(), err: '' };
+    if (changed) news(!was.since);
     if ((changed || was.logins !== S.link.logins || was.v !== S.link.v) && !typing()) render();
   } catch (e) {
     if (e.code === 'LOGIN' && S.link) return signedOutByServer(e.message);
@@ -287,14 +290,14 @@ async function syncNow() {
 }
 const typing = () => { const a = document.activeElement; return !!a && $('#main').contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
 
-function syncText() {
-  const n = (S.dirty || []).length, waiting = n ? ` ${n} change${n === 1 ? '' : 's'} waiting to sync.` : '';
+// what the sheet and this device know of each other, in plain words: [icon, colour, what, more]
+function syncState() {
+  const n = (S.dirty || []).length, waits = n ? `${plural(n, 'change')} waiting to be sent` : '';
   return {
-    idle: `Connected.${waiting}`,
-    syncing: 'Syncing…',
-    ok: `✅ Up to date — last synced ${fmtTime(sync.at)}.${waiting}`,
-    offline: `📴 No internet right now. Everything is saved on this device${n ? ` (${n} change${n === 1 ? '' : 's'} waiting)` : ''} and syncs by itself when the internet is back.`,
-    error: `⚠️ ${sync.err}`,
+    idle: ['tick', 'quiet', 'Connected', waits], syncing: ['loop', '', 'Syncing…', waits],
+    ok: n ? ['clock', 'warn', waits, 'They go by themselves in a moment'] : ['tick', 'in', 'Up to date', `Last synced ${fmtTime(sync.at || stamp())}`],
+    offline: ['belloff', 'warn', 'No internet', `Everything is saved on this ${thisDevice()}${n ? `, with ${waits}` : ''}. It syncs by itself when the internet is back.`],
+    error: ['warn', 'out', 'Something needs a look', esc(sync.err)],
   }[sync.state];
 }
 function paintSync() {
@@ -308,19 +311,19 @@ function paintSync() {
   if (card) card.outerHTML = syncCard();
 }
 function syncCard() {
-  if (!S.link) return `<section class="card pad" id="syncCard"><h3>📊 Company Google Sheet</h3>
-    <p class="muted">Connect your company Google Sheet so phones and computers share the same records. The app keeps working offline and syncs when the internet is on.</p>
-    <button class="btn in" data-act="connect">Connect to Google Sheet 🔒</button></section>`;
-  return `<section class="card pad" id="syncCard"><h3>📊 Company Google Sheet</h3>
-    <p class="muted">${esc(syncText())}${outbox.length ? ` ${outbox.length} file${outbox.length === 1 ? '' : 's'} waiting to upload: ${esc(uploadWhy())}` : ''}</p>
-    ${sync.err === OUTDATED_MSG ? '<button class="btn primary" data-act="howUpdate" style="margin-bottom:10px">Show me how to update it</button>'
-      : (S.link.v || 2) < NEEDED_SCRIPT && can('settings') ? `<p class="note">The Google Sheet script needs updating (this sheet runs version ${S.link.v || 2}; this app needs ${NEWEST_SCRIPT}). Until then ${esc(SCRIPT_GAINS.filter(([v]) => (S.link.v || 2) < v).map(([, t]) => t).join(', '))} stay on this phone. <button class="link" data-act="howUpdate">Show me how</button></p>`
-      : (S.link.v || 2) < NEWEST_SCRIPT && can('settings') ? `<p class="muted">Everything is syncing. With the newer sheet script (version ${NEWEST_SCRIPT}; this sheet runs ${S.link.v}) ${esc(OPTIONAL_GAINS.filter(([v]) => S.link.v < v).map(([, t]) => t).join(', and '))} — update it when you have two minutes: <button class="link" data-act="howUpdate">Show me how</button></p>` : ''}
-    ${outbox.length ? `<details class="more"><summary>${outbox.length} file${outbox.length === 1 ? '' : 's'} waiting to upload</summary><ul class="waiting">${outbox.slice(0, 12).map(f => `<li>${esc(f.no || f.name)}${uploadFails.has(f.id) ? ` — <span class="out-c">${esc(uploadFails.get(f.id))}</span>` : ''}</li>`).join('')}</ul>
+  if (!S.link) return `<section id="syncCard"><h2 class="subh">Google Sheet</h2><div class="group"><div class="grow"><span class="ntile">${ico('chart')}</span><span class="gw"><b>Not connected</b><small>Connect the company Google Sheet so phones and computers share the same records. The app keeps working without internet.</small></span></div></div>
+    <button class="btn primary under" data-act="connect">Connect to Google Sheet</button></section>`;
+  const [ic, tone, what, more] = syncState(), v = S.link.v || 2, gains = list => esc(list.filter(([x]) => v < x).map(([, t]) => t).join(', '));
+  return `<section id="syncCard"><h2 class="subh">Google Sheet</h2><div class="group">
+    <div class="grow sync"><span class="ntile ${tone}">${ico(ic)}</span><span class="gw" role="status"><b>${what}</b>${more ? `<small>${more}</small>` : ''}</span><button class="btn small ghost" data-act="syncNow">Sync now</button></div>
+    ${sync.err === OUTDATED_MSG ? setRow(['warn', 'Update the sheet script', 'Show me how', 'howUpdate'])
+    : v < NEEDED_SCRIPT && can('settings') ? setRow(['warn', 'Update the sheet script', `It runs version ${v}; this app needs ${NEWEST_SCRIPT}. Until then ${gains(SCRIPT_GAINS)} stay on this ${thisDevice()}.`, 'howUpdate'])
+      : v < NEWEST_SCRIPT && can('settings') ? setRow(['new', 'A newer sheet script is ready', `Version ${NEWEST_SCRIPT}; this sheet runs ${v}. With it ${gains(OPTIONAL_GAINS)}.`, 'howUpdate']) : ''}
+    ${outbox.length ? `<details class="grow-more"><summary class="grow"><span class="ntile warn">${ico('clip')}</span><span class="gw"><b>${plural(outbox.length, 'file')} waiting to upload</b><small>${esc(uploadWhy())}</small></span>${chevron}</summary><ul class="waiting">${outbox.slice(0, 12).map(f => `<li>${esc(f.no || f.name)}${uploadFails.has(f.id) ? `: <span class="out-c">${esc(uploadFails.get(f.id))}</span>` : ''}</li>`).join('')}</ul>
       <button class="btn small ghost" data-act="retryUploads">Try again now</button></details>` : ''}
-    ${S.link.sheet && can('money') ? `<a class="btn in" href="${esc(S.link.sheet)}" target="_blank" rel="noopener">Open the Google Sheet</a>` : ''}
-    <div class="two" style="margin-top:10px"><button class="btn ghost" data-act="syncNow">Sync now</button>${can('phones') ? '<button class="btn ghost" data-act="invite">📲 Add a phone 🔒</button>' : ''}</div>
-    ${signedIn() ? '' : '<p class="center"><button class="link" data-act="disconnect">Disconnect this device 🔒</button></p>'}</section>`;
+    ${S.link.sheet && can('money') ? `<a class="grow" href="${esc(S.link.sheet)}" target="_blank" rel="noopener"><span class="ntile in">${ico('list')}</span><span class="gw"><b>Open the Google Sheet</b><small>All records, in Google</small></span>${chevron}</a>` : ''}
+    ${can('phones') ? setRow(['phone', 'Add a phone', 'Send someone the invite link', 'invite']) : ''}
+    ${signedIn() ? '' : setRow(['no', `Disconnect this ${thisDevice()}`, 'It stops sharing records with the sheet', 'disconnect'])}</div></section>`;
 }
 
 function howUpdateSheet() {
@@ -343,7 +346,7 @@ function connectForm() {
     <p class="hint">Do this once, on the main computer. The setup guide shows where to find these two things.</p>
     <form data-form="connect">
       <label class="fld"><span>Web app link</span><input name="url" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec" autofocus></label>
-      <label class="fld"><span>Company code</span><input name="key" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="From the “Read me” tab of the Google Sheet"></label>
+      <label class="fld"><span>Company code</span><input name="key" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="From the “Read me” tab"></label>
       <p class="err"></p>
       <button class="btn in">Connect</button>
     </form>`);
@@ -356,7 +359,7 @@ async function doConnect(f) {
   try { ({ link, res } = await firstContact(typed)); }
   catch (e) { return formErr(f, null, e.message); }
   const theirs = (res.pull || []).find(p => p.k === 'S');
-  if (theirs && !confirm(`This Google Sheet already has records for "${theirs.d.company}".\n\nAdd this device's entries to it?`)) return;
+  if (theirs && !await sure(`This Google Sheet already has records for "${theirs.d.company}".\n\nAdd this device's entries to it?`, 'Add them')) return;
   // send everything this device has; the sheet keeps the newest copy of each record.
   // If the sheet already has a company, its name and password win.
   S = { ...S, link: { ...link, since: 0, sheet: sheetOk(res.sheet) }, dirty: [...allIds(S), ...(theirs ? [] : ['settings'])], settingsU: theirs ? 0 : S.settingsU };
@@ -376,7 +379,7 @@ async function doJoin(f) {
   let res;
   try { ({ link, res } = await firstContact(link)); }
   catch (e) {
-    if (e.code === 'LOGIN') { $('.loginfields', f).hidden = false; return formErr(f, 'username', 'This company now uses logins. Type your username and password, then tap Join.'); }
+    if (e.code === 'LOGIN') { $('.loginfields', f).hidden = false; return formErr(f, 'username', 'This company now uses logins. Type your username and password.'); }
     return formErr(f, null, /^No internet/.test(e.message) ? 'No internet. Joining needs internet once — try again when connected.' : e.message);
   }
   if (!(res.pull || []).some(p => p.k === 'S')) return formErr(f, null, 'That Google Sheet has no company yet. Connect the main computer first.');
@@ -396,19 +399,12 @@ async function joinSignedIn(f, link, username, password) {
   $('.err', f).textContent = 'Signing in…';
   const dev = newDev();
   let res;
-  try { ({ link, res } = await firstContact(link, { op: 'login', username, password, device: dev })); }
+  try { ({ link, res } = await firstContact(link, { op: 'login', username, password, device: `${dev} ${browserName()}` })); }
   catch (e) {
     const offline = /^No internet/.test(e.message);
     return formErr(f, offline ? null : 'password', offline ? 'No internet. Joining needs internet once — try again when connected.' : e.message);
   }
-  S = { v: 2, company: '', pass: null, ...noRecords(), kindsSeen: KINDS_SEEN, seq: {}, dev, dirty: [], settingsU: 0, createdAt: stampSec(), lastBackup: null, link: { u: link.u, k: '', since: 0, sheet: '', logins: true } };
-  await signedInAs(res, password);
-  navigator.storage?.persist?.();
-  history.replaceState(null, '', location.pathname);
-  tab = 'menu';
-  await syncNow();
-  render(); toast(`Welcome, ${res.me.name} ✓`);
-  lockApp(); // a new sign-in chooses its 4-digit code first
+  await cameIn(res, { password, link, dev });
 }
 async function inviteSheet() {
   if (!await unlock('Enter the password to add a phone. The invite link gives access to the company records.')) return;
@@ -425,7 +421,7 @@ async function inviteSheet() {
 async function disconnect() {
   if (!await unlock('Enter the password to disconnect this device from the Google Sheet.')) return;
   const n = S.dirty.length;
-  if (!confirm(`Stop syncing this device with the Google Sheet?${n ? `\n\n⚠️ ${n} change${n === 1 ? ' has' : 's have'} not reached the Google Sheet yet.` : ''}\n\nRecords stay on this device.`)) return;
+  if (!await sure(`Stop syncing this device with the Google Sheet?${n ? `\n\n⚠️ ${n} change${n === 1 ? ' has' : 's have'} not reached the Google Sheet yet.` : ''}\n\nRecords stay on this device.`, 'Stop syncing', true)) return;
   clearTimeout(syncTimer);
   S = { ...S, link: null, dirty: [] }; save();
   sync = { state: 'idle', at: '', err: '' };

@@ -45,10 +45,12 @@ const scriptV = fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8
 const appV = fs.readFileSync(path.join(root, 'src', 'sync.js'), 'utf8').match(/^const NEWEST_SCRIPT = (\d+);/m)[1];
 if (scriptV !== appV) throw new Error(`Code.gs is version ${scriptV} but src/sync.js NEWEST_SCRIPT is ${appV}`);
 
-const js = ['core.js', 'calc.js', 'files.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'invoices.js', 'advances.js', 'buying.js', 'suppliers.js', 'trips.js', 'buypdf.js', 'stock.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'main.js'].map(read).join('\n');
+const js = ['core.js', 'ui.js', 'calc.js', 'files.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'invoices.js', 'advances.js', 'buying.js', 'suppliers.js', 'trips.js', 'buypdf.js', 'stock.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
 // a build whose code does not even parse must never reach a phone (a stray comment once ate a closing brace)
 new (require('vm').Script)(js, { filename: 'app.js' });
-const page = read('shell.html').replace('<!--APP-->', () => `<script>\n${js}</script>`);
+// the look: base (what was there), system (the shared parts), then one file an area
+const css = ['base', 'system', 'home', 'notify', 'signin', 'people', 'trade', 'docs', 'desk'].map(f => read(`css/${f}.css`)).join('\n');
+const page = read('shell.html').replace('/*CSS*/', () => css).replace('<!--APP-->', () => `<script>\n${js}</script>`);
 const version = crypto.createHash('sha256').update(page).digest('hex').slice(0, 10);
 const html = page.replace('__VERSION__', version);
 
@@ -60,6 +62,6 @@ const cname = path.join(root, 'docs', 'CNAME');
 const home = fs.existsSync(cname) ? `https://${fs.readFileSync(cname, 'utf8').trim()}/${TEST ? 'test/' : ''}` : '';
 fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify(home ? { version, home } : { version }) + '\n'); // the app asks for this to spot updates
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), read('manifest.webmanifest'));
-for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'watermark.png']) fs.copyFileSync(path.join(root, 'src', f), path.join(out, f));
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'logo-sbb.png', 'watermark.png', 'badge.png']) fs.copyFileSync(path.join(root, 'src', f), path.join(out, f));
 fs.copyFileSync(path.join(root, 'apps-script', 'Code.gs'), path.join(out, 'sheet-script.txt')); // .txt so browsers show it, ready to copy
 console.log(`built ${path.relative(root, out)}/ — index.html ${(html.length / 1024).toFixed(0)} KB, version ${version}${TEST ? ' (TEST COPY)' : ''}`);

@@ -25,7 +25,7 @@ let res = post({ key, since: 0, push: [settings, old, income] });
 assert.ok(res.ok, res.error);
 
 /* ---------- before logins: everything works exactly as before ---------- */
-assert.deepStrictEqual([get().version, get().logins, get().required], [27, false, false]);
+assert.deepStrictEqual([get().version, get().logins, get().required], [29, false, false]);
 res = post({ key, since: 0, push: [] });
 assert.strictEqual(res.pull.length, 3, 'company code still gives everything');
 assert.deepStrictEqual([res.logins, res.me, res.refused], [false, null, []]);
@@ -272,7 +272,7 @@ const driverTok = login('driver', 'drive-pass').token;
 for (let i = 0; i < 5; i++) post({ op: 'password', token: driverTok, old: 'guess' + i, password: 'whatever1' });
 assert.strictEqual(post({ op: 'password', token: driverTok, old: 'drive-pass', password: 'whatever1' }).ok, false, 'locked after 5 wrong guesses');
 assert.strictEqual(login('driver', 'drive-pass').ok, false);
-// at most 10 signed-in phones per person
+// at most 10 signed-in devices per person
 for (let i = 0; i < 12; i++) login('md', 'md-pass1');
 assert.ok(tab('_sessions').grid.filter((r, i) => i > 0 && r[1] === mdId).length <= 10);
 assert.ok(post({ op: 'password', token: storeTok, old: 'store-pass', password: 'store-new1' }).ok);
@@ -289,13 +289,121 @@ assert.ok(post({ token: ownerTok, since: 0, push: [] }).ok, 'signed-in phones ke
 assert.ok(post({ op: 'require', token: ownerTok, on: false }).ok);
 assert.ok(post({ key, since: 0, push: [] }).ok, 'switching it off brings the company code back');
 
-/* ---------- sign out, and sessions unused for 30 days end ---------- */
+/* ---------- a computer signed in by scanning its QR code (owner, 23 Dec 2026) ---------- */
+const rows = () => tab('_sessions').grid.slice(1).filter(r => r[0]);
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const rowOf = token => tab('_sessions').grid.find(r => r[0] === sha(token));
+const newCode = () => { const secret = crypto.randomBytes(32).toString('base64url'); return { secret, code: crypto.createHash('sha256').update(secret).digest('base64url') }; };
+const waitFor = (secret, device = 'ABC Chrome on Mac') => post({ op: 'linkWait', secret, device });
+const sayYes = (token, code) => post({ op: 'linkOk', token, code });
+const WAIT = { ok: true, wait: true }, SEEN = { ok: true, wait: true, seen: true };
+const linkPc = (token, device) => { const c = newCode(); waitFor(c.secret, device); assert.ok(sayYes(token, c.code).ok); return waitFor(c.secret, device); };
+{
+  const { secret, code } = newCode();
+  assert.strictEqual(sayYes(mary2, code).ok, false, 'a code no computer is waiting with');
+  assert.deepStrictEqual(waitFor(secret), WAIT, 'the computer waits until the code is scanned');
+  assert.strictEqual(sayYes(undefined, code).code, 'LOGIN', 'only a phone that is signed in can say yes');
+  assert.strictEqual(post({ op: 'linkAsk', code }).code, 'LOGIN');
+  assert.strictEqual(sayYes(mary2, 'https://example.com').ok, false, 'another QR code is not taken');
+  assert.deepStrictEqual(post({ op: 'linkAsk', token: mary2, code }), { ok: true, device: 'Chrome on Mac' }, 'the phone is told which browser is asking');
+  assert.deepStrictEqual(waitFor(secret), SEEN, 'and the computer that a phone is looking');
+  assert.ok(sayYes(mary2, code).ok);
+  assert.strictEqual(sayYes(ownerTok, code).ok, false, 'a code one person said yes to cannot be taken over by another');
+  assert.deepStrictEqual(waitFor(code), WAIT, 'what the QR code shows (a photo of it) signs nobody in');
+  for (const bad of [undefined, null, 7, [secret], { secret }, '', 'x', `${secret}!`, 'a'.repeat(4000)]) assert.deepStrictEqual(waitFor(bad), WAIT, 'only a real secret is looked at');
+  const got = waitFor(secret);
+  assert.deepStrictEqual([got.ok, got.me.username], [true, 'mary'], 'the computer that made it is signed in as the person who scanned it');
+  assert.deepStrictEqual(waitFor(secret), WAIT, 'once');
+  assert.ok(post({ token: got.token, since: 0, push: [] }).ok, 'and it syncs');
+  const mine = post({ op: 'devices', token: mary2 }).devices, pc = mine.find(d => d.device === 'ABC Chrome on Mac');
+  assert.ok(pc && pc.qr && !pc.here && mine.filter(d => d.here).length === 1 && !JSON.stringify(mine).includes(got.token), 'the phone lists where it is signed in, never the sign-ins themselves');
+  // a computer that was let in by a phone lets no other computer in
+  const other = newCode(); waitFor(other.secret);
+  assert.strictEqual(sayYes(got.token, other.code).ok, false, 'a linked computer cannot link another');
+  assert.deepStrictEqual(waitFor(other.secret), WAIT);
+  assert.strictEqual(post({ op: 'endDevice', token: ownerTok, id: pc.id }).ok, false, "nobody signs out someone else's computer");
+  assert.ok(!post({ op: 'endDevice', token: mary2, id: pc.id }).devices.some(d => d.id === pc.id));
+  assert.strictEqual(post({ token: got.token, since: 0, push: [] }).code, 'LOGIN', 'signed out from the phone');
+  // two minutes later the yes is gone
+  const late = newCode(); waitFor(late.secret);
+  assert.ok(sayYes(mary2, late.code).ok);
+  Object.keys(gas.cache).filter(k => k.startsWith('LINK_')).forEach(k => delete gas.cache[k]);
+  assert.deepStrictEqual(waitFor(late.secret), WAIT, 'a yes is good for two minutes only');
+  // a made-up name is not shown to anybody
+  const odd = newCode(); waitFor(odd.secret, 'ABC the office: press Yes to get your salary');
+  assert.strictEqual(post({ op: 'linkAsk', token: mary2, code: odd.code }).device, 'An unknown browser');
+}
+// a yes ends with the sign-in that gave it: signed out, or a new password from an admin, before the computer came for it
+for (const end of [t => post({ op: 'logout', token: t }), () => saveUser(ownerTok, { id: mdId, password: 'md-pass1' })]) {
+  const phone = login('md', 'md-pass1').token, c = newCode();
+  waitFor(c.secret); assert.ok(sayYes(phone, c.code).ok);
+  assert.ok(end(phone).ok);
+  const before = rows().length, got = waitFor(c.secret);
+  assert.deepStrictEqual([got.ok, got.token, rows().length], [false, undefined, before], 'the phone was signed out in between: no sign-in');
+}
+// the person's phones hear about it; a failure there never costs the sign-in
+{
+  const phone = login('md', 'md-pass1').token, usual = gas.fetchReply.fn;
+  gas.props.PUSH_KEY = JSON.stringify({ project_id: 'p', client_email: 'a@b', private_key: crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } }).privateKey });
+  assert.ok(post({ op: 'pushToken', token: phone, fcm: 'tok-md-3333333333333333', device: 'iPhone' }).ok);
+  const sent = () => gas.fetches.filter(f => /messages:send$/.test(f.url)).map(f => JSON.parse(f.payload).message.data);
+  const n = sent().length;
+  const got = linkPc(phone, 'QQQ Edge on Windows'), told = sent().slice(n);
+  assert.deepStrictEqual([got.ok, told.length, told[0].title, told[0].body], [true, 1, 'A computer was signed in to your account', 'Edge on Windows. Not you? Open Linked devices and sign it out.']);
+  assert.ok(!JSON.stringify(told).includes(got.token));
+  gas.fetchReply.fn = () => { throw new Error('Google is down'); };
+  delete gas.cache.PUSH_AT;
+  assert.ok(linkPc(phone, 'QQR Edge on Windows').token, 'signed in although the phones could not be told');
+  gas.fetchReply.fn = usual; delete gas.props.PUSH_KEY;
+}
+
+/* ---------- the password typed again on a device that has none stored ---------- */
+{
+  const t = login('md', 'md-pass1').token, check = password => post({ op: 'checkPassword', token: t, password });
+  assert.deepStrictEqual(check('md-pass1'), { ok: true });
+  assert.strictEqual(post({ op: 'checkPassword', password: 'md-pass1' }).code, 'LOGIN');
+  for (let i = 0; i < 5; i++) assert.strictEqual(check('guess' + i).ok, false);
+  assert.strictEqual(check('md-pass1').ok, false, 'guesses count towards the same lock');
+  const users = tab('_users').grid, lock = users[0].indexOf('lockUntil');
+  users.find(r => r[0] === mdId)[lock] = '0';
+  assert.ok(check('md-pass1').ok);
+}
+
+/* ---------- how many devices, and for how long ---------- */
+{
+  saveUser(ownerTok, { id: mdId, password: 'md-pass1' }); // starts with none
+  const phone = post({ op: 'login', username: 'md', password: 'md-pass1', device: 'AAA Safari on iPhone' }).token;
+  rowOf(phone)[3] = String(Date.now() - 20 * 864e5); // the phone has not been used for 20 days
+  const pcs = [];
+  for (let i = 0; i < 12; i++) { const c = newCode(), dev = `PC${i % 10} Chrome on Mac`; waitFor(c.secret, dev); const p2 = i ? pcs[0].by : login('md', 'md-pass1').token; sayYes(p2, c.code); pcs.push({ by: p2, ...waitFor(c.secret, dev) }); rowOf(pcs[i].token)[3] = String(Date.now() - (60 - i) * 1000); }
+  const theirs = rows().filter(r => r[1] === mdId);
+  assert.ok(theirs.length <= 10 && rowOf(phone), 'computers never push out a phone');
+  assert.ok(rowOf(pcs[11].token) && !rowOf(pcs[0].token), 'the computer unused the longest goes');
+  for (let i = 0; i < 12; i++) post({ op: 'login', username: 'md', password: 'md-pass1', device: `B${i % 10}A Safari on iPhone` });
+  assert.ok(rows().filter(r => r[1] === mdId).length <= 10);
+}
+// rows written before the column "via" (a sheet that ran an older script) stay signed in, and count as normal sign-ins
+{
+  const grid = tab('_sessions').grid, t = login('md', 'md-pass1').token;
+  grid.forEach(r => { r.length = 5; });
+  assert.strictEqual(grid[0].join(), 'token,uid,createdAt,seen,device');
+  assert.ok(post({ token: t, since: 0, push: [] }).ok && post({ token: ownerTok, since: 0, push: [] }).ok, 'still signed in after the script is updated');
+  const n = rows().length;
+  assert.ok(linkPc(t, 'NEW Chrome on Windows').token, 'and may let a computer in');
+  assert.deepStrictEqual([rows().length, tab('_sessions').grid[0][5]], [n + 1, 'via']);
+  assert.ok(post({ token: t, since: 0, push: [] }).ok && post({ token: ownerTok, since: 0, push: [] }).ok, 'and after the table was written again');
+}
+
+/* ---------- sign out, and sessions unused for a long time end: 180 days, a computer let in by a phone 30 ---------- */
 assert.ok(post({ op: 'logout', token: mary2 }).ok);
 assert.strictEqual(post({ token: mary2, since: 0, push: [] }).code, 'LOGIN');
-const sessions = tab('_sessions').grid;
-const ownerRow = sessions.findIndex((r, i) => i > 0 && r[1] === ownerId);
-sessions[ownerRow][3] = Date.now() - 31 * 864e5;
-assert.strictEqual(post({ token: ownerTok, since: 0, push: [] }).code, 'LOGIN', 'expired after 30 days unused');
+{
+  const unused = (token, days) => { rowOf(token)[3] = String(Date.now() - days * 864e5); return post({ token, since: 0, push: [] }); };
+  const pc = linkPc(ownerTok).token;
+  assert.ok(unused(pc, 29).ok && unused(ownerTok, 31).ok && unused(ownerTok, 179).ok, 'using it starts the count again');
+  assert.strictEqual(unused(pc, 31).code, 'LOGIN');
+  assert.strictEqual(unused(ownerTok, 181).code, 'LOGIN', 'expired after 180 days unused');
+}
 
 // a company name that looks like a formula stays plain text in the readable tabs
 post({ key, since: 0, push: [{ ...settings, u: Date.now(), d: { ...settings.d, company: '=IMPORTXML("http://x","//a")' } }] });

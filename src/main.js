@@ -1,10 +1,13 @@
 /* ---------- events ---------- */
 const ACTIONS = {
   tab: b => { tab = b.dataset.tab; render(); scrollTo(0, 0); },
-  close: closeSheet,
+  close: () => leaveSheet(),
+  find: () => findSheet(),
   setupMode: b => { setupMode = b.dataset.mode; render(); const jf = $('form[data-form=join]'); if (jf) inviteHint(jf); },
   addExpense: () => expenseForm(),
   addBulk: () => bulkForm(),
+  payee: b => fillPayee(b), useLast: b => useLast(b), wrongMoney: () => wrongSheet(), moneyRight: () => moneyRight(),
+  wages: () => wagesSheet(), wageDay: b => wagesSheet(b.dataset.d), wageSame: b => wageSame(b), wageAdd: b => wageAdd(b),
   addCredit: b => creditForm(null, b.dataset.project),
   addProject: () => projectForm(),
   addMove: () => moveForm(),
@@ -24,6 +27,8 @@ const ACTIONS = {
   addRow: () => { const rows = $('.brows'); rows.insertAdjacentHTML('beforeend', bulkRow()); $('.brow:last-child input', rows).focus(); },
   delRow: b => { const rows = $('.brows'); if (rows.children.length > 1) b.closest('.brow').remove(); else $$('input', b.closest('.brow')).forEach(i => (i.value = '')); updateBulk(rows.closest('form')); },
   hist: b => { histKind = b.dataset.k; histMonth = ''; render(); },
+  histGo: b => { histKind = b.dataset.k; histMonth = histQuery = ''; tab = 'hist'; render(); scrollTo(0, 0); },
+  homeMore: () => homeMore(),
   backup: () => doBackup(),
   restore: () => $('#restoreFile').click(),
   settings: async () => { if (await unlock('Enter the password to change settings.')) settingsForm(); },
@@ -48,10 +53,14 @@ const ACTIONS = {
   userForm: b => userForm(b.dataset.id),
   requireLogins: b => requireLogins(!!b.dataset.on),
   account: () => accountSheet(),
+  devices: () => devicesSheet(), linkScan: () => scanSheet(), sendLink: () => sendLink(), endDevice: b => endDevice(b), qrAgain: () => qrStart(),
+  asWho: b => { asWho = b.dataset.u || ''; if ($('#sheet').open) signInSheet(); else render(); }, showPw: b => showPw(b), fillPw: b => fillPw(b),
+  changePw: () => passwordSheet(), checkPaperSheet: () => checkPaperSheet(), dropInstall: () => dropInstall(),
+  goPage: b => { closeAll(); ACTIONS[b.dataset.page](b); },
   signOut: () => signOut(),
   approvals: () => approvalsSheet(),
-  bell: () => bellSheet(), pushSheet: () => pushSheet(), pushTest: () => pushTest(), notifyOn: () => notifyOn(), notifyLater: () => notifyLater(), snooze: b => snooze(b.dataset.key), unsnooze: () => unsnooze(), review: () => reviewSheet(), reviewDone: () => reviewDone(),
-  ask: b => askForm(b.dataset.kind, b.dataset.id), askLink: b => askLink(b.dataset.kind, b.dataset.id), askNew: () => askForm('', ''), thread: b => threadSheet(b.dataset.id), qDone: b => qDone(b.dataset.id), messages: () => messagesSheet(),
+  bell: () => bellSheet(), pushSheet: () => pushSheet(), pushTest: () => pushTest(), notifyOn: () => notifyOn(), notifyLater: () => notifyLater(), notifySettings: () => notifySettings(), pushKind: b => pushKind(b), pushHide: b => pushHide(b), setChime: b => setChime(b), noticeMenu: b => noticeMenu(b.dataset.key), unsnooze: () => unsnooze(), review: () => reviewSheet(), reviewDone: () => reviewDone(),
+  ask: b => askForm(b.dataset.kind, b.dataset.id, b.dataset.to), undoChange: b => undoChange(b.dataset.id), activity: b => activitySheet(+b.dataset.days || 7), askLink: b => askLink(b.dataset.kind, b.dataset.id), askNew: () => askForm('', ''), thread: b => threadSheet(b.dataset.id), qDone: b => qDone(b.dataset.id), messages: () => messagesSheet(),
   moveApp: () => moveApp(),
   decide: b => decide(b.dataset.id, !!b.dataset.ok),
   askDelete: b => askDelete(b.dataset.kind, b.dataset.id),
@@ -86,7 +95,7 @@ const ACTIONS = {
   stockCat: b => { stockQ = ''; goStock('stock', b.dataset.v); },
   linkPay: b => payPicker(b.dataset.id, b.dataset.w),
   pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
-  unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.w, b.dataset.e),
+  unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.e),
   receiveForm: b => receiveForm(b.dataset.id),
   openReceipt: b => receiptDetail(b.dataset.id),
   deleteReceipt: b => deleteReceipt(b.dataset.id),
@@ -108,6 +117,7 @@ const ACTIONS = {
   countPdf: () => countPdf(),
   sellStock: b => { if (b.dataset.id && itemOf(b.dataset.id)) shopQ = itemOf(b.dataset.id).name; shopSheet(); },
   cartStep: b => cartSet(b.dataset.id, (cart[b.dataset.id] || 0) + Number(b.dataset.d)),
+  shopCat: b => { const f = $('#sheet form[data-form=shopFind]'); f.elements.q.value = ''; showShop('', b.dataset.v); },
   checkout: () => checkout(),
   deliveryForm: b => deliveryForm(b),
   openDelivery: b => deliveryDetail(b.dataset.id),
@@ -145,8 +155,10 @@ const ACTIONS = {
   delBank: b => deleteBank(b.dataset.id),
   copyBank: b => copyBank(b),
   docs: () => docsSheet(),
-  addDoc: () => docForm(),
-  openDoc: b => docDetail(b.dataset.id),
+  addDoc: b => docForm(null, b.dataset.in),
+  docGroup: b => docGroup(b.dataset.id),
+  docCo: b => { b.closest('form').elements.owner.value = b.dataset.name; },
+  openDoc: b => { docsIn = b.dataset.in || ''; docDetail(b.dataset.id); },
   editDoc: async b => { if (await unlock('Enter the password to change this document.')) docForm(docOf(b.dataset.id)); },
   renewDoc: async b => { if (await unlock('Enter the password to renew this document.')) renewForm(b.dataset.id); },
   delDoc: b => deleteDoc(b.dataset.id),
@@ -182,7 +194,7 @@ const ACTIONS = {
   delExchange: b => deleteExchange(b.dataset.id),
   convertExchange: async b => {
     // with an older sheet script the payment would leave the sheet while the change waits on this phone: balances would be wrong
-    if (S.link && (S.link.v || 0) < 20) return alert('First update the Google Sheet script to version 20 (Settings → Show me how). Then turn this payment into a change.');
+    if (S.link && (S.link.v || 0) < 20) return say('First update the Google Sheet script to version 20 (Settings → Show me how). Then turn this payment into a change.');
     const e = S.expenses.find(x => x.id === b.dataset.id && !x.deleted); if (e && await unlock('Enter the password to turn this payment into a change.')) exchangeForm(null, e);
   },
   paySsp: () => expenseForm(null, { cur: 'SSP' }),
@@ -234,14 +246,14 @@ const ACTIONS = {
   notRegular: b => notRegular(b.dataset.key),
   delLine: b => { const all = $$('.iline'); if (all.length > 1) b.closest('.iline').remove(); else $$('input', b.closest('.iline')).forEach(i => (i.value = '')); refreshInvoice($('#sheet form')); },
 };
-const FORMS = { pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
+const FORMS = { wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
   signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
-  stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, shopFind: f => { shopQ = f.elements.q.value; $('#shopList').innerHTML = shopRows(); }, stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
+  stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
   idea: saveIdea, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, trip: saveTrip, tripPick: saveTripPick, tripCosts: saveTripCosts, buyFilter: filterBuying, pasteList: savePasteList, subIdea: saveSubIdea, budgets: saveBudgets, exchange: saveExchange };
 
 function refreshAmount(input) {
   const n = parseAmount(input.value);
-  input.closest('.fld').querySelector('.amt-preview').textContent = n === null ? '' : money(n, formCur(input.form));
+  input.closest('.fld').querySelector('.amt-preview').textContent = bigSay(n, formCur(input.form));
   refreshRate(input.form);
 }
 // "≈ $55.56" under the SSP rate, so a mistyped rate shows at once
@@ -262,7 +274,10 @@ document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-form]');
   if (!f) return;
   e.preventDefault();
-  FORMS[f.dataset.form](f);
+  // one tap, one entry: not again while this one is still being saved, nor from a sheet that is sliding away
+  if (f.dataset.busy || f.closest('dialog:not([open])')) return;
+  f.dataset.busy = '1';
+  (async () => FORMS[f.dataset.form](f))().finally(() => delete f.dataset.busy);
 });
 document.addEventListener('input', e => {
   const t = e.target;
@@ -272,11 +287,15 @@ document.addEventListener('input', e => {
   if (t.name === 'rate' && t.form) refreshRate(t.form);
   if (t.name === 'zoom' && t.form && t.form._frame) zoomFramer(t.form, +t.value);
   if (t.form && t.form.dataset.form === 'pay') { if (t.name === 'amount') t.form.dataset.typed = '1'; refreshPay(t.form, t); }
+  if (t.form && t.form.dataset.form === 'expense' && ['paidTo', 'reason'].includes(t.name)) refreshHabit(t.form);
+  if (t.form && ['repay', 'empAdvance'].includes(t.form.dataset.form)) refreshBack(t.form, t);
+  if (t.form && t.form.dataset.form === 'wages') refreshWages(t.form, t);
   if (t.form && t.form.dataset.form === 'expense' && t.name === 'amount') t.form.dataset.typed = '1'; // a regular payment's amount no longer follows the periods
   if (t.form && t.form.dataset.form === 'worker') refreshOld(t.form);
   if (t.form && t.form.dataset.form === 'invoice') refreshInvoice(t.form);
   if (t.name === 'rows' && t.form && t.form.dataset.form === 'import') previewImport(t.form);
-  if (t.name === 'invite' && t.form) inviteHint(t.form);
+  if (t.name === 'invite' && t.form) { inviteHint(t.form); if (parseInvite(t.value)) qrStart(); }
+  if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
   if (t.form && t.form.dataset.form === 'buyFilter' && t.name === 'q') filterBuying(t.form);
   if (t.form && t.form.dataset.form === 'exchange') refreshExchange(t.form, t);
@@ -289,16 +308,19 @@ document.addEventListener('input', e => {
   if (t.form && t.form.dataset.form === 'receive') refreshReceive(t.form);
   if (t.form && t.form.dataset.form === 'stockFilter') filterStock(t.form);
   if (t.form && t.form.dataset.form === 'payFind') $('#payList').innerHTML = payRows(t.form.dataset.id, t.form.dataset.w, t.value);
-  if (t.form && t.form.dataset.form === 'shopFind') { shopQ = t.value; $('#shopList').innerHTML = shopRows(); }
+  if (t.form && t.form.dataset.form === 'shopFind') showShop(t.value, '');
   if (t.dataset.cart !== undefined) cartSet(t.dataset.cart, parseNum(t.value) || 0);
   if (t.form && t.form.dataset.form === 'count') refreshCount(t.form);
+  if (t.dataset.sent !== undefined) refreshDnReceipt(t.form);
   if (t.form && t.form.dataset.form === 'stockOut') refreshOut(t.form);
   if (t.form && t.form.dataset.form === 'invoice' && t.name === 'price') t.dataset.typed = '1'; // a price typed by hand stays when the money or rate changes
   if (t.form && t.form.dataset.form === 'invoice' && t.name === 'rate') { $$('.iline', t.form).forEach(r => pickStockLine(r, false)); refreshInvoice(t.form); }
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.name === 'other' && t.form && t.form.dataset.form === 'wages' && t.value) return wagesSheet(t.value);
   if (t.name === 'cur' && t.form) {
+    if (e.isTrusted) t.form.dataset.curSet = '1'; // chosen by hand: the app no longer changes it
     $$('.cur-sym', t.form).forEach(s => (s.textContent = SYM[t.value].trim()));
     $$('.amt-in input', t.form).forEach(refreshAmount);
     if ($('.brows', t.form)) updateBulk(t.form);
@@ -308,6 +330,7 @@ document.addEventListener('change', e => {
   if (t.dataset.attach !== undefined) attachPicked(t);
   if (t.dataset.specpic !== undefined) { specPicked(t.closest('.spec-row'), t.files[0]); t.value = ''; }
   if (t.dataset.mysig !== undefined) saveMySig(t);
+  if (t.dataset.qrphoto !== undefined) scanPhoto(t);
   if (t.dataset.replace !== undefined) replaceFile(t);
   if (t.name === 'photo' && t.type === 'file' && t.form) startFramer(t);
   if (t.form && t.form.dataset.form === 'pay' && t.name === 'month') refreshPay(t.form, t);
@@ -349,7 +372,7 @@ document.addEventListener('paste', e => {
   t.dispatchEvent(new Event('input', { bubbles: true }));
 });
 // another tab of this app saved something: pick it up so neither tab overwrites the other
-addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } if (e.key === SESSION_KEY) { session = loadSession(); render(); } });
+addEventListener('storage', e => { if (e.key === KEY) { S = load(); render(); } if (e.key === SESSION_KEY) { session = loadSession(); if (!signedIn() && pin) pinDone(false); render(); } });
 // sync as soon as the internet comes back, when the app is reopened, and every few minutes
 addEventListener('online', () => scheduleSync(0));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { scheduleSync(0); checkForUpdate(); } });
@@ -361,11 +384,13 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Backspace') { e.preventDefault(); pinKey('del'); }
 });
 $('#lock').addEventListener('cancel', e => { if (pin && pin.mandatory) e.preventDefault(); else if (pin) { e.preventDefault(); pinKey('cancel'); } });
-$('#lock').addEventListener('close', () => { if (pin && pin.mandatory) $('#lock').showModal(); }); // closed by the browser anyway: open again
+$('#lock').addEventListener('close', () => { if (locked() && !$('#lock').open) $('#lock').showModal(); }); // closed by the browser anyway: open again
 // Leaving the app locks it: coming back asks for the code. Not when the app itself sent you away for a moment
 // (the camera, choosing a file, the share sheet) — that is consumed by the next return.
 // ponytail: a picker that was cancelled without leaving keeps the pass until the next return within 5 minutes
 let leftAt = 0, pickerAt = 0;
+// the camera question or the share sheet is over: if it never took the app off the screen, the pass ends with it
+function pickerDone() { const at = pickerAt; setTimeout(() => { if (pickerAt === at && !document.hidden) pickerAt = 0; }, 1000); }
 document.addEventListener('click', e => {
   const t = e.target;
   if ((t.type === 'file') || t.closest('label')?.querySelector('input[type=file]') || t.closest('[data-act=shareShown], [data-act=shareInvite]')) pickerAt = Date.now();
@@ -391,10 +416,19 @@ setInterval(renderLock, 10000);
 
 if (S) { S = migrate(S); save(); repairImportedMoves(); }
 loadOutbox().then(() => { if (outbox.length) uploadFiles(); });
+const openWith = new URLSearchParams(location.search).get('do'); // the app icon's own menu (manifest shortcuts)
 if (S && location.hash) history.replaceState(null, '', location.pathname);
 if (location.search) history.replaceState(null, '', location.pathname + location.hash); // drop ?v= left by an update
 render();
-lockApp(); // opening the app asks for the code (a phone signed in before codes existed chooses one now)
+// opening the app asks for the code (a phone signed in before codes existed chooses one now) — not again when the app has just
+// restarted itself to update; what it was opened for comes after the code
+(justUpdated && quick() ? Promise.resolve(true) : lockApp()).then(open => {
+  if (!S || mustSignIn() || (signedIn() && !open)) return;
+  // a computer's code that came as a link (someone may have sent it) never asks to sign that computer in: only the app's own scanner does
+  if (linkHash && signedIn()) devicesSheet(true);
+  else if (openWith === 'expense') expenseForm();
+  else if (openWith === 'wages') wagesSheet();
+});
 checkForUpdate();
 if ($('form[data-form=join]')) inviteHint($('form[data-form=join]'));
 scheduleSync(0);
@@ -405,11 +439,14 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadCopy || reloading) return; // very first install: this page is already the newest
-    const go = () => { reloading = true; location.reload(); };
-    const busy = [$('#sheet'), $('#pw')].find(d => d.open);
-    if (!busy) return go();
-    toast('A new version is ready — it opens when you close this window');
-    busy.addEventListener('close', go, { once: true });
+    // never in the middle of something: a form, a question, or the code being typed (it was asked for twice)
+    const go = () => {
+      const busy = [$('#lock'), $('#pw'), $('.askbox'), $('#sheet')].find(d => d && d.open);
+      if (busy) return busy.addEventListener('close', () => setTimeout(go), { once: true });
+      reloading = true; markUpdate(); location.reload();
+    };
+    if ($('#sheet').open) toast('A new version is ready. It opens when you close this window');
+    go();
   });
   navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline copy not installed:', e.message));
   document.addEventListener('visibilitychange', () => {

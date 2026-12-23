@@ -4,7 +4,7 @@
 // admins and the office manager; personal ones (IDs, passports) for admins only — the sheet never sends them to anyone
 // else (owner, 11 Oct 2026). The office manager may add papers; only admins change, renew or delete them.
 const DOC_KIND = { company: ['🏢', 'Company documents', 'Licences, certificates, contracts'], vehicle: ['🚚', 'Vehicle documents', 'Registration, insurance, road licence'], personal: ['🪪', 'Personal documents', 'Shareholders’ and staff IDs and passports — admins only'] };
-const DOC_OWNER = { company: ['Belongs to', 'e.g. the company, the Lologo warehouse'], vehicle: ['Vehicle', 'Number plate and type, e.g. KAA 123B truck'], personal: ['Person', 'Whose document is it?'] };
+const DOC_OWNER = { company: ['Company', 'Which company is it for?'], vehicle: ['Vehicle', 'Number plate and type, e.g. KAA 123B truck'], personal: ['Person', 'Whose document is it?'] };
 const docOf = id => S.docs.find(v => v.id === id && !v.deleted);
 const docKinds = () => Object.keys(DOC_KIND).filter(k => k !== 'personal' || can('settings'));
 const remindOf = v => (Number.isFinite(v.remind) ? v.remind : 30);
@@ -18,31 +18,50 @@ function docState(v) {
 }
 const scanOf = id => filesFor(id, 'document').filter(f => !isOldVersion(f)).pop();
 
-// on the first page: what has expired or will within its reminder days, and a word about payments due
-function docBanners() {
-  if (!can('staff')) return '';
-  const due = live(S.docs).filter(v => docState(v).soon).sort((a, b) => a.expires.localeCompare(b.expires));
-  const pays = dueList().filter(([, d]) => isDueSoon(d)).length;
-  return due.slice(0, 3).map(v => `<div class="banner${daysTo(v.expires) < 0 ? '' : ' new'}"><span>${DOC_KIND[v.kind][0]} <b>${esc(v.title)}</b>${v.owner ? ` · ${esc(v.owner)}` : ''} — ${esc(docState(v).text)}</span><button class="btn small" data-act="openDoc" data-id="${esc(v.id)}">Open</button></div>`).join('')
-    + (due.length > 3 ? `<div class="banner"><span>📄 ${due.length - 3} more documents expire soon.</span><button class="btn small" data-act="docs">See all</button></div>` : '')
-    + (pays ? `<div class="banner new"><span>🔁 ${pays} regular payment${pays === 1 ? ' is' : 's are'} due or late.</span><button class="btn small" data-act="tab" data-tab="home">See</button></div>` : '');
+// one tile a company, then vehicles and personal papers (owner, 23 Dec 2026). A company paper belongs to the company typed on it; with
+// no name, or ours, it is our own. ponytail: the first word tells companies apart ("Sample Industries Ltd" = "Sample Industries");
+// keep an id on the paper if two companies ever start with the same word
+const coKey = name => placeKey(name).split(' ')[0];
+const docGroupId = v => (v.kind === 'company' ? `co:${coKey(v.owner) || coKey(S.company)}` : v.kind);
+const DOC_ICON = { company: 'tower', vehicle: 'truck', personal: 'person' };
+const CO_LOGO = { sbb: 'logo-sbb.png' }; // other companies' logos, name included; our own is the app's. A company without one gets an icon and its name
+const docLogo = g => (g.kind !== 'company' ? '' : g.id === `co:${coKey(S.company)}` ? 'logo-wide.png' : CO_LOGO[g.id.slice(3)] || '');
+function docGroups() {
+  const own = { id: `co:${coKey(S.company)}`, kind: 'company', name: S.company, list: [] }, g = new Map([[own.id, own]]), mine = live(S.docs).filter(v => docKinds().includes(v.kind));
+  mine.filter(v => v.kind === 'company').forEach(v => { const id = docGroupId(v); (g.get(id) || g.set(id, { id, kind: 'company', name: v.owner, list: [] }).get(id)).list.push(v); });
+  docKinds().filter(k => k !== 'company').forEach(k => g.set(k, { id: k, kind: k, name: DOC_KIND[k][1], list: mine.filter(v => v.kind === k) }));
+  g.forEach(x => x.list.sort((a, b) => (a.expires || '9').localeCompare(b.expires || '9') || a.title.localeCompare(b.title)));
+  return [...g.values()];
 }
-
+// what a tile says about its papers: what is wrong first, else the next one to renew
+function docsWord(list) {
+  const gone = list.filter(v => v.expires && daysTo(v.expires) < 0).length, soon = list.filter(v => docState(v).soon).length - gone, next = list.find(v => v.expires && daysTo(v.expires) >= 0);
+  return gone ? ['gone', `${gone} expired${soon ? `, ${soon} to renew soon` : ''}`] : soon ? ['warn', `${soon} to renew soon`] : next ? ['', `Renew by ${fmtDate(next.expires)}`] : ['', list.length ? 'No expiry dates' : 'Nothing here yet'];
+}
+let docsIn = ''; // the tile a document was opened from: closing the document goes back to it
 function docsSheet() {
-  const all = live(S.docs);
-  openSheet(`${head('Documents', '')}
-    <p class="hint">Every paper the company must keep and renew. You get a reminder before each one expires.</p>
-    <button class="btn primary" data-act="addDoc">＋ Add a document</button>
-    ${docKinds().map(k => {
-      const list = all.filter(v => v.kind === k).sort((a, b) => (a.expires || '9').localeCompare(b.expires || '9') || a.title.localeCompare(b.title));
-      return `<h3 class="subh">${DOC_KIND[k][0]} ${DOC_KIND[k][1]} (${list.length})</h3>${list.length ? `<div class="card list inset">${list.map(docRow).join('')}</div>` : `<p class="muted">${DOC_KIND[k][2]}.</p>`}`;
-    }).join('')}`);
+  docsIn = '';
+  openSheet(`${head('Documents', '', 'You get a reminder before a paper expires')}
+    <div class="doc-tiles">${docGroups().map(g => { const [tone, word] = docsWord(g.list);
+      const logo = docLogo(g);
+      return `<button class="doc-tile" data-act="docGroup" data-id="${esc(g.id)}">${logo ? `<img class="doc-logo" src="${logo}" alt="${esc(g.name)}">` : `<span class="ntile ${tone ? 'warn' : ''}">${ico(DOC_ICON[g.kind])}</span><b>${esc(g.name)}</b>`}<span class="doc-n">${plural(g.list.length, 'document')}</span><span class="doc-w ${tone}">${tone ? ico('warn') : ''}${esc(word)}</span></button>`; }).join('')}</div>
+    <button class="btn primary" data-act="addDoc">${ico('plus')} Add a document</button>`);
   comeBack(docsSheet);
 }
-function docRow(v) {
+function docGroup(id) {
+  const g = docGroups().find(x => x.id === id);
+  if (!g) return docsSheet();
+  docsIn = id;
+  openSheet(`${head(g.name, '', plural(g.list.length, 'document'))}
+    ${g.list.length ? `<div class="card list inset">${g.list.map(v => docRow(v, id)).join('')}</div>` : `<div class="card empty"><strong>Nothing here yet</strong>${DOC_KIND[g.kind][2]}.</div>`}
+    <button class="btn primary" data-act="addDoc" data-in="${esc(id)}" style="margin-top:16px">${ico('plus')} Add a document</button>`);
+  comeBack(() => docGroup(id));
+  back = docsSheet; // closing it shows the tiles again
+}
+function docRow(v, from = '') {
   const st = docState(v);
-  return `<button class="row" data-act="openDoc" data-id="${esc(v.id)}"><span class="dot">${DOC_KIND[v.kind][0]}</span>
-    <span class="main"><span class="t"><span class="tt">${esc(v.title)}</span>${st.tag}</span><span class="s">${esc([v.owner, st.text].filter(Boolean).join(' · '))}</span></span></button>`;
+  return `<button class="row" data-act="openDoc" data-id="${esc(v.id)}" data-in="${esc(from)}"><span class="ntile ${st.soon ? 'warn' : ''}">${ico(st.soon ? 'warn' : 'doc')}</span>
+    <span class="main"><span class="t"><span class="tt">${esc(v.title)}</span>${st.tag}</span><span class="s">${esc([from.startsWith('co:') ? '' : v.owner, st.text].filter(Boolean).join(' · '))}</span></span></button>`;
 }
 function docDetail(id) {
   const v = docOf(id);
@@ -57,17 +76,19 @@ function docDetail(id) {
       <div class="two" style="margin-top:10px"><button class="btn ghost" data-act="editDoc" data-id="${esc(id)}">✏️ Edit 🔒</button><button class="btn danger" data-act="delDoc" data-id="${esc(id)}">🗑 Delete 🔒</button></div>` : ''}
     ${filesList(filesFor(id, 'document').filter(isOldVersion), 'Earlier versions')}`);
   comeBack(() => docDetail(id));
+  if (docsIn) back = () => docGroup(docsIn);
 }
 
 const dateField = (name, label, val, req) => `<label class="fld"><span>${label}${req ? '' : ' <em>(optional)</em>'}</span><input type="date" name="${name}" value="${esc(val || '')}" ${req ? 'required' : ''}></label>`;
 const scanField = label => `<label class="fld"><span>${label}</span><input type="file" name="scan" accept="image/*,application/pdf" required></label>`;
-function docForm(old, kind) {
-  const d = old || { kind: kind || 'company', remind: 30 }, kinds = old ? [d.kind] : docKinds();
+function docForm(old, from = '') {
+  const at = docGroups().find(g => g.id === from), d = old || { kind: at ? at.kind : 'company', owner: at && at.kind !== 'company' ? '' : at ? at.name : S.company, remind: 30 }, kinds = old ? [d.kind] : docKinds();
   openSheet(`${head(old ? 'Edit document' : 'New document', '', old?.id)}
     <form data-form="doc" data-id="${esc(old?.id || '')}">
       <div class="fld"><span>What kind?</span><div class="curseg">${kinds.map(k => `<label><input type="radio" name="kind" value="${k}" ${k === d.kind ? 'checked' : ''}><span><b>${DOC_KIND[k][0]} ${DOC_KIND[k][1].split(' ')[0]}</b><small>${k === 'personal' ? 'Admins only' : DOC_KIND[k][2].split(',')[0]}</small></span></label>`).join('')}</div></div>
       ${textField('title', 'Document', 'e.g. Trading licence, Insurance, Passport', d.title)}
       <label class="fld"><span class="ownl">${DOC_OWNER[d.kind][0]} <em>(optional)</em></span><input name="owner" value="${esc(d.owner)}" placeholder="${esc(DOC_OWNER[d.kind][1])}" maxlength="120" autocomplete="off"></label>
+      <div class="chips doc-cos" ${d.kind === 'company' ? '' : 'hidden'}>${docGroups().filter(g => g.kind === 'company').map(g => `<button type="button" data-act="docCo" data-name="${esc(g.name)}">${esc(g.name)}</button>`).join('')}</div>
       ${textField('docNo', 'Document number', '', d.docNo, false)}
       ${dateField('issued', 'Issued on', d.issued, false)}
       ${dateField('expires', 'Expires on', d.expires, false)}
@@ -77,12 +98,15 @@ function docForm(old, kind) {
       <p class="err"></p>
       <button class="btn primary">${old ? 'Save changes' : 'Add document'}</button>
     </form>`);
+  if (at) back = () => docGroup(from);
 }
 // the "Vehicle" / "Person" label follows the kind chosen
 function refreshDocKind(f) {
   const k = f.elements.kind.value, [label, ph] = DOC_OWNER[k] || DOC_OWNER.company;
   $('.ownl', f).innerHTML = `${esc(label)} <em>(optional)</em>`;
   f.elements.owner.placeholder = ph;
+  $('.doc-cos', f).hidden = k !== 'company';
+  if (docGroups().some(g => g.kind === 'company' && g.name === f.elements.owner.value) || !f.elements.owner.value) f.elements.owner.value = k === 'company' ? S.company : ''; // a company's name is no number plate
 }
 function docFields(f) {
   const v = Object.fromEntries(new FormData(f)), remind = v.remind === '' ? 30 : Number(v.remind);
@@ -113,7 +137,7 @@ async function saveDoc(f) {
   update({ docs: [...S.docs, { id, ...rec, by, createdAt: stampSec() }], seq, log: logWith([['Added', id, `Document: ${rec.title}${rec.owner ? ` (${rec.owner})` : ''}${rec.expires ? `, expires ${fmtDate(rec.expires)}` : ''}`]], by) });
   await keepFile({ for: id, type: 'document', name: p.name, mime: p.mime }, p.data);
   toast('Document added ✓');
-  docDetail(id);
+  docsIn = docGroupId(rec); docDetail(id);
 }
 function renewForm(id) {
   const v = docOf(id);
@@ -147,7 +171,7 @@ async function saveRenew(f) {
 async function deleteDoc(id) {
   const v = docOf(id);
   if (!v || !await unlock('Enter the password to delete this document.')) return;
-  const by = confirmBy(`Delete "${v.title}" from the documents?\n\nIts scans move to the Drive folder DELETED ENTRIES.`);
+  const by = await confirmBy(`Delete "${v.title}" from the documents?\n\nIts scans move to the Drive folder DELETED ENTRIES.`);
   if (!by) return;
   update({ docs: S.docs.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Document: ${v.title}`]], by) });
   toast('Deleted ✓'); closeAll(); docsSheet();

@@ -54,7 +54,7 @@ Joining needs internet once. After that the phone works offline.
 - **Cash or bank** — every entry says where the money came from or went: 💵 **Cash** or 🏦 **Bank**.
   **Move money** records cash put into the bank (or taken out of it) — that is not spending.
   The Home screen shows **Cash**, **Bank** and **Total** for USD and for SSP.
-- **Import old entries** (Sheet tab) — paste a list, one per line:
+- **Import old entries** (Settings) — paste a list, one per line:
   `Date | Currency | Amount | Paid to | Reason | Location | Project | Paid from | Entered by`.
   *Paid from* is `Cash` or `Bank`; write `Cash → Bank` for a deposit. Lines already in the app are skipped.
 - **SSP entries need today's rate:** when you pick SSP, type **SSP for 1 USD** (it remembers the last one). The

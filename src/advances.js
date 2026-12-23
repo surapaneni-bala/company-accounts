@@ -42,15 +42,16 @@ function advanceBlock(r) {
 }
 function advancesSheet() {
   const open = openAdvances().sort(byAt), maybe = can('edit') ? live(S.expenses).filter(looksLikeAdvance).sort((a, b) => byAt(b, a)).slice(0, 20) : [];
-  const staff = can('staff') ? live(S.expenses).filter(e => e.worker && e.pay === 'advance').sort((a, b) => byAt(b, a)) : [];
+  const staff = can('staff') ? live(S.expenses).filter(e => e.worker && e.pay === 'advance').sort((a, b) => byAt(b, a)) : [], owing = can('staff') ? live(S.workers).map(w => ({ w, a: advanceOf(w) })).filter(x => x.a).sort((x, y) => x.w.name.localeCompare(y.w.name)) : [];
   openSheet(`${head('Advances', 'out')}
     <h3 class="subh">🏪 With suppliers and companies</h3>
     <p class="hint">Money paid before the goods or the work. Each time you collect something, open the advance and tap <b>Take from the advance</b>.</p>
     ${open.length ? `<p class="note">Still with them: <b>${sumText(open)}</b></p><div class="card list inset">${open.map(x => itemRow(x, 'E', true)).join('')}</div>` : '<p class="muted">None open. Tick "Advance to a supplier or company" when you add the payment.</p>'}
     ${maybe.length ? `<h3 class="subh">❓ Entries that look like advances (${maybe.length})</h3><p class="muted">Say which kind each one was. An employee's comes off their pay.</p>
       ${maybe.map(x => { const w = employeeLike(x); return `<div class="card list inset" style="margin-bottom:10px">${itemRow(x, 'E', true)}<div class="sugg">${w ? `<span class="muted">Names ${esc(w.name)}, one of your employees.</span>` : ''}${advanceKindButtons(x)}</div></div>`; }).join('')}` : ''}
-    ${can('staff') ? `<h3 class="subh">👷 Salary advances to employees (${staff.length})</h3><p class="muted">These come off each employee's pay (Employees).</p>
-      ${staff.length ? `<div class="card list inset">${staff.slice(0, 15).map(x => itemRow(x, 'E', true)).join('')}</div>` : ''}` : ''}`);
+    ${can('staff') ? `<h3 class="subh">👷 With employees</h3>
+      ${owing.length ? `<div class="card list inset">${owing.map(({ w, a }) => `<button class="row who" data-act="openWorker" data-id="${esc(w.id)}"><span class="dot avatar">${esc(initials(w.name))}</span><span class="main"><span class="t"><span class="tt">${esc(w.name)}</span></span><span class="s">${esc(a.plan[a.plan.length - 1].left > 0 ? 'No end yet: open to set it' : `${a.repay ? `${money(Math.min(a.repay, w.wage), w.cur)} a month` : 'From the next salary'} · until ${monthName(a.plan[a.plan.length - 1].month)}`)}</span></span><span class="amt">${money(a.debt, w.cur)}<small>left</small></span></button>`).join('')}</div>` : '<p class="muted">Nobody owes an advance.</p>'}
+      ${staff.length ? `<details class="more"><summary>Every advance given (${staff.length})</summary><div class="card list inset">${staff.slice(0, 40).map(x => itemRow(x, 'E', true)).join('')}</div></details>` : ''}` : ''}`);
   comeBack(advancesSheet);
 }
 // A plain entry that was a salary advance: linked to the employee (worker, pay 'advance') so it comes off their pay, like
@@ -63,19 +64,20 @@ async function empAdvanceSheet(id) {
     <form data-form="empAdvance" data-id="${esc(id)}">
       <label class="fld"><span>Which employee?</span><select name="worker">${guess ? '' : '<option value="">Choose…</option>'}${ws.map(w => `<option value="${esc(w.id)}" ${guess && w.id === guess.id ? 'selected' : ''}>${esc(w.name)}${w.status === 'left' ? ' (has left)' : ''}</option>`).join('')}</select></label>
       <p class="muted">It is taken off their pay, like an advance given from Employees. "Paid to" and the signed voucher stay as they are.</p>
-      ${repayField(null)}
+      ${repayField(guess)}
       <p class="err"></p>
       <button class="btn out">Link as a salary advance</button>
     </form>`);
+  refreshBack($('#sheet form'));
 }
-function saveEmpAdvance(f) {
+async function saveEmpAdvance(f) {
   const r = S.expenses.find(x => x.id === f.dataset.id && !x.deleted), w = workerOf(f.elements.worker.value);
   if (!r) return closeSheet();
   if (!w) return formErr(f, 'worker', 'Choose the employee');
   const repay = repayFrom(f);
   if (repay === null) return formErr(f, 'repay', REPAY_ERR);
   const day = r.at.slice(0, 10);
-  if (w.clearedTo && day <= w.clearedTo && !confirm(`This was paid on ${fmtDate(day)}, before ${w.name}'s salary was cleared (up to ${fmtDate(w.clearedTo)}).\n\nLinking it takes it off their pay again. Link it anyway?`)) return;
+  if (w.clearedTo && day <= w.clearedTo && !await sure(`This was paid on ${fmtDate(day)}, before ${w.name}'s salary was cleared (up to ${fmtDate(w.clearedTo)}).\n\nLinking it takes it off their pay again. Link it anyway?`, 'Link it')) return;
   const by = myName() || S.lastBy || '';
   update({ expenses: S.expenses.map(x => (x.id === r.id ? { ...x, worker: w.id, pay: 'advance', ...planFields(w.id, repay), editedAt: stampSec(), editedBy: by } : x)),
     log: logWith([['Edited', r.id, `Linked to ${w.name} as a salary advance (${money(r.amount, r.cur)}) — it comes off their pay${repay ? `, ${money(repay, w.cur)} a month` : ''}`]], by) });
@@ -89,7 +91,7 @@ async function undoAdvance(id) {
   if (!r || !(emp || undoable(r)) || !await unlock('Enter the password to undo the advance.')) return;
   const w = emp && workerOf(r.worker), day = r.at.slice(0, 10);
   const cleared = w && w.clearedTo && day <= w.clearedTo ? `\n\n${w.name}'s salary was already cleared up to ${fmtDate(w.clearedTo)} with this advance taken off. Undoing it means they are owed ${money(r.amount, r.cur)} more.` : '';
-  if (!confirm(emp ? `Is ${money(r.amount, r.cur)} to ${r.paidTo} not a salary advance to ${w ? w.name : 'an employee'}?\n\nIt stops coming off their pay and stays a normal payment.${cleared}` : `Is ${money(r.amount, r.cur)} to ${r.paidTo} not an advance?\n\nIt stays a normal payment.`)) return;
+  if (!await sure(emp ? `Is ${money(r.amount, r.cur)} to ${r.paidTo} not a salary advance to ${w ? w.name : 'an employee'}?\n\nIt stops coming off their pay and stays a normal payment.${cleared}` : `Is ${money(r.amount, r.cur)} to ${r.paidTo} not an advance?\n\nIt stays a normal payment.`, 'It is not an advance')) return;
   const by = myName() || S.lastBy || '', drop = emp ? ['worker', 'pay', 'month', 'repay'] : ['advance', 'advanceTotal'];
   const plain = Object.fromEntries(Object.entries(r).filter(([k]) => !drop.includes(k)));
   update({ expenses: S.expenses.map(x => (x.id === id ? { ...plain, editedAt: stampSec(), editedBy: by } : x)), notAdvance: [...(S.notAdvance || []), id],
@@ -102,7 +104,7 @@ function notAdvance(id, inList) { update({ notAdvance: [...(S.notAdvance || []),
 async function makeAdvance(id) {
   const r = S.expenses.find(x => x.id === id && !x.deleted);
   if (!r || !await unlock('Enter the password to mark this as an advance.')) return;
-  if (!confirm(`Mark ${money(r.amount, r.cur)} to ${r.paidTo} as an advance to a supplier or company?\n\nThen each time goods or work are collected you take them from it, and it shows what is left.`)) return;
+  if (!await sure(`Mark ${money(r.amount, r.cur)} to ${r.paidTo} as an advance to a supplier or company?\n\nThen each time goods or work are collected you take them from it, and it shows what is left.`, 'Mark as an advance')) return;
   const by = myName() || S.lastBy || '';
   update({ expenses: S.expenses.map(x => (x.id === id ? { ...x, advance: true, advanceTotal: x.amount, editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', id, `Marked as an advance to ${r.paidTo} (${money(r.amount, r.cur)})`]], by) });
   toast('Marked as an advance ✓');
