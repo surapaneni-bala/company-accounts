@@ -49,14 +49,14 @@ function changeMeans(c, r) {
   } else if (c.kind === 'W' && c.action === 'delete') {
     means.push(`${r.name} is removed from the employees. Payments already made to them stay in Accounts.`);
   } else if (c.kind === 'W') {
-    const a = ledgerOf(r).balance, b = ledgerOf(next).balance, drop = Math.round((a - b) * 100) / 100;
+    const early = salaryBefore(next, S.expenses), a = ledgerOf(r).balance, b = ledgerOf(next).balance, drop = Math.round((a - b) * 100) / 100;
     if (cents(a) !== cents(b) || r.cur !== next.cur) owed = { label: 'Salary owed today', was: owedWord(a, r.cur), will: owedWord(b, next.cur) };
     if (changed('clearedTo') || changed('openingAmount')) {
       if (drop > 0) warn.push(`${money(drop, r.cur)} of salary would no longer be owed.`, ...(marksPaid(c) ? tellAsk(c).more : ['No salary payment was recorded with this.']));
       else if (drop < 0) warn.push(`${money(-drop, r.cur)} more salary would be owed to ${r.name}.`);
     }
     if (changed('wage')) means.push('The new wage counts for all the salary not yet paid, not only from today.');
-    else if (changed('start') && drop > 0) warn.push(`${money(drop, r.cur)} of salary would no longer be owed: the days before ${fmtDate(next.start)} would not count as worked.`, `Check the day ${r.name} really started.`);
+    else if (changed('start') && drop > 0) warn.push(`${money(drop, r.cur)} of salary would no longer be owed: the days before ${fmtDate(next.start)} would not count as worked.`, ...(early.sum ? [`${money(early.sum, r.cur)} already paid as salary for ${joinAnd(early.months.map(monthName))} would show as paid ahead, and come off the next salaries.`, `If ${r.name} was only away, reject this and ask ${who} to use “Days not worked”.`] : [`Check the day ${r.name} really started.`]));
     if (changed('start')) means.push(`Salary would count from ${fmtDate(next.start)}.`);
     if (changed('status') || changed('left')) means.push(next.status === 'left' ? `${r.name} stops earning${next.left ? ` after ${fmtDate(next.left)}` : ''}.` : `${r.name} is working again and earns salary.`);
   } else if (c.kind === 'E' || c.kind === 'R') {
@@ -135,7 +135,7 @@ const recentDecided = () => (S.changes || []).filter(c => c.status !== 'waiting'
 function undoBlock(c, r) {
   if (c.status !== 'approved') return 'Rejected: nothing changed.';
   if (c.undone) return `Undone by ${c.undoneBy || 'an admin'}, ${fmtAbs(c.undone)}.`;
-  if (!r) return 'The entry is no longer on this phone.';
+  if (!r) return `The entry is no longer on this ${thisDevice()}.`;
   if (c.action === 'advance') return live(S.expenses).some(e => e.approval === c.id) ? 'The advance was given: change or delete that payment instead.' : '';
   if (c.action === 'delete') return r.deleted ? '' : 'It has been brought back already.';
   if (r.deleted) return 'The entry was deleted since.';
@@ -158,7 +158,7 @@ async function undoChange(id) {
   if (!await unlock('Enter the password to undo an approved change.')) return;
   if (!await sure(`Undo this?\n\n${whatIs(c.kind, r)}\n${what}`, 'Undo it')) return;
   // looked at again: a sync may have changed it while the question was open
-  const now = S.changes.find(x => x.id === id), block = now ? undoBlock(now, targetOf(now)) : 'The request is no longer on this phone.';
+  const now = S.changes.find(x => x.id === id), block = now ? undoBlock(now, targetOf(now)) : `The request is no longer on this ${thisDevice()}.`;
   if (block) { await say(`Not undone.\n\n${block}`); return approvalsSheet(); }
   const me = myName() || S.lastBy || 'Admin', key = KIND_KEY[c.kind], at = stampSec(), by = `${me} (undid ${c.by}'s change)`, was = oldValues(c);
   const back = x => (c.action === 'delete' ? (({ deleted: _d, deletedBy: _b, ...rest }) => ({ ...rest, editedAt: at, editedBy: by }))(x)

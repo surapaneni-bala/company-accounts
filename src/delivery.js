@@ -26,7 +26,7 @@ function deliveryFor({ inv, out }) {
 }
 function deliveryForm(b) {
   const src = deliveryFor({ inv: b.dataset ? b.dataset.inv : b.inv, out: b.dataset ? b.dataset.out : b.out });
-  if (!src) return toast('Not found on this phone');
+  if (!src) return toast(`Not found on this ${thisDevice()}`);
   if (!src.lines.length) return toast('Everything on it has a delivery note already ✓');
   openSheet(`${head('New delivery note', 'out', src.title)}
     <form data-form="delivery" data-inv="${esc(src.inv || '')}" data-out="${esc(src.out || '')}">
@@ -170,7 +170,7 @@ function receiveDelivery(id) {
       <label class="fld"><span>Their phone <em>(optional)</em></span><input name="rphone" type="tel" maxlength="30" autocomplete="off"></label>
       <div class="two"><label class="fld"><span>Received on</span><input type="date" name="rdate" value="${today()}" min="${esc(d.date)}" max="${today()}" required></label><label class="fld"><span>At</span><input type="time" name="rtime" value="${stamp().slice(11, 16)}" required></label></div>
       <h3 class="subh">The proof</h3>
-      <div class="fld"><span>The receiver signs</span><div class="segs pair"><label><input type="radio" name="sigby" value="paper" checked><span>On the paper</span></label><label><input type="radio" name="sigby" value="phone"><span>On this phone</span></label></div></div>
+      <div class="fld"><span>The receiver signs</span><div class="segs pair"><label><input type="radio" name="sigby" value="paper" checked><span>On the paper</span></label><label><input type="radio" name="sigby" value="phone"><span>On this ${thisDevice()}</span></label></div></div>
       <label class="fld sig-paper"><span>Photo of the signed note <em>(${esc(d.no)} must show)</em></span><input type="file" name="slip" accept="image/*,application/pdf"></label>
       <div class="sig-phone" hidden>${sigField('the receiver')}</div>
       <label class="fld"><span>Photo of the goods ${d.how === 'deliver' ? 'at the client' : 'collected <em>(optional)</em>'}</span><input type="file" name="goods" accept="image/*"></label>
@@ -190,10 +190,10 @@ function refreshDnReceipt(f) {
 }
 function addGeo(b) {
   const f = b.closest('form'), out = $('.geo-out', f);
-  if (!navigator.geolocation) return (out.textContent = 'This phone cannot give its place.');
+  if (!navigator.geolocation) return (out.textContent = `This ${thisDevice()} cannot give its place.`);
   out.textContent = 'Finding where you are…';
   navigator.geolocation.getCurrentPosition(p => { f.elements.geo.value = JSON.stringify({ lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5, acc: Math.round(p.coords.accuracy) }); out.textContent = `Added, to within ${Math.round(p.coords.accuracy)} m.`; },
-    e => { out.textContent = e.code === 1 ? 'Not allowed on this phone. You can save without it.' : 'Not found. You can save without it.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    e => { out.textContent = e.code === 1 ? `Not allowed on this ${thisDevice()}. You can save without it.` : 'Not found. You can save without it.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 }
 async function saveDnReceipt(f) {
   const d = deliveryOf(f.dataset.id), v = Object.fromEntries(new FormData(f));

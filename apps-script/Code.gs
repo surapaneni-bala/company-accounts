@@ -26,7 +26,7 @@ const VIEW_TABS = ['Summary', 'Expenses', 'Money Received', 'Cash & Bank moves',
 // reGular payment (rent, internet, licence fees: due every 1, 3, 6 or 12 months), Bank account (the company's, to be paid into),
 // Vault document (a licence, a vehicle's papers, a passport…: its file is an F record of type 'document'),
 // Klient (who invoices and quotations go to) and Invoice (an invoice or a quotation: its PDF is an F record) — admins only
-const KINDS = ['E', 'R', 'P', 'L', 'S', 'T', 'C', 'W', 'F', 'A', 'G', 'B', 'V', 'K', 'I', 'N', 'U', 'J', 'X', 'M', 'Y', 'O', 'D', 'Q'];
+const KINDS = ['E', 'R', 'P', 'L', 'S', 'T', 'C', 'W', 'F', 'A', 'G', 'B', 'V', 'K', 'I', 'N', 'U', 'J', 'X', 'M', 'Y', 'O', 'D', 'Q', 'H'];
 // the warehouse (owner, 2 Nov 2026): stock items (M), goods received — an import with every cost (Y), goods out (O), and the
 // delivery note (D) every load leaves with: who takes it, the vehicle, and once there who received what, signed, with a photo
 const STOCK_KINDS = ['M', 'Y', 'O', 'D'];
@@ -34,6 +34,8 @@ const OUT_KINDS = ['use', 'damage', 'return', 'count'];
 const FILE_TYPES = ['voucher', 'receipt', 'slip', 'photo', 'attachment', 'profile', 'idphoto', 'letterhead', 'stamp', 'statement', 'document', 'invoice', 'quote', 'delivery'];
 // buying: the list of what to buy (N), suppliers and factories (U) and buying trips (J): admins only (owner, 16 Oct 2026)
 const BUY_KINDS = ['N', 'U', 'J'];
+// tasks (owner, 27 Dec 2026): an N is a task, a thing to buy or work to do. It is given to a person (who, a login id), who
+// receives it without its prices (taskStub_) and says what happened in a report (H) that nobody changes afterwards
 const BUY_STATES = ['idea', 'tobuy', 'ordered', 'inspected', 'shipped', 'received', 'dropped'];
 const CUR_CODE = /^[A-Z]{3}$/; // what goods are priced in abroad: CNY, UGX, KES, AED… (payments stay USD or SSP)
 // the vault's kinds of document: company and vehicle papers are for admins and the office manager; personal ones (the
@@ -76,7 +78,7 @@ const SHAPES = {
   W: d => str_(d.name) && num_(d.wage) && d.wage >= 0 && CURS.indexOf(d.cur) >= 0 && DATE_RE.test(d.start)
     && ['active', 'left'].indexOf(d.status || 'active') >= 0 && (!d.left || DATE_RE.test(d.left)) && (d.openingAmount === undefined || num_(d.openingAmount))
     && (!d.clearedTo || DATE_RE.test(d.clearedTo)) && (d.repay === undefined || (num_(d.repay) && d.repay >= 0)), // repay: an advance from before the app, taken back this much a month
-  F: d => /^[A-Za-z0-9_-]{10,100}$/.test(d.fileId) && str_(d.name) && FILE_MIMES.indexOf(d.mime) >= 0 && SAFE_ID.test(d.for) && FILE_TYPES.indexOf(d.type) >= 0,
+  F: d => /^[A-Za-z0-9_-]{10,100}$/.test(d.fileId) && str_(d.name) && FILE_MIMES.indexOf(d.mime) >= 0 && SAFE_ID.test(d.for) && FILE_TYPES.indexOf(d.type) >= 0 && (d.paper === undefined || d.paper === 'quote' || d.paper === 'slip'),
   G: d => str_(d.name) && str_(d.paidTo) && num_(d.amount) && d.amount > 0 && CURS.indexOf(d.cur) >= 0 && EVERY_MONTHS.indexOf(d.every) >= 0 && DATE_RE.test(d.first)
     && (d.mode === undefined || ACCOUNTS.indexOf(d.mode) >= 0) && (d.project === undefined || str_(d.project)),
   B: d => str_(d.bank) && d.bank.length > 0 && str_(d.number) && d.number.length > 0 && ['accName', 'cur', 'branch', 'swift', 'note'].every(k => d[k] === undefined || str_(d[k])),
@@ -90,12 +92,16 @@ const SHAPES = {
     && (d.rate === undefined || (num_(d.rate) && d.rate > 0)) && (d.ok === undefined || ['waiting', 'approved', 'rejected'].indexOf(d.ok) >= 0) // SSP for 1 USD; a price below the list waiting for an admin
     && (d.dl === undefined || ['deliver', 'collect'].indexOf(d.dl) >= 0) && strs_(d, ['addr', 'okBy', 'why']) && d.items.every(it => it.dlv === undefined || (it.dlv === true && it.m === undefined)) // delivered or collected; the delivery charge line (never an item)
     && (d.tax === undefined || (num_(d.tax) && d.tax >= 0 && d.tax <= 100)) && ['bank', 'from'].every(k => !d[k] || SAFE_ID.test(d[k])) && ['notes', 'project'].every(k => d[k] === undefined || str_(d[k])),
+  // what happened with a task, said by who it was given to or an admin: how it stands, and the next step with its day
+  H: d => SAFE_ID.test(d.task) && str_(d.text) && d.text.trim().length > 0 && d.text.length <= 2000 && (d.said === undefined || TASK_SAID.indexOf(d.said) >= 0)
+    && strs_(d, ['next']) && (d.next || '').length <= 300 && dayOr_(d.due) && (d.src === undefined || d.src === 'chat'),
   // an item to buy: what, its category, every detail as spec lines (label, value), suppliers' quotes, the order, the inspection
   N: d => str_(d.t) && d.t.length > 0 && BUY_STATES.indexOf(d.status) >= 0 && strs_(d, ['cat', 'sub', 'area', 'unit', 'notes', 'link', 'where', 'ship', 'project'])
     && (d.cur === undefined || CUR_CODE.test(d.cur)) && ['qty', 'target'].every(k => d[k] === undefined || (num_(d[k]) && d[k] >= 0)) && (d.pri === undefined || [1, 2, 3].indexOf(d.pri) >= 0)
     && ['trip', 'from', 'under'].every(k => !d[k] || SAFE_ID.test(d[k])) && (d.tags === undefined || (Array.isArray(d.tags) && d.tags.length <= 20 && d.tags.every(str_)))
     && (d.specs === undefined || (Array.isArray(d.specs) && d.specs.length <= 40 && d.specs.every(x => Array.isArray(x) && str_(x[0]) && str_(x[1]) && (x.length === 2 || (x.length === 3 && SAFE_ID.test(x[2])))))) // a line may hold its photo's file
-    && (d.quotes === undefined || (Array.isArray(d.quotes) && d.quotes.length <= 30 && d.quotes.every(q => isObj_(q) && SAFE_ID.test(q.id) && SAFE_ID.test(q.sup) && num_(q.price) && q.price >= 0 && CUR_CODE.test(q.cur))))
+    && (d.quotes === undefined || (Array.isArray(d.quotes) && d.quotes.length <= 30 && d.quotes.every(q => isObj_(q) && SAFE_ID.test(q.id) && SAFE_ID.test(q.sup) && num_(q.price) && q.price >= 0 && CUR_CODE.test(q.cur) && dayOr_(q.till))))
+    && (d.kind === undefined || d.kind === 'buy' || d.kind === 'work') && (d.who === undefined || d.who === '' || SAFE_ID.test(d.who)) && dayOr_(d.due) && dayOr_(d.eta) && strs_(d, ['whoN', 'next', 'div', 'pn', 'dueAt']) && (d.priv === undefined || typeof d.priv === 'boolean')
     && (d.order === undefined || (isObj_(d.order) && SAFE_ID.test(d.order.sup) && num_(d.order.price) && d.order.price >= 0 && CUR_CODE.test(d.order.cur) && num_(d.order.qty) && d.order.qty > 0 && DATE_RE.test(d.order.date)
       && (d.order.rate === undefined || (num_(d.order.rate) && d.order.rate > 0)) // 1 USD = rate in the order's currency
       && (d.order.alloc === undefined || (Array.isArray(d.order.alloc) && d.order.alloc.length <= 20 && d.order.alloc.every(a => isObj_(a) && SAFE_ID.test(a.p) && num_(a.q) && a.q > 0)
@@ -138,6 +144,8 @@ const SHAPES = {
       : SAFE_ID.test(String(d.re)) && d.to === undefined && d.about === undefined)
     && (d.fix === undefined || (d.re === undefined && FIX_KINDS_.indexOf(d.fix) >= 0)), // what needs fixing in the linked entries (9 Nov 2026)
 };
+const TASK_SAID = ['going', 'stuck', 'done', 'back']; // back: an admin looked and it is not finished
+const dayOr_ = v => v === undefined || v === '' || (typeof v === 'string' && DATE_RE.test(v)); // a day, or none
 const strs_ = (d, ks) => ks.every(k => d[k] === undefined || str_(d[k]));
 const EVERY_MONTHS = [1, 3, 6, 12];
 const num_ = v => typeof v === 'number' && isFinite(v);
@@ -166,7 +174,7 @@ const FIX_KINDS_ = ['date', 'amount', 'project', 'payee', 'receipt', 'twice', 'c
 const FIX_TEXT_ = { date: 'wrong date', amount: 'wrong amount', project: 'wrong project or place', payee: 'wrong person paid or reason', receipt: 'receipt missing', twice: 'entered twice', check: 'please check' };
 const MAX_BIG_RECORD = 40000; // a stock count, an invoice or a delivery note may list many items (review, 2 Nov 2026)
 const LOCK_WAIT_MS = 25000;
-const VERSION = 29; // shown when the web app link is opened in a browser
+const VERSION = 30; // shown when the web app link is opened in a browser
 const FMT = {
   USD: '"$"#,##0.00;[Red]-"$"#,##0.00',
   SSP: '"SSP "#,##0.00;[Red]-"SSP "#,##0.00',
@@ -271,11 +279,15 @@ function sync_(req) {
   } catch (err) { console.error('Filing in Drive: ' + err.message); }
   try { if (result.changed) pushFor_(rows, result, user, roles); } catch (err) { console.error('Phone notifications: ' + err.message); } // never stops a sync
   if (!user && !users_().length) setupCode_(); // ready for the owner, inside the sheet
-  const threads = threadsFor_(result.rows, viewer);
-  const pull = result.pull.map(r => view_(viewer, r, hidden, threads)).filter(r => r && !(codeOnly && (r.k === 'W' || r.k === 'F' || r.k === 'V')));
+  const threads = threadsFor_(result.rows, viewer), got = Object.create(null), tasks = Object.create(null);
+  result.pull.forEach(r => { got[r.id] = true; if (r.k === 'N' && user) tasks[r.id] = true; });
+  // a task given to somebody else arrives with what was said and added on it before
+  const older = Object.keys(tasks).length && Number(req.since) > 0 ? result.rows.filter(r => (r[1] === 'H' || r[1] === 'F') && !got[r[0]]).map(toRec_).filter(r => tasks[taskId_(r)]) : [];
+  const pull = result.pull.concat(older).map(r => view_(viewer, r, hidden, threads)).filter(r => r && !(codeOnly && (['W', 'F', 'V', 'H'].indexOf(r.k) >= 0 || r.d.priv)));
   // an entry an office manager had that changed and is no longer hers to see (moved to another project or place, no longer an
   // employee's pay): only its id, so her phone forgets its old copy
-  const forget = viewer && viewer.role === 'manager' && Number(req.since) > 0 ? result.pull.filter(r => r.k === 'E' && !view_(viewer, r, hidden)).map(r => r.id) : [];
+  // likewise a task given to somebody else, or made private
+  const forget = viewer && Number(req.since) > 0 ? result.pull.filter(r => (r.k === 'N' || (r.k === 'E' && viewer.role === 'manager')) && !view_(viewer, r, hidden, threads)).map(r => r.id) : [];
   return {
     ok: true, version: VERSION, seq: result.seq, sheet: user && user.role !== 'admin' ? '' : ss.getUrl(), kinds: KINDS, // the sheet shows every balance
     pull: pull, refused: result.refused, older: (result.older || []).filter(id => pull.some(r => r.id === id)), stamps: result.stamps || [], me: user ? public_(user) : null, forget: forget, rate: newestRate_(result.rows, null, roles),
@@ -300,7 +312,16 @@ function who_(req) {
 // hidden = what the office manager may not have (hiddenFor_): personal documents, other people's expenses, and their files
 // and change requests
 function view_(user, rec, hidden, threads) {
-  if (!user || user.role === 'admin') return rec;
+  if (!user) return rec;
+  const task = taskId_(rec);
+  if (task && !(threads && threads[task])) return null;
+  if ((user.role === 'admin' || user.role === 'claude') && rec.k === 'L' && /^N-/.test(String(rec.d.id)) && !(threads && threads[rec.d.id])) return null; // the Change Log's line on another admin's private task
+  if (user.role === 'admin') return rec;
+  if (user.role === 'claude') { // reads the business; never the company password, nor the vault and the staff's papers (IDs, passports)
+    if (rec.k === 'S') return { id: rec.id, k: rec.k, u: rec.u, d: { company: rec.d.company } };
+    return rec.k === 'V' || (rec.k === 'F' && !/^[NERIYOD]-/.test(String(rec.d.for))) ? null : rec;
+  }
+  if (task) return rec.k === 'N' ? taskStub_(rec) : rec.k === 'F' && rec.d.paper && rec.d.uid !== user.id ? null : rec; // the admins' quotes and bank slips stay theirs
   if (rec.k === 'Q') return threads && threads[rec.d.re || rec.id] ? threadView_(rec) : null; // a question and its replies: to who asked and who was asked
   if (rec.k === 'S') return { id: rec.id, k: rec.k, u: rec.u, d: { company: rec.d.company } };
   if (rec.k === 'B') return rec; // the company's bank details are for everyone to give to clients (no balances)
@@ -314,15 +335,26 @@ function threadView_(rec) {
   const a = aboutsOf_(rec.d);
   return a.some(x => MONEY_WORD_[x.k]) ? Object.assign({}, rec, { d: Object.assign({}, rec.d, { about: a.map(x => (MONEY_WORD_[x.k] ? { k: x.k, id: x.id, what: MONEY_WORD_[x.k] } : x)) }) }) : rec;
 }
-// the questions a login was asked, or asked (admins get every one): their ids map to true
+// Tasks: an admin sees every one but another admin's private ones; anyone else those given to them. A task itself, a report on it
+// or a paper of it: the task's id ('' for anything else)
+const taskId_ = rec => (rec.k === 'N' ? rec.id : rec.k === 'H' ? rec.d.task : rec.k === 'F' && /^N-/.test(String(rec.d.for)) ? rec.d.for : '');
+const mayTask_ = (user, d) => d.who === user.id || ((user.role === 'admin' || user.role === 'claude') && (!d.priv || d.uid === user.id));
+// what the person it was given to receives: what to do, where and by when; never a price, a quote, an order or a budget
+const STUB_KEYS = ['id', 't', 'cat', 'sub', 'kind', 'project', 'pn', 'div', 'area', 'qty', 'unit', 'specs', 'notes', 'who', 'whoN', 'due', 'dueAt', 'next', 'eta', 'pri', 'status', 'steps', 'by', 'uid', 'createdAt', 'deleted'];
+function taskStub_(rec) {
+  const d = { stub: true };
+  STUB_KEYS.forEach(k => { if (rec.d[k] !== undefined) d[k] = rec.d[k]; });
+  return { id: rec.id, k: rec.k, u: rec.u, d: d };
+}
+// the tasks a login may see, and the questions it was asked, or asked (admins get every question): their ids map to true
 function threadsFor_(rows, user) {
   const out = Object.create(null);
-  if (!user || user.role === 'admin') return out;
+  if (!user) return out;
   rows.forEach(r => {
-    if (r[1] !== 'Q') return;
+    if (r[1] !== 'Q' && r[1] !== 'N') return;
     let d = null;
     try { d = JSON.parse(r[4]); } catch (err) { return; }
-    if (d.re === undefined && (d.to === user.id || d.uid === user.id)) out[r[0]] = true;
+    if (r[1] === 'N') { if (mayTask_(user, d)) out[r[0]] = true; } else if (d.re === undefined && (d.to === user.id || d.uid === user.id)) out[r[0]] = true;
   });
   return out;
 }
@@ -394,17 +426,21 @@ function paidTillOpen_(w, id, out) {
   return days >= -1 && days <= PAID_TILL_DAYS && !out.some(r => r[1] === 'E' && r[4].indexOf('"worker":' + JSON.stringify(id)) >= 0 && (d => d.pay === 'salary' && !d.deleted)(JSON.parse(r[4])));
 }
 function allowed_(user, p, before) {
-  if (!user || user.role === 'admin') return true;
+  if (!user) return true;
+  if (p.k === 'N' && before && !mayTask_(user, before)) return false; // another admin's private task
+  if (user.role === 'admin') return true;
+  // Claude writes tasks, reports, suppliers and tasks' papers; it deletes nothing and touches no payment
+  if (user.role === 'claude') return !p.d.deleted && !(before && before.deleted) && (p.k === 'N' ? !!before || p.d.uid === user.id : !before && p.d.uid === user.id && (p.k === 'H' || p.k === 'U' || (p.k === 'F' && /^N-/.test(String(p.d.for)))));
   if (before) return false; // only admins change what is already there (an office manager's edit is a change request)
   if (p.d.uid !== user.id || p.d.deleted) return false; // a new record carries its sender's login and isn't born deleted
   if (p.k === 'F' && BRAND_FILES.indexOf(p.d.type) >= 0) return false; // the company letterhead and stamp: admins only
-  if (p.k === 'F' && /^[KNUJMY]-/.test(String(p.d.for))) return false; // nor photos or papers on clients, the buying list, stock items or imports
+  if (p.k === 'F' && /^[KUJMY]-/.test(String(p.d.for))) return false; // nor photos or papers on clients, suppliers, stock items or imports (on a task: only their own, merge_)
   // a delivery note starts out and its receipt is added to it (merge_ receiptOnly_); one made and received before the phone synced
   // arrives received at once — deliveryOk_ checks that receipt the same way
   if (p.k === 'F' && /^I-/.test(String(p.d.for)) && user.role !== 'manager') return false; // an office manager's own invoices' PDFs
   if (p.k === 'I' && (p.d.ok === 'approved' && !p.d.from || p.d.ok === 'rejected')) return false; // only an admin approves a price (or it came from an approved quotation)
-  if (user.role === 'manager') return ['E', 'L', 'C', 'W', 'F', 'A', 'V', 'K', 'I', 'O', 'D', 'Q'].indexOf(p.k) >= 0 && (p.k !== 'C' || (p.d.status === 'waiting' && MONEY_KINDS.indexOf(p.d.kind) < 0)) && (p.k !== 'V' || p.d.kind !== 'personal');
-  return p.k === 'E' || p.k === 'L' || p.k === 'F' || p.k === 'Q'; // store keeper: own expenses, notes and their receipts; questions
+  if (user.role === 'manager') return ['E', 'L', 'C', 'W', 'F', 'A', 'V', 'K', 'I', 'O', 'D', 'Q', 'H'].indexOf(p.k) >= 0 && (p.k !== 'C' || (p.d.status === 'waiting' && MONEY_KINDS.indexOf(p.d.kind) < 0)) && (p.k !== 'V' || p.d.kind !== 'personal');
+  return p.k === 'E' || p.k === 'L' || p.k === 'F' || p.k === 'Q' || p.k === 'H'; // store keeper: own expenses, notes and their receipts; questions; reports on their tasks
 }
 
 // the delivery note as it was made, now with who received what: status out → done and recv added, every other field the same
@@ -417,6 +453,11 @@ function threadOk_(d, out, index, user, roles) {
   if (i === undefined || out[i][1] !== 'Q') return false;
   const root = JSON.parse(out[i][4]);
   return root.re === undefined && (!limited || root.to === user.id || root.uid === user.id);
+}
+// a report is on a task its sender may see; only an admin sends a task back
+function reportOk_(d, out, index, user) {
+  const i = index[d.task], n = i === undefined || out[i][1] !== 'N' ? null : JSON.parse(out[i][4]);
+  return !!n && !n.deleted && (!user || (mayTask_(user, n) && (d.said !== 'back' || user.role === 'admin')));
 }
 function receiptOnly_(was, now, user, at) {
   if (was.uid !== user.id || was.status !== 'out' || now.status !== 'done' || !now.recv || !recvOk_(now, at)) return false;
@@ -536,19 +577,19 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
   (Array.isArray(push) ? push : []).forEach((p, n) => {
     if (!p || typeof p.id !== 'string' || !p.id || KINDS.indexOf(p.k) < 0 || typeof p.u !== 'number' || !isObj_(p.d)) return;
     if (!SAFE_ID.test(p.id) || (p.k !== 'S' && (p.k === 'L' ? p.d.lid : p.d.id) !== p.id) || !SHAPES[p.k](p.d)) { refused.push(p.id); return; }
-    if (limited && (n >= MAX_PUSH || JSON.stringify(p.d).length > (['I', 'O', 'D', 'Q'].indexOf(p.k) >= 0 ? MAX_BIG_RECORD : MAX_RECORD))) { refused.push(p.id); return; }
+    if (limited && (n >= MAX_PUSH || JSON.stringify(p.d).length > (['I', 'O', 'D', 'Q', 'H', 'N'].indexOf(p.k) >= 0 ? MAX_BIG_RECORD : MAX_RECORD))) { refused.push(p.id); return; }
     const i = index[p.id];
     if (i !== undefined && out[i][1] !== p.k) { refused.push(p.id); return; } // a record never changes kind
     // A phone can't stamp its copy in the future and so block later edits; a copy stored with a future stamp (a phone clock
     // that was ahead) counts as old, so it can be changed again. The same copy sent again (a lost reply) is skipped; an older
     // one too, and the newer one goes back to that phone, which shows it instead of its own (never lost in silence).
-    const stored = i === undefined ? 0 : Number(out[i][2]), sane = stored > cap ? 0 : stored, d = limited ? Object.assign({}, p.d, { by: user.name }) : p.d; // signed by the login that sent it
+    const stored = i === undefined ? 0 : Number(out[i][2]), sane = stored > cap ? 0 : stored, claudeEdit = limited && user.role === 'claude' && p.k === 'N' && i !== undefined, d = limited && !claudeEdit ? Object.assign({}, p.d, { by: user.name }) : p.d; // signed by the login that sent it
     let u = Math.min(p.u, cap);
     // a login other than an admin never changes what is there (an edit is a change request): refused alike whether it can
     // see the entry or not, so nothing is learnt about entries it may not see; the same copy sent again is skipped. One
     // exception: the office manager who made a delivery note adds its receipt to it — nothing else on it changes.
     const receipt = limited && i !== undefined && p.k === 'D' && user.role === 'manager' && receiptOnly_(JSON.parse(out[i][4]), d, user, now);
-    if (limited && i !== undefined && !receipt) { if (out[i][4] !== JSON.stringify(d)) refused.push(p.id); return; }
+    if (limited && i !== undefined && !receipt && !claudeEdit) { if (out[i][4] !== JSON.stringify(d)) refused.push(p.id); return; }
     // an edit made from an older copy than the sheet's (b: the copy it started from): the entry changed on another phone
     // meanwhile, so this one would undo that change — not stored; the sheet's copy goes back and that phone says so
     if (i !== undefined && ((typeof p.b === 'number' && sane > p.b) || late[p.id]) && out[i][4] !== JSON.stringify(d)) { behind.push(i); return; }
@@ -556,7 +597,7 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     if (i !== undefined && sane === u) { if (out[i][4] === JSON.stringify(d)) return; u = sane + 1; } // a different copy at the same instant is the later one
     const before = i === undefined ? null : JSON.parse(out[i][4]);
     if (!receipt && !allowed_(user || null, p, before)) { refused.push(p.id); return; }
-    if (codeOnly && (p.k === 'W' || p.k === 'F' || p.k === 'V')) { refused.push(p.id); return; }
+    if (codeOnly && (p.k === 'W' || p.k === 'F' || p.k === 'V' || p.k === 'H' || (before && before.priv))) { refused.push(p.id); return; }
     const t = p.k === 'C' ? index[p.d.target] : 0;
     if (t === undefined || (p.k === 'C' && out[t][1] !== p.d.kind)) { refused.push(p.id); return; } // a change request needs its entry
     // an edit must leave its entry valid: approving it can never produce a record the sheet would refuse
@@ -583,11 +624,12 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     if (p.k === 'I' && limited && d.type === 'invoice' && d.ok !== 'waiting' && !(before && before.no === d.no) && !issued_(d.no, user.id)) { refused.push(p.id); return; } // a number the sheet gave her
     if (p.k === 'D' && limited && !before && !deliveryOk_(d, now, out, index, p.id)) { refused.push(p.id); return; }
     if (p.k === 'Q' && !threadOk_(d, out, index, user, roles)) { refused.push(p.id); return; } // for a real sale, not more than it sold; a receipt within its bounds
+    if (p.k === 'H' && !reportOk_(d, out, index, user)) { refused.push(p.id); return; }
     if (p.k === 'I' && limited && d.ok === 'waiting' && /^INV-/.test(d.no)) { refused.push(p.id); return; } // a waiting invoice takes its number when approved
     if (p.k === 'F' && limited) { // a file belongs to a record the sender may see (a store keeper: their own)
       const f = index[p.d.for];
       const o = f === undefined ? null : JSON.parse(out[f][4]);
-      if (!o || (user.role === 'store' && o.uid !== user.id) || (out[f][1] === 'V' && o.kind === 'personal') || (out[f][1] === 'I' && o.uid !== user.id)) { refused.push(p.id); return; }
+      if (!o || (out[f][1] === 'N' ? o.deleted || !mayTask_(user, o) : user.role === 'store' && o.uid !== user.id) || (out[f][1] === 'V' && o.kind === 'personal') || (out[f][1] === 'I' && o.uid !== user.id)) { refused.push(p.id); return; }
     }
     seq += 1;
     changed = true;
@@ -742,7 +784,7 @@ function pushFor_(before, result, user, roles) {
   const ids = Object.create(null);
   result.touched.forEach(id => { ids[id] = true; });
   before.forEach(r => { if (ids[r[0]]) try { was[r[0]] = JSON.parse(r[4]); } catch (err) { /* new */ } });
-  result.rows.forEach(r => { if (ids[r[0]] && ['Q', 'C', 'I', 'D', 'O', 'E'].indexOf(r[1]) >= 0) try { now[r[0]] = { k: r[1], d: JSON.parse(r[4]) }; } catch (err) { /* skip */ } });
+  result.rows.forEach(r => { if (ids[r[0]] && ['Q', 'C', 'I', 'D', 'O', 'E', 'N', 'H'].indexOf(r[1]) >= 0) try { now[r[0]] = { k: r[1], d: JSON.parse(r[4]) }; } catch (err) { /* skip */ } });
   const find = id => { const r = result.rows.filter(x => x[0] === id)[0]; try { return r ? JSON.parse(r[4]) : null; } catch (err) { return null; } };
   const admins = Object.keys(roles || {}).filter(id => roles[id].role === 'admin'), others = list => list.filter(u => u && u !== sender);
   const send = [], add = (uids, kind, title, body, tag, go, n) => others(uids).forEach(u => send.push([u, { kind: kind, title: title, body: body, tag: tag, go: go, n: n || 1 }]));
@@ -764,6 +806,12 @@ function pushFor_(before, result, user, roles) {
         if (d.state === 'done') add(to, 'ask', by + ' marked it as sorted', cut_(root.text, 120), 'q-' + d.re, 'thread:' + d.re);
         else add(to, 'ask', by + ' replied', cut_(d.text, 160), 'q-' + d.re, 'thread:' + d.re);
       }
+    }
+    // a task to the person it is given to; a report to the admin who gave it (all of them when that login is gone); an admin's word on it to that person
+    if (k === 'N' && d.who && d.who !== (old && old.who) && BUY_DONE_.indexOf(d.status) < 0) add([d.who], 'ask', (user ? cut_(user.name, 40) : by) + ' gave you a task', cut_(d.t, 120) + (d.due ? '\nBy ' + dayWord_(d.due) : ''), 'n-' + id, 'task:' + id);
+    if (k === 'H' && !old) {
+      const n = find(d.task);
+      if (n) add(d.uid === n.who ? (admins.indexOf(n.uid) >= 0 ? [n.uid] : admins) : [n.who], 'ask', by + ({ done: ' finished a task', stuck: ' is stuck on a task', back: ' sent a task back' }[d.said] || ' wrote on a task'), cut_(n.t, 70) + ': ' + cut_(d.text, 120), 'n-' + d.task, 'task:' + d.task);
     }
     if (k === 'C' && d.status === 'waiting' && !old) asks.push([id, d, by]);
     if (k === 'I' && d.ok === 'waiting' && (!old || old.ok !== 'waiting')) prices.push([id, d, by]);
@@ -802,11 +850,40 @@ function asOne_(list, by) {
     : a.go === 'approvals' ? by + ' sent ' + count + ' things to approve' : by + ' answered ' + count + ' of your requests';
   return { kind: a.kind, title: title, body: cut_(list.map(x => (a.kind === 'stock' || a.kind === 'money' ? x.title : x.body)).join(' · '), 160), tag: a.tag, go: go };
 }
+// How a task stands: its last report that said so, and its day and next step, where whichever was set last counts (the task's own,
+// or the ones a report gave)
+const BUY_DONE_ = ['received', 'dropped'];
+function taskNow_(n, reports) {
+  const list = reports.filter(h => h.task === n.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const last = f => list.filter(f).pop(), fresh = k => last(h => h[k] && String(h.createdAt) >= String(n.dueAt || ''));
+  return { last: list[list.length - 1], said: last(h => h.said), due: (fresh('due') || n).due || '', next: (fresh('next') || n).next || '' };
+}
+// the open tasks that need someone today; see = which ones; admin = also what only admins act on (a finished one, a price running out)
+function taskLines_(recs, t, see, admin) {
+  const live = k => recs.filter(r => r.k === k && SHAPES[k](r.d) && !r.d.deleted).map(r => r.d), H = live('H'), lines = [];
+  live('N').filter(n => BUY_DONE_.indexOf(n.status) < 0 && see(n)).forEach(n => {
+    const now = taskNow_(n, H), left = now.due ? daysBetween_(t, now.due) : null, who = admin && n.whoN ? ' (' + n.whoN + ')' : '';
+    if (now.said && now.said.said === 'done') { if (admin) lines.push('TO CHECK: ' + (now.said.by || n.whoN || 'Someone') + ' finished "' + n.t + '" — ' + cut_(now.said.text, 80)); }
+    else if (left !== null && left <= 1) lines.push((left < 0 ? 'TASK LATE: ' : left ? 'Task due tomorrow: ' : 'TASK DUE TODAY: ') + n.t + who + (now.next ? ' — ' + cut_(now.next, 80) : '') + (left < 0 ? ' (was due ' + now.due + ')' : ''));
+    const till = admin && !n.order ? (n.quotes || []).filter(q => q.till && q.till >= t).sort((a, b) => (a.till < b.till ? -1 : 1))[0] : null;
+    if (till && daysBetween_(t, till.till) <= 3) lines.push('QUOTE RUNS OUT ' + till.till + ': ' + n.t + ' — ' + till.cur + ' ' + till.price);
+    if (n.eta && n.order && daysBetween_(t, n.eta) <= 0) lines.push((n.eta === t ? 'DELIVERY EXPECTED TODAY: ' : 'NOT ARRIVED: ') + n.t + who + (n.eta === t ? '' : ' was expected on ' + n.eta));
+  });
+  return lines;
+}
 const adminIds_ = () => users_().filter(u => u.role === 'admin').map(u => u.id);
 function morningPush_() {
   if (!PropertiesService.getScriptProperties().getProperty('PUSH_KEY')) return;
-  const lines = alertLines_(readAll_(syncTab_(SpreadsheetApp.getActive())).map(toRec_), today_());
-  if (lines.length) push_(adminIds_(), { kind: 'day', title: 'Good morning: ' + lines.length + (lines.length === 1 ? ' thing' : ' things') + ' to see to', body: cut_(lines[0].replace(/^[^A-Za-z0-9]+/, ''), 150) + (lines.length > 1 ? ' and ' + (lines.length - 1) + ' more' : ''), tag: 'morning', go: 'bell' }, false);
+  // the admins: everything there is to see to; each person: the tasks given to them (and an admin's own private ones)
+  const recs = readAll_(syncTab_(SpreadsheetApp.getActive())).map(toRec_), t = today_(), all = alertLines_(recs, t, true), told = Object.create(null);
+  users_().filter(u => u.active).forEach(u => {
+    const lines = u.role === 'admin' ? all.concat(taskLines_(recs, t, d => d.priv && mayTask_(u, d), true)) : taskLines_(recs, t, d => d.who === u.id, false);
+    if (lines.length) { const same = JSON.stringify(lines); (told[same] = told[same] || []).push(u.id); }
+  });
+  Object.keys(told).forEach(same => {
+    const lines = JSON.parse(same);
+    push_(told[same], { kind: 'day', title: 'Good morning: ' + lines.length + (lines.length === 1 ? ' thing' : ' things') + ' to see to', body: cut_(lines[0].replace(/^[^A-Za-z0-9]+/, ''), 150) + (lines.length > 1 ? ' and ' + (lines.length - 1) + ' more' : ''), tag: 'morning', go: 'bell' }, false);
+  });
 }
 // 7 pm: what was spent today, to the admins (never a balance); nothing on a day without payments
 function eveningPush() {
@@ -854,6 +931,7 @@ function account_(req) {
   const me = req.token ? sessionUser_(String(req.token), req.device) : null;
   if (!me) return { ok: false, error: SIGNED_OUT, code: 'LOGIN' };
   if (req.op === 'logout') { endSessions_('', sha_(String(req.token)), true); return { ok: true }; }
+  if (me.role === 'claude') return { ok: false, error: CLAUDE_ONLY };
   if (req.op === 'password') return changePassword_(me, req);
   if (req.op === 'checkPassword') return wrongPassword_(me, req.password) || { ok: true };
   if (req.op === 'pushToken') return pushTokenSave_(me, req);
@@ -897,9 +975,10 @@ function files_(req) {
     saveRows_(FILES_TAB, FILE_COLS, rows.concat([{ fileId: file.getId(), uid: who.user ? who.user.id : '', key: key }]));
     return { ok: true, fileId: file.getId() };
   }
+  if (req.op === 'original' && who.user && who.user.role === 'claude') return { ok: false, error: CLAUDE_ONLY };
   if (req.op === 'original') return original_(who.user, String(req.id || ''));
   const all = readAll_(syncTab_(SpreadsheetApp.getActive())), row = all.filter(r => r[0] === String(req.id) && r[1] === 'F')[0];
-  const rec = row && view_(who.user, toRec_(row), hiddenFor_(all, who.user));
+  const rec = row && view_(who.user, toRec_(row), hiddenFor_(all, who.user), threadsFor_(all, who.user));
   if (!rec) return { ok: false, error: 'This file is not available to you.' };
   const blob = DriveApp.getFileById(rec.d.fileId).getBlob();
   return { ok: true, fileId: rec.d.fileId, name: rec.d.name, mime: rec.d.mime, data: Utilities.base64Encode(blob.getBytes()) };
@@ -1227,7 +1306,10 @@ function changePassword_(me, req) {
 }
 
 /* sessions: one row per signed-in device; the token itself is never stored, only its hash */
-const byQr_ = s => String(s.via) === 'qr';
+// via 'claude' (owner, 27 Dec 2026: "connect the app on the Mac to you"): Claude on an admin's Mac, let in by that admin's phone. It
+// has the role 'claude', not admin: it reads the business and writes tasks (allowed_), and reaches no login, setting or password
+const CLAUDE_ONLY = 'Claude may read the records and write tasks, nothing else.';
+const byQr_ = s => String(s.via) === 'qr' || String(s.via) === 'claude';
 const alive_ = s => Date.now() - Number(s.seen) <= (byQr_(s) ? QR_SESSION_MS : SESSION_MS);
 const newest_ = (a, b) => Number(b.seen) - Number(a.seen);
 // what a device calls itself: "K7Q Chrome on Mac" (its code, then only words from this list: it is shown to people)
@@ -1240,8 +1322,9 @@ function sessionUser_(token, device) {
   if (!s || !alive_(s)) return null;
   const u = users_().filter(x => x.id === String(s.uid))[0];
   if (!u || !u.active) return null;
+  if (String(s.via) === 'claude' && u.role !== 'admin') return null;
   if (now - Number(s.seen) > SEEN_EVERY_MS) { s.seen = now; if (DEVICE_RE.test(String(device))) s.device = String(device); saveRows_(SESSIONS_TAB, SESSION_COLS, sessions); }
-  return u;
+  return String(s.via) === 'claude' ? Object.assign({}, u, { role: 'claude' }) : u;
 }
 /* ---------- signing in a computer by scanning its QR code (owner, 23 Dec 2026: "like WhatsApp Web") ---------- */
 // The computer makes a secret and shows only its fingerprint (sha-256) in the QR code. It asks with the secret (linkWait): the
@@ -1249,6 +1332,7 @@ function sessionUser_(token, device) {
 // (linkOk): kept for two minutes. The computer, which alone holds the secret, asks again and gets a sign-in of that person, once.
 // A photo of the code is worth nothing: the secret is not in it.
 const LINK_S = 120, ASK_S = 300, SECRET_RE = /^[A-Za-z0-9_-]{40,60}$/, CODE_RE = /^[A-Za-z0-9_-]{43}$/;
+const FOR_CLAUDE = ' for Claude: reads the records, writes tasks only'; // asked for with scope 'claude': the phone is told, and its yes covers no more
 const OLD_CODE = 'This code has run out. Look at the computer: it shows a new one.';
 const cache_ = () => CacheService.getScriptCache();
 const codeOf_ = secret => Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, secret, Utilities.Charset.UTF_8)).replace(/=+$/, '');
@@ -1257,7 +1341,7 @@ const linkYes_ = req => (secretOf_(req) ? cache_().get('LINK_' + codeOf_(req.sec
 function linkAsking_(req) {
   if (!secretOf_(req)) return { ok: true, wait: true };
   const key = 'ASK_' + codeOf_(req.secret), was = cache_().get(key);
-  if (!was) cache_().put(key, DEVICE_RE.test(String(req.device)) ? String(req.device).slice(4) : 'An unknown browser', ASK_S);
+  if (!was) cache_().put(key, (DEVICE_RE.test(String(req.device)) ? String(req.device).slice(4) : 'An unknown browser') + (req.scope === 'claude' ? FOR_CLAUDE : ''), ASK_S);
   return was && was[0] === '!' ? { ok: true, wait: true, seen: true } : { ok: true, wait: true }; // seen: a phone is looking at it
 }
 function linkAsk_(req) {
@@ -1274,20 +1358,22 @@ function linkOk_(me, req) {
   if (rowsOf_(SESSIONS_TAB, SESSION_COLS).some(s => String(s.token) === mine && byQr_(s))) return { ok: false, error: 'Use your phone to sign in another computer.' };
   const had = cache_().get('LINK_' + code);
   if (had && had.split('|')[0] !== me.id) return { ok: false, error: 'Someone else already used this code. Show a new one on the computer.' };
-  if (!cache_().get('ASK_' + code)) return { ok: false, error: OLD_CODE };
-  cache_().put('LINK_' + code, me.id + '|' + mine, LINK_S);
+  const ask = cache_().get('ASK_' + code), claude = !!ask && ask.slice(-FOR_CLAUDE.length) === FOR_CLAUDE;
+  if (!ask) return { ok: false, error: OLD_CODE };
+  if (claude && me.role !== 'admin') return { ok: false, error: 'Only an admin can do this.' };
+  cache_().put('LINK_' + code, me.id + '|' + mine + (claude ? '|claude' : ''), LINK_S);
   return { ok: true };
 }
 function linkWait_(req) { // under the script lock, like every request that changes something
   const yes = linkYes_(req);
   if (!yes) return linkAsking_(req);
-  const code = codeOf_(req.secret), uid = yes.split('|')[0], by = yes.split('|')[1];
+  const code = codeOf_(req.secret), uid = yes.split('|')[0], by = yes.split('|')[1], via = yes.split('|')[2] === 'claude' ? 'claude' : 'qr';
   cache_().remove('LINK_' + code); cache_().remove('ASK_' + code); // once: gone before the sign-in is made
   const u = users_().filter(x => x.id === uid)[0];
   // the phone that said yes was signed out since (a new password, a closed login): its yes no longer counts
   const still = rowsOf_(SESSIONS_TAB, SESSION_COLS).some(s => String(s.token) === by && String(s.uid) === uid && alive_(s));
   if (!u || !u.active || !still) return { ok: false, code: 'LINK', error: 'The phone that scanned this code has been signed out since. Show a new code and scan it again.' };
-  const token = startSession_(u, req.device, 'qr');
+  const token = startSession_(u, req.device, via);
   try { // their phones are told; never at the cost of the sign-in
     push_([u.id], { title: 'A computer was signed in to your account', body: (DEVICE_RE.test(String(req.device)) ? String(req.device).slice(4) : 'An unknown browser') + '. Not you? Open Linked devices and sign it out.', tag: 'linked' }, true);
   } catch (err) { console.error('Telling the phones about a new computer: ' + err.message); }
@@ -1297,7 +1383,7 @@ function linkWait_(req) { // under the script lock, like every request that chan
 function devices_(me, req) {
   const here = sha_(String(req.token));
   return { ok: true, devices: rowsOf_(SESSIONS_TAB, SESSION_COLS).filter(s => String(s.uid) === me.id && alive_(s)).sort(newest_)
-    .map(s => ({ id: String(s.token).slice(0, 16), device: String(s.device), since: Number(s.createdAt), seen: Number(s.seen), qr: byQr_(s), here: String(s.token) === here })) };
+    .map(s => ({ id: String(s.token).slice(0, 16), device: String(s.device), since: Number(s.createdAt), seen: Number(s.seen), qr: byQr_(s), claude: String(s.via) === 'claude', here: String(s.token) === here })) };
 }
 function endDevice_(me, req) {
   const id = String(req.id || ''), rows = rowsOf_(SESSIONS_TAB, SESSION_COLS), left = rows.filter(s => !(id.length === 16 && String(s.uid) === me.id && String(s.token).slice(0, 16) === id));
@@ -1407,7 +1493,7 @@ function rebuild_(ss, all) {
   docs_(ss, ctx, of('V').filter(x => !x.deleted), recs);
   invoices_(ss, ctx, of('I').filter(x => !x.deleted), of('K'));
   stock_(ss, ctx, of('M').filter(x => !x.deleted), of('Y').filter(x => !x.deleted), of('O').filter(x => !x.deleted), of('I').filter(x => !x.deleted), of('U'), of('D').filter(x => !x.deleted));
-  buying_(ss, ctx, of('N').filter(x => !x.deleted), of('U'), of('J'));
+  buying_(ss, ctx, of('N').filter(x => !x.deleted), of('U'), of('J'), of('H'));
   filesTab_(ss, ctx, recs);
   // keep the tabs in a fixed order right after "Read me"
   VIEW_TABS.forEach((name, i) => {
@@ -1790,7 +1876,7 @@ function shares_(o, project) {
   return al.concat(rest > 0 ? [{ p: '', q: rest }] : []);
 }
 const usd_ = (amount, o) => (o.cur === 'USD' ? amount : o.rate > 0 ? Math.round(amount / o.rate * 100) / 100 : '');
-function buying_(ss, c, items, sups, trips) {
+function buying_(ss, c, items, sups, trips, reports) {
   const sup = Object.create(null), trip = Object.create(null), cost = Object.create(null);
   sups.forEach(u => { sup[u.id] = u; });
   trips.forEach(j => { trip[j.id] = j; });
@@ -1800,16 +1886,17 @@ function buying_(ss, c, items, sups, trips) {
   const goodsUsd = id => Math.round(items.filter(n => n.order && n.status !== 'dropped' && (n.order.trip === id || n.trip === id)).reduce((t, n) => t + (Number(usd_(n.order.qty * n.order.price, n.order)) || 0), 0) * 100) / 100;
   const best = n => (n.quotes || []).filter(q => !n.cur || q.cur === n.cur).sort((a, b) => a.price - b.price)[0];
   dataTab_(ss, c.company, 'Buying list', '#7c3aed',
-    ['No.', 'Item', 'Category', 'Sub-category', 'Project', 'Area / room', 'Tags', 'Qty', 'Unit', 'Details', 'Notes', 'Where to buy', 'Priority', 'Status', 'Target price', 'Currency', 'Quotes', 'Lowest quote', 'Ordered from', 'Unit price', 'Qty ordered', 'Order total', 'Order currency', 'Ordered on', 'Trip', 'Inspection', 'Shipment', 'Received on', 'Added by', 'Added on', 'For (projects / extra)', '1 USD =', 'Order total USD', 'Part of'],
+    ['No.', 'Item', 'Category', 'Sub-category', 'Project', 'Area / room', 'Tags', 'Qty', 'Unit', 'Details', 'Notes', 'Where to buy', 'Priority', 'Status', 'Target price', 'Currency', 'Quotes', 'Lowest quote', 'Ordered from', 'Unit price', 'Qty ordered', 'Order total', 'Order currency', 'Ordered on', 'Trip', 'Inspection', 'Shipment', 'Received on', 'Added by', 'Added on', 'For (projects / extra)', '1 USD =', 'Order total USD', 'Part of', 'Division', 'Given to', 'Due', 'Next step', 'Delivery expected', 'Last report', 'Reported by', 'Reported on'],
     items.slice().sort((a, b) => String(a.cat || '').localeCompare(String(b.cat || '')) || String(a.t).localeCompare(String(b.t))).map(n => {
-      const q = best(n), o = n.order || {}, st = n.steps || {};
+      const q = best(n), o = n.order || {}, st = n.steps || {}, now = taskNow_(n, reports), h = now.last || {};
       return [n.id, n.t, n.cat || '', n.sub || '', n.project ? c.pname(n.project) : '', n.area || '', (n.tags || []).join(', '), n.qty || '', n.unit || '', (n.specs || []).map(x => x[0] + ': ' + x[1]).join('; '), n.notes || '',
         n.where || '', PRI_TEXT[n.pri] || '', BUY_TEXT[n.status], n.target || '', n.cur || '', (n.quotes || []).length || '', q ? q.cur + ' ' + q.price + ' (' + supName(q.sup) + ')' : '',
         supName(o.sup), o.price === undefined ? '' : o.price, o.qty || '', o.qty ? Math.round(o.qty * o.price * 100) / 100 : '', o.cur || '', o.date || '', tripName(n.trip || o.trip),
         n.insp ? ({ pass: 'Passed ', fail: 'FAILED ', open: 'Checked in part ' })[n.insp.result] + n.insp.date : '', n.ship || '', st.received || '', n.by || '', when_(n.createdAt),
-        n.order ? shares_(o, n.project).map(sh => (sh.p ? c.pname(sh.p) : 'Extra') + ' ' + sh.q).join('; ') : '', o.rate || '', n.order ? usd_(Math.round(o.qty * o.price * 100) / 100, o) : '', n.under && byId[n.under] ? byId[n.under].t : ''];
-    }), ['', '', '', '', '', '', '', 'num', '', '', '', '', '', '', 'num', '', '', '', '', 'num', 'num', 'num', '', 'date', '', '', '', 'date', '', '', '', 'num', 'USD'],
-    [110, 220, 150, 150, 160, 120, 120, 70, 70, 320, 220, 100, 80, 90, 100, 70, 70, 170, 170, 100, 90, 110, 80, 105, 170, 130, 130, 105, 110, 150, 220, 80, 120, 180], null);
+        n.order ? shares_(o, n.project).map(sh => (sh.p ? c.pname(sh.p) : 'Extra') + ' ' + sh.q).join('; ') : '', o.rate || '', n.order ? usd_(Math.round(o.qty * o.price * 100) / 100, o) : '', n.under && byId[n.under] ? byId[n.under].t : '',
+        n.div || '', n.whoN || '', now.due, now.next, n.eta || '', h.text || '', h.by || '', h.createdAt ? when_(h.createdAt) : ''];
+    }), ['', '', '', '', '', '', '', 'num', '', '', '', '', '', '', 'num', '', '', '', '', 'num', 'num', 'num', '', 'date', '', '', '', 'date', '', '', '', 'num', 'USD', '', '', '', 'date', '', 'date'],
+    [110, 220, 150, 150, 160, 120, 120, 70, 70, 320, 220, 100, 80, 90, 100, 70, 70, 170, 170, 100, 90, 110, 80, 105, 170, 130, 130, 105, 110, 150, 220, 80, 120, 180, 150, 130, 105, 240, 105, 320, 130, 150], null);
   const live = sups.filter(u => !u.deleted);
   dataTab_(ss, c.company, 'Suppliers', '#0f766e', ['No.', 'Name', 'Kind', 'City / market', 'Country', 'Contact person', 'Phone / WhatsApp', 'WeChat', 'Email', 'Quotes given', 'Items ordered', 'Note'],
     live.map(u => [u.id, u.name, u.kind || '', [u.city, u.market].filter(Boolean).join(' · '), u.country || '', u.person || '', u.phone || '', u.wechat || '', u.email || '',
@@ -1825,7 +1912,7 @@ function buying_(ss, c, items, sups, trips) {
 // Sent by a daily trigger (allowFiles sets it up) to the address an admin chose in the app (Settings → Morning email).
 // Payments: due in 3 days, today, or late (every morning until paid). Documents: on their reminder day, 7 days and 1 day
 // before, the day they expire, then every Monday while expired. Nothing to say: no email.
-function alertLines_(recs, t) {
+function alertLines_(recs, t, phones) {
   const live = k => recs.filter(r => r.k === k && SHAPES[k](r.d) && !r.d.deleted).map(r => r.d);
   const E = live('E'), lines = [];
   live('G').forEach(g => {
@@ -1885,6 +1972,9 @@ function alertLines_(recs, t) {
     if (q.to === 'admins' && last.uid === q.uid) lines.push('QUESTION from ' + (q.by || names[q.uid] || '?') + ', ' + String(q.createdAt).slice(0, 10) + ': ' + what);
     else if (q.to !== 'admins' && last.uid !== q.to && daysBetween_(String(last.createdAt).slice(0, 10), t) >= 1) lines.push('NO ANSWER YET from ' + (names[q.to] || 'them') + ', asked ' + String(q.createdAt).slice(0, 10) + ': ' + what);
   });
+  taskLines_(recs, t, d => !d.priv, true).forEach(l => lines.push(l));
+  const own = phones ? 0 : N.filter(n => n.priv && taskLines_(recs, t, d => d.id === n.id, true).length).length; // the email only counts the private ones; their admin's phone names them
+  if (own) lines.push(own + ' private task' + (own === 1 ? '' : 's') + ' to see to: open Tasks in the app');
   live('J').forEach(j => {
     const left = daysBetween_(t, j.out), open = N.filter(n => n.trip === j.id && ['idea', 'tobuy'].indexOf(n.status) >= 0).length;
     if ([7, 1, 0].indexOf(left) >= 0) lines.push('Trip ' + (left ? 'in ' + left + ' day' + (left === 1 ? '' : 's') : 'TODAY') + ': ' + j.to + (j.who.length ? ' (' + j.who.join(', ') + ')' : '') + ' — ' + open + ' item' + (open === 1 ? '' : 's') + ' on its buying list');

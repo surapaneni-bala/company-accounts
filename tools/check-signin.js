@@ -1,6 +1,7 @@
 // Signing in and staying signed in, in a real browser: the built app (docs/) against the real apps-script/Code.gs on fake Google
 // services, with a private window for each phone or computer. Everything here is made-up test data on this computer only.
-// Usage: node tools/build.js && node tools/check-signin.js [qr|update|password|find|lock|libs …]   (Chrome on port 9333, see tools/layout-check.js)
+// Usage: node tools/build.js && node tools/check-signin.js [qr|update|password|find|lock|touch|libs …]   (Chrome on port 9333, see tools/layout-check.js)
+// touch runs by itself: Chrome makes a Touch ID key only in the window in front, and the other checks open windows of their own
 'use strict';
 const assert = require('assert');
 const { startSite, openWindow, pause } = require('./browser-kit');
@@ -185,7 +186,7 @@ const CHECKS = {
     await pc.run("tab = 'sheet'; render(); document.querySelector('#main [data-act=installApp]').click()"); assert.strictEqual(await pc.until('window.prompted'), true);
     ok("Settings opens the browser's own install box");
     const menu = JSON.parse(await pc.run("fetch('manifest.webmanifest').then(r => r.text())")).shortcuts;
-    for (const [i, title] of ['Add expense', 'Daily wages', 'Notifications'].entries()) { await pc.go(new URL(menu[i].url, site.url).href); assert.strictEqual(await pc.run("document.querySelector('#sheet').open"), false); await unlockApp(pc); await pc.until(`document.querySelector('#sheet').open && document.querySelector('#sheet h2').innerText.includes('${title}')`); }
+    for (const [i, title] of ['Pay', 'Daily wages', 'Notifications'].entries()) { await pc.go(new URL(menu[i].url, site.url).href); assert.strictEqual(await pc.run("document.querySelector('#sheet').open"), false); await unlockApp(pc); await pc.until(`document.querySelector('#sheet').open && document.querySelector('#sheet h2').innerText.includes('${title}')`); }
     ok("the icon's menu opens Add expense, Daily wages and Notifications, each after the code");
     clean(pc); await pc.close(); site.close();
   },
@@ -294,6 +295,55 @@ const CHECKS = {
     ok('a tapped notification and a question open under the lock, not over it');
     assert.deepStrictEqual(await w.run("(async () => { const r = await pinPrompt({ why: 'other' }); pinKey('cancel'); return [r, pin.mandatory, document.querySelector('#lock').open, await unlock('x')]; })()"), [false, true, true, false]);
     ok('no other prompt takes the place of the lock');
+    clean(w); await w.close(); site.close();
+  },
+  /* Touch ID on a computer, with a pretend fingerprint reader */
+  async touch() {
+    const site = await company(), here = site.url.replace('127.0.0.1', 'localhost'); // a key is made for a name, not for a number
+    const w = await openWindow(`${here}#join=${Buffer.from(JSON.stringify({ u: `${here}exec` })).toString('base64url')}`, { width: 1280 });
+    await w.call('WebAuthn.enable');
+    const reader = async () => (await w.call('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, hasResidentKey: true, isUserVerified: true, automaticPresenceSimulation: true } })).result.authenticatorId;
+    const sheet = () => w.run("document.querySelector('#sheet').open ? document.querySelector('#sheetIn').innerText : ''"), lock = () => w.run('void lockApp()');
+    // Chrome makes a key only in the window in front, and the other checks' windows take that place: then say OK and press again
+    const turnOn = async () => {
+      const was = await w.run('session.quick.cred');
+      for (let i = 0; i < 20; i++) {
+        await w.call('Page.bringToFront'); await pause(150);
+        await w.run("document.querySelector('#sheet [data-act=bioOn]').click()");
+        if (await w.until(`document.querySelector('.askbox') ? 'no' : session.quick.cred !== ${JSON.stringify(was)} ? 'yes' : ''`) === 'yes') return;
+        await w.run("document.querySelector('.askbox [value=ok], .askbox button').click()"); await w.until("!document.querySelector('.askbox')");
+      }
+    };
+    const old = await reader();
+    await fill(w, 'join', { username: 'admin', password: PW.admin });
+    await w.until("pin && pin.mode === 'new'"); await typeCode(w); await w.until("pin.mode === 'confirm'"); await typeCode(w); await w.until('!pin');
+    await w.until("document.querySelector('#sheet').open"); assert.match(await sheet(), /Use Touch ID[\s\S]*with your finger/); assert.ok(!/Face ID/.test(await sheet()));
+    await w.run('closeAll()'); await lock(); await unlockApp(w); await pause(400); assert.strictEqual(await sheet(), '');
+    ok('a Mac offers Touch ID after the code is chosen, and does not ask again after "Not now"');
+    await w.run('void saveSession({ ...session, quick: { ...session.quick, asked: Date.now() - 31 * 864e5 } })');
+    await lock(); await unlockApp(w); await w.until("document.querySelector('#sheet').open");
+    await turnOn(); await w.until("!!session.quick.cred && !document.querySelector('#sheet').open");
+    await lock(); await w.until('!pin'); assert.strictEqual(await sheet(), '');
+    ok('a month later it asks once more; turned on, the app opens with the finger alone');
+    await w.call('WebAuthn.removeVirtualAuthenticator', { authenticatorId: old }); await reader(); // a new Mac: the sign-in came along, the key did not
+    const was = await w.run('session.quick.cred');
+    await lock(); await w.until('pin && pin.bioFailed'); await unlockApp(w); await w.until("document.querySelector('#sheet').open"); assert.match(await sheet(), /Set up Touch ID again\?/);
+    await turnOn(); await w.until(`session.quick.cred !== '${was}' && !document.querySelector('#sheet').open`);
+    await lock(); await w.until('!pin');
+    ok('on a new Mac without the old key the code opens the app, Touch ID is set up again, and works');
+    await w.run('accountSheet()'); await w.until("!!document.querySelector('#bioEnd .switch')"); assert.match(await sheet(), /Touch ID\s+Opens the app with your finger/);
+    await w.run("document.querySelector('#bioEnd .switch').click()"); await w.until("document.querySelector('#bioSub')?.textContent === 'Off'");
+    ok('My account shows it as Touch ID, and turns it off');
+    // an iPad that can't make a key (Keychain off, or no face set up): the app says what to check, not only that it failed
+    await w.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); // a Mac with a touch screen is how an iPad names itself
+    await w.call('Page.reload'); await w.until("typeof pin !== 'undefined' && !!pin"); await unlockApp(w); await w.until('!pin'); await w.run('closeAll()');
+    await w.call('WebAuthn.disable'); await w.call('WebAuthn.enable');
+    await w.call('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasUserVerification: true, hasResidentKey: true, isUserVerified: false, automaticPresenceSimulation: true } });
+    await w.run('void (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => false)'); // what the owner's iPad answered
+    await w.run('accountSheet()'); await w.until("!!document.querySelector('#bioEnd .switch')"); assert.match(await sheet(), /Face ID \/ Touch ID\s+Off\. The iPad may ask/);
+    await w.run("document.querySelector('#bioEnd .switch').click()"); await w.until("!!document.querySelector('.askbox')");
+    assert.match(await w.run("document.querySelector('.askbox').innerText"), /could not be turned on\. In the iPad’s Settings, check[\s\S]*Keychain[\s\S]*AutoFill[\s\S]*code still works/);
+    ok('an iPad that says "not available" still has the switch; when it cannot be turned on, the app says what to check');
     clean(w); await w.close(); site.close();
   },
   /* the libraries from outside: the real files, held to their hashes */

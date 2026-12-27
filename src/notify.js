@@ -22,6 +22,7 @@ function notices() {
   const out = [], admin = can('edit'), uid = myUid(), me = myName();
   const add = (...a) => out.push(notice(...a));
   threadNotices(add, uid);
+  taskNotices(add, uid);
   if (admin) adminNotices(add);
   decidedNotices(add, uid, me);
   if (can('staff')) staffNotices(add);
@@ -79,7 +80,7 @@ function companyNotices(add) {
   if (brand.length) add('brand', 'image', `${brand.map(t => BRAND_WORD[t]).join(' and ').replace(/^./, c => c.toUpperCase())} missing`, `Vouchers, receipts and slips print without ${brand.length > 1 ? 'them' : 'it'}`, brand[0], {}, { go: 'Add' });
   if (can('backup') && !S.link && (S.expenses.length || S.credits.length) && (saved === null || saved >= BACKUP_NAG_DAYS)) add('backup', 'save', saved === null ? 'No backup saved yet' : `The last backup is ${saved} days old`, 'Everything is only on this phone', 'backup', {}, { go: 'Save' });
   if (lost.length) add('lost', 'warn', `${plural(lost.length, 'change')} of yours ${lost.length === 1 ? 'was' : 'were'} not saved`, 'Someone changed the same entry first. See it on Accounts', 'tab', { tab: 'home' }, { go: 'See', tone: 'warn', at: newest(lost, 'at') });
-  if (files.length) add('uploads', 'send', `${plural(files.length, 'file')} on this phone not uploaded yet`, uploadWhy(), 'tab', { tab: 'sheet' }, { go: 'See' });
+  if (files.length) add('uploads', 'send', `${plural(files.length, 'file')} on this ${thisDevice()} not uploaded yet`, uploadWhy(), 'tab', { tab: 'sheet' }, { go: 'See' });
   if (newerVersion) add('update', 'new', 'A new version of the app is ready', 'It takes a few seconds and nothing is lost', 'updateApp', {}, { ...INFO, go: 'Update' });
   if (can('settings') && S.link && (S.link.v || 2) < NEWEST_SCRIPT) add('script', 'gear', 'The Google Sheet script can be updated', `It runs version ${S.link.v || 2}; version ${NEWEST_SCRIPT} is ready`, 'howUpdate', {}, { how: (S.link.v || 2) < NEEDED_SCRIPT ? 'need' : 'info', go: 'Show how' });
 }
@@ -172,7 +173,7 @@ function clearShown(tag) {
 }
 async function noticeMenu(key) {
   const n = notices().find(x => x.key === key);
-  if (n && await askBox({ text: `Not now?\n\n${n.title}. It is hidden on this phone for a week, then it comes back if it is still so.`, ok: 'Hide for a week', cancel: 'Keep it' })) snooze(key);
+  if (n && await askBox({ text: `Not now?\n\n${n.title}. It is hidden on this ${thisDevice()} for a week, then it comes back if it is still so.`, ok: 'Hide for a week', cancel: 'Keep it' })) snooze(key);
 }
 function snooze(key) { update({ snooze: { ...Object.fromEntries(Object.entries(S.snooze || {}).filter(([, d]) => d >= today())), [key]: plusDays(today(), SNOOZE_DAYS) } }); hidDone(); toast('Hidden for a week ✓', ['Undo', () => { const { [key]: _k, ...rest } = S.snooze; update({ snooze: rest }); hidDone(); }]); }
 function unsnooze() { update({ snooze: {} }); bellSheet(); }

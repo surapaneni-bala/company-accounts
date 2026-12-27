@@ -2,17 +2,17 @@
    Like a good Mac app: a light side bar with search and every section, one wide calm page, and an entry opens as a floating
    panel on the right with the page still in view. */
 body.desk { padding-left: 256px; }
-body.desk .side { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 256px; padding: 20px 12px 12px; background: #ECEEF5; border-right: 1px solid var(--line); overflow-y: auto; z-index: 5; scrollbar-width: thin; }
+body.desk .side { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; width: 256px; padding: 20px 12px calc(12px + env(safe-area-inset-bottom)); background: #ECEEF5; border-right: 1px solid var(--line); z-index: 5; }
 .side-logo { width: 148px; height: auto; margin: 0 10px 16px; mix-blend-mode: multiply; }
 .side-find { display: flex; align-items: center; gap: 9px; width: 100%; margin: 0 0 14px; padding: 9px 10px; border: 0; border-radius: 11px; background: var(--card); box-shadow: 0 0 0 .5px rgba(28,31,80,.1), 0 1px 2px rgba(28,31,80,.05); color: var(--muted); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.side-find span { flex: 1; } .side-find kbd { font: 500 12px var(--font); color: var(--faint); } .side-find:hover { color: var(--ink); }
-.side nav { display: flex; flex-direction: column; gap: 1px; flex: 1; }
+.side-find span { flex: 1; } .side-find kbd { font: 500 12px var(--font); color: var(--faint); } @media (hover: hover) { .side-find:hover { color: var(--ink); } .side-i:not(.on):hover, .side-me:hover { background: rgba(28,31,80,.055); } }
+.side nav { display: flex; flex-direction: column; gap: 1px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } .side nav > * { flex: none; } /* too low for every section: only they scroll, the logo and who is signed in stay */
 .side-g { margin: 18px 10px 5px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .side-i { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: 14.5px; font-weight: 500; text-align: left; cursor: pointer; transition: background .12s; }
 .side-i svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
 .side-i span { flex: 1; min-width: 0; } .side-i b { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 600; text-align: center; }
-.side-i:hover { background: rgba(28,31,80,.055); } .side-i.on { background: var(--brand); color: #fff; } .side-i.on svg { color: #fff; }
-.side-me { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 8px 10px; border: 0; border-radius: 12px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; } .side-me:hover { background: rgba(28,31,80,.055); }
+.side-i.on { background: var(--brand); color: #fff; } .side-i.on svg { color: #fff; }
+.side-me { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 8px 10px; border: 0; border-radius: 12px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .side-me .ava { width: 34px; height: 34px; background: var(--brand); color: #fff; font-size: 13px; } .side-me b { display: block; font-size: 14px; line-height: 1.25; } .side-me small { color: var(--muted); font-size: 12px; }
 .side-foot { padding: 6px 10px 0; font-size: 11.5px; color: var(--muted); }
 body.desk .app { max-width: 1240px; padding: 18px 40px 72px; }
@@ -23,19 +23,25 @@ body.desk .banners .banner { margin: 0; max-width: 720px; } body.desk .banner { 
 /* the overview: the sections, and beside them what needs you and what everyone did */
 body.desk .launch { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr); gap: 0 28px; align-items: start; }
 body.desk .launch h1 { grid-column: 1 / -1; font-size: var(--t-head); margin-bottom: 16px; }
-@media (max-width: 1279px) { body.desk .launch { grid-template-columns: minmax(0, 1fr); gap: 22px; } } /* a smaller desktop: what needs you under the sections */
+@media (max-width: 1279px) { /* a smaller window, an iPad: what needs you under the sections, whose tiles fill their rows */
+  body.desk .launch { grid-template-columns: minmax(0, 1fr); gap: 22px; } body.desk .launch h1 { margin-bottom: 0; }
+  body.desk .apps { grid-template-columns: repeat(3, minmax(0, 1fr)); } body.desk .apps:has(> :nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body.desk .go-tile:first-child:nth-last-child(odd) { grid-column: span 2; }
+}
 body.desk .apps { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
 .desk-panels { display: grid; gap: 18px; } .desk-panels .sec-head { margin: 0 0 8px; } .desk-panels .subh:first-of-type { margin-top: 0; }
 /* Accounts: the balances, and beside them the actions and the totals; the recent entries the full width under both */
 body.desk #main[data-tab=home] { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 28px; align-items: start; }
 body.desk #main[data-tab=home] > * { grid-column: 1 / -1; }
-/* lists read as one line a row: what, its details beside it, the amount */
+/* lists read as one line a row: what, its details beside it, the amount (a narrower page keeps two lines: names would wrap) */
+@media (min-width: 1280px) {
 body.desk #main .list > .row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; padding: 11px 18px; column-gap: 16px; }
 body.desk #main .list > .row > .dot, body.desk #main .list > .row > .ntile { grid-row: 1; width: 34px; height: 34px; font-size: 17px; } body.desk #main .list > .row > .ntile { border-radius: 10px; } body.desk #main .list > .row > .ntile .ic { width: 18px; height: 18px; }
 body.desk #main .list > .row + .row::before { left: 68px; }
 body.desk #main .list > .row > .main > .t { grid-column: 2; grid-row: 1; }
 body.desk #main .list > .row > .main > .s { grid-column: 3; grid-row: 1; margin-top: 0; }
 body.desk #main .list > .row > .amt { grid-column: 4; grid-row: 1; min-width: 130px; padding-top: 0; }
+}
 /* an entry opens as a floating panel on the right */
 body.desk dialog.sheet:not(.pwbox) { margin: 10px 10px 10px auto; width: min(660px, 56vw); height: calc(100vh - 20px); height: calc(100dvh - 20px); max-height: none; border-radius: 22px; }
 body.desk .sin { padding: 0 28px 28px; } body.desk .sh-head { margin: 0 -28px 10px; padding: 24px 28px 14px; }
@@ -49,3 +55,42 @@ body.desk .toast { left: calc(50% + 128px); bottom: 28px; }
 body.desk dialog.sheet:not(.pwbox):has(.find-top) { margin: 11vh auto auto; width: min(640px, 60vw); height: auto; max-height: 72vh; }
 /* a low laptop screen: a tighter side bar, so every section shows without scrolling */
 @media (max-height: 960px) { body.desk .side { padding-top: 14px; } .side-logo { width: 124px; margin-bottom: 10px; } .side-find { margin-bottom: 8px; } .side-i { min-height: 31px; padding: 4px 10px; font-size: 14px; } .side-g { margin: 10px 10px 3px; } .side-me { margin-top: 8px; padding: 5px 10px; } }
+
+/* ---------- the iPad (owner, 24 Dec 2026) ---------- */
+/* held upright: the side bar is a slim one, an icon with its word, and the page has the rest of the width */
+body.desk.rail { padding-left: 92px; }
+body.rail .side { width: 92px; padding: 16px 8px calc(10px + env(safe-area-inset-bottom)); align-items: center; }
+body.rail .side-logo { width: 46px; height: 46px; margin: 0 0 12px; border-radius: 12px; }
+body.rail .side nav { width: 100%; gap: 2px; scrollbar-width: none; }
+body.rail .side-g { height: 1px; margin: 7px 16px; background: var(--line); font-size: 0; }
+body.rail :is(.side-i, .side-find) { position: relative; flex-direction: column; justify-content: center; gap: 4px; min-height: 54px; margin: 0; padding: 6px 2px 5px; border-radius: 14px; font-size: 11.5px; font-weight: 500; line-height: 1.15; text-align: center; }
+body.rail .side-find { margin-bottom: 4px; background: none; box-shadow: none; color: var(--ink-2); } body.rail .side-find .ic { width: 23px; height: 23px; margin: 0; color: var(--muted); }
+body.rail .side-i svg { width: 23px; height: 23px; } body.rail :is(.side-i, .side-find) span { flex: none; } body.rail .side-find kbd { display: none; }
+body.rail .side-i b { position: absolute; top: 3px; left: calc(50% + 5px); min-width: 18px; padding: 1px 5px; font-size: 11px; box-shadow: 0 0 0 2px #ECEEF5; }
+body.rail .side-me { justify-content: center; width: 56px; margin-top: 8px; padding: 8px 0; } body.rail .side-me .ava { width: 40px; height: 40px; } body.rail .side-me > span:not(.ava), body.rail .side-foot { display: none; }
+body.rail .app { padding: 14px 28px 48px; } body.rail .top { padding-bottom: 18px; }
+body.rail .banners { grid-template-columns: minmax(0, 1fr); } body.rail .banners .banner { max-width: none; }
+body.rail .home-cols { gap: 0 20px; } body.rail .sp-chart { height: 116px; } body.rail .wh-top:not(.plain) > .wh-worth { padding-inline: 20px; } body.rail .wh-worth .big { font-size: 32px; } body.rail .purse { padding: 14px 20px 20px; }
+body.rail .projs { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+body.rail .settings { gap: 0 20px; }
+body.rail #main[data-tab=hist] { grid-template-columns: 300px minmax(0, 1fr); gap: 0 12px; }
+body.rail .toast { left: calc(50% + 46px); }
+/* an entry opens in the middle, as on every iPad: beside the slim bar there is no room for a panel */
+body.desk.rail dialog.sheet:not(.pwbox) { margin: auto; width: min(640px, calc(100vw - 48px)); height: fit-content; max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px); border-radius: 26px; }
+body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width: min(620px, calc(100vw - 48px)); max-height: 72vh; }
+/* held sideways: the whole side bar, its rows for a finger */
+@media (pointer: coarse) {
+  body.desk:not(.rail) .side { padding-top: 16px; } body.desk:not(.rail) .side-i { min-height: 44px; padding: 8px 12px; font-size: 16px; border-radius: 12px; } body.desk:not(.rail) .side-i svg { width: 21px; height: 21px; }
+  body.desk .side-find kbd, body.desk .side-foot { display: none; } body.desk:not(.rail) .side-find { min-height: 44px; font-size: 16px; } body.desk:not(.rail) .side-me { min-height: 52px; }
+  body.desk .app { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+}
+@media (pointer: coarse) and (max-height: 960px) { /* an 11-inch iPad: search is a round button beside the logo, a gap stands for a heading, so every section shows */
+  body.desk:not(.rail) .side { padding: 10px 12px max(8px, env(safe-area-inset-bottom)); } body.desk:not(.rail) .side-logo { width: 116px; margin: 0 10px 8px; }
+  body.desk:not(.rail) .side-find { position: absolute; top: 11px; right: 12px; width: 44px; height: 44px; justify-content: center; margin: 0; padding: 0; border-radius: 50%; } body.desk:not(.rail) .side-find span { display: none; } body.desk:not(.rail) .side-find .ic { width: 21px; height: 21px; margin: 0; }
+  body.desk:not(.rail) .side-g { height: 1px; margin: 3px 12px; background: var(--line); font-size: 0; } body.desk:not(.rail) .side-me { min-height: 46px; margin-top: 2px; padding-block: 4px; }
+  body.desk:not(.rail) .side-i { min-height: 42px; }
+}
+@media (pointer: coarse) and (min-width: 1024px) and (max-width: 1279px) { body.desk .app { padding-inline: 32px; } }
+@media (display-mode: standalone) and (pointer: coarse) { /* opened from the Home Screen: iPadOS blurs a few points under its clock */
+  body.desk:not(.rail) .side { padding-top: 30px; } body.desk:not(.rail) .side-find { top: 31px; } body.rail .side { padding-top: 30px; } body.desk .app { padding-top: 22px; }
+}

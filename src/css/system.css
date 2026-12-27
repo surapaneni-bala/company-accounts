@@ -91,6 +91,7 @@ select { -webkit-appearance: none; appearance: none; background-image: url("data
 input[type=checkbox] { accent-color: var(--brand); }
 .err { font-weight: 500; font-size: var(--t-sub); } .bad { box-shadow: 0 0 0 3px rgba(200,55,27,.12); }
 .hint { font-size: var(--t-sub); }
+#sheet.short .foot { position: static; }
 .foot { background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: 12px 0 max(4px, env(safe-area-inset-bottom)); }
 .btotal { font-weight: 500; } .btotal b { color: var(--ink); font-weight: 700; } .btotal small { display: block; font-size: var(--t-foot); font-weight: 400; color: var(--muted); text-align: right; }
 

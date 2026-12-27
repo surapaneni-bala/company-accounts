@@ -7,9 +7,21 @@ const path = require('path');
 const vm = require('vm');
 
 const ctx = vm.createContext({ TextEncoder });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/calc.js'), 'utf8') + '\n;this.api = { payDays, workerLedger, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros };', ctx);
-const { payDays, workerLedger, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros } = ctx.api;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/calc.js'), 'utf8') + '\n;this.api = { payDays, workerLedger, salaryBefore, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros };', ctx);
+const { payDays, workerLedger, salaryBefore, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros } = ctx.api;
 const plain = x => JSON.parse(JSON.stringify(x));
+
+/* ---------- a start date moved past months already paid (25 Dec 2026) ---------- */
+{
+  const w = { id: 'w', wage: 250, cur: 'USD', start: '2021-06-20', clearedTo: '2026-08-31', openingAmount: 26 }, pay = (kind, amount, month) => ({ worker: 'w', pay: kind, month, cur: 'USD', amount, at: '2026-11-03T10:00' });
+  const pays = [pay('advance', 300), pay('salary', 226, '2026-10'), pay('salary', 250, '2026-11'), pay('advance', 100)], moved = { ...w, start: '2026-12-13' };
+  assert.strictEqual(workerLedger(w, pays, '2026-11-30').balance, -100, 'only the last advance is left to pay back');
+  assert.strictEqual(workerLedger(moved, pays, '2026-11-30').balance, -850, 'a later start forgets the wages and keeps the payments');
+  assert.deepStrictEqual(plain(salaryBefore(w, pays)), { sum: 0, months: [] });
+  assert.deepStrictEqual(plain(salaryBefore(moved, pays)), { sum: 476, months: ['2026-10', '2026-11'] }, 'the salaries, not the advances');
+  assert.strictEqual(salaryBefore({ ...w, clearedTo: '2026-10-31' }, pays).sum, 226, 'the same when "cleared up to" is moved');
+  assert.strictEqual(salaryBefore({ ...w, start: '2026-10-15', clearedTo: '' }, pays).sum, 0, 'started in the month: that month counts');
+}
 
 /* ---------- days on a 30-day month: joining and leaving days both count, day 31 counts as day 30 ---------- */
 assert.strictEqual(payDays('2026-08', '2026-08-10', '2026-10-15'), 21, 'joined on the 10th');

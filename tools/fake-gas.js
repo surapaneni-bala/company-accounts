@@ -165,7 +165,7 @@ function loadGas(code, state = {}, opts = {}) {
     CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = String(v); }, remove: k => { delete cache[k]; } }) },
   };
   vm.createContext(sandbox);
-  const api = vm.runInContext(`${code}\n;({ setup, doGet, doPost, allowFiles: typeof allowFiles === 'function' ? allowFiles : null, morningEmail: typeof morningEmail === 'function' ? morningEmail : null, eveningPush: typeof eveningPush === 'function' ? eveningPush : null })`, sandbox);
+  const api = vm.runInContext(`${code}\n;({ setup, doGet, doPost, allowFiles: typeof allowFiles === 'function' ? allowFiles : null, morningEmail: typeof morningEmail === 'function' ? morningEmail : null, morningPush_: typeof morningPush_ === 'function' ? morningPush_ : null, eveningPush: typeof eveningPush === 'function' ? eveningPush : null })`, sandbox);
   const dump = () => ({ props, drive, triggers, sheets: ss.getSheets().map(s => ({ name: s.getName(), grid: s.grid, hidden: s.hidden })) });
   return { ...api, ss, props, dump, mails, triggers, fetches, fetchReply, clock, cache };
 }

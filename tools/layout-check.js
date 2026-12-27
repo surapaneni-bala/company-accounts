@@ -8,6 +8,8 @@
 //                   --remote-debugging-port=9333 --user-data-dir=/tmp/chrome-layout about:blank &
 // 2. Serve the app: node tools/pages-like-server.js docs 8795 &
 // 3. Run:           node tools/layout-check.js http://127.0.0.1:8795/ [--shots DIR] [--widths 768,1024] [--only menu,accounts]
+//    --widths 820x1180,1180x820   a width with a height is an iPad: touch, and Safari's way of calling itself a Mac
+//    --text 1.3     with the text size set to Larger
 //    --shots DIR    also saves a picture of every screen at every width (DIR/<width>-<nn>-<screen>.png)
 // Exits 1 when something is found; prints each screen, width and element.
 'use strict';
@@ -16,7 +18,8 @@ const path = require('path');
 const args = process.argv.slice(2), url = args.find(a => /^https?:/.test(a)) || 'http://127.0.0.1:8795/';
 const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : '';
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : []; // --only menu,accounts: just these screens
-const WIDTHS = args.includes('--widths') ? args[args.indexOf('--widths') + 1].split(',').map(Number) : [300, 320, 360, 375, 412]; // 300: a 360px phone with large text (Android font size, also in the APK)
+const TEXT = args.includes('--text') ? args[args.indexOf('--text') + 1] : '1'; // --text 1.3: with the letters larger (Settings → Text size)
+const WIDTHS = args.includes('--widths') ? args[args.indexOf('--widths') + 1].split(',').map(w => (w.includes('x') ? w : Number(w))) : [300, 320, 360, 375, 412]; // 300: a 360px phone with large text (Android font size, also in the APK)
 
 // runs in the page: sample records for every screen; window.__show(i) opens screen i
 const SETUP = () => {
@@ -57,14 +60,35 @@ const SETUP = () => {
   window.__crew = n => { noWages(); S = { ...S, expenses: [...S.expenses, ...[3, 2, 1].flatMap(d => Array.from({ length: n }, (_, i) => wage(i, d))), ...(n ? [wage(0, 0)] : [])] }; };
   window.__wrong = n => { S = { ...S, expenses: [...S.expenses, ...Array.from({ length: n }, (_, i) => ({ ...wage(i, 1), id: `E-X${i}`, cur: 'USD', rate: undefined, reason: 'Salary and overtime' }))] }; };
   const main = t => () => { closeAll(); tab = t; render(); scrollTo(0, 0); };
-  const asRole = (role, draw) => { const was = session; session = { token: 't', user: { id: role === 'admin' ? 'U-0' : 'U-1', name: role === 'admin' ? 'Sample Admin' : 'Sample Manager', username: role, role } }; showMoney = role === 'admin'; draw(); session = was; };
+  const asRole = (role, draw) => { const was = session; session = { token: 't', user: { id: role === 'admin' ? 'U-0' : 'U-1', name: role === 'admin' ? 'Sample Admin' : 'Sample Manager', username: role, role }, quick: { len: 4, tries: 0, salt: 'x', hash: 'x', asked: Date.now() } }; showMoney = role === 'admin'; draw(); session = was; };
   const empties = draw => { const was = S; S = { ...S, ...noRecords() }; draw(); S = was; };
+  // tasks: decided and paid in part, finished by somebody else, only quotes yet, given to the office manager, done; with their papers
+  let plain;
+  const noTasks = () => { if (plain) { ({ S, session } = plain); plain = null; } };
+  const withTasks = () => {
+    if (!plain) plain = { S, session };
+    session = { token: 't', user: { id: 'U-0', name: 'Amina', username: 'amina', role: 'admin' }, quick: { len: 4, tries: 0, salt: 'x', hash: 'x', asked: Date.now() } }; usersCache = [{ id: 'U-1', name: 'Rita Office-Manager', active: true }];
+    const T = (id, x) => ({ id, kind: 'buy', cat: 'Other', status: 'tobuy', project: 'P-1', div: 'Water bottling', who: 'U-0', whoN: 'Amina', uid: 'U-0', by, createdAt: '2026-10-21T09:00:00', dueAt: '2026-10-21T09:00:00', ...x });
+    const P = (id, f, x) => ({ id, for: f, fileId: 'sample-file-id-0001', type: 'attachment', name: 'quote.pdf', mime: 'application/pdf', by, createdAt: '2026-10-22T10:00:00', ...x });
+    S = { ...plain.S, link: { u: 'https://example.invalid/x', v: 30, since: 1, logins: true },
+      needs: [...plain.S.needs, T('N-51', { t: 'Buy the water treatment plant', status: 'ordered', qty: 1, due: plusDays(today(), -2), next: 'Ask for the photos of the finished frame', eta: plusDays(today(), 40), priv: true, quotes: [{ id: 'q1', sup: 'U-1', price: 9600, cur: 'USD', at: '2026-10-22' }], order: { sup: 'U-1', price: 9600, cur: 'USD', qty: 1, date: '2026-10-23' }, steps: { ordered: '2026-10-23' } }),
+        T('N-52', { t: 'Renew the tax clearance', kind: 'work', div: 'Papers', who: 'U-1', whoN: 'Rita Office-Manager', due: today() }),
+        T('N-53', { t: 'Buy the bottle blowing machine with its moulds', due: plusDays(today(), 5), next: 'Choose between the two factories', notes: 'Two moulds are enough to start.', quotes: [{ id: 'q1', sup: 'U-1', price: 11000, cur: 'USD', till: plusDays(today(), 2), at: '2026-10-22' }, { id: 'q2', sup: 'U-1', price: 78000, cur: 'CNY', lead: '35 days', at: '2026-10-23' }] }),
+        T('N-54', { t: 'Hand in the water test papers', kind: 'work', div: '', who: 'U-1', whoN: 'Rita Office-Manager', due: plusDays(today(), 1), next: 'Call the laboratory first' }), T('N-55', { t: 'Get the borehole tested', kind: 'work', status: 'received', steps: { received: '2026-10-28' } })],
+      expenses: [...plain.S.expenses, { ...plain.S.expenses[0], id: 'E-90', need: 'N-51', amount: 2880, paidTo: 'Factory One', reason: 'Deposit, 30%', mode: 'Bank', at: '2026-10-24T10:00' }],
+      reports: [{ id: 'H-1', task: 'N-51', text: 'They agreed to the smaller pump and took $300 off.', next: 'Pay the deposit', src: 'chat', uid: 'U-0', by, createdAt: '2026-10-22T12:00:00' }, { id: 'H-2', task: 'N-52', text: 'Handed in, the receipt is in the photo.', said: 'done', uid: 'U-1', by: 'Rita Office-Manager', createdAt: '2026-10-27T12:00:00' }],
+      files: [P('F-51', 'N-51', { paper: 'quote' }), P('F-52', 'N-52', { name: 'receipt.jpg', mime: 'image/jpeg' })] };
+  };
   const screens = [
     ['menu', main('menu')], ['accounts', main('home')], ['history', main('hist')], ['projects', main('proj')], ['employees', main('staff')], ['sheet tab', main('sheet')],
     ['add expense', () => expenseForm()], ['expense', () => detail('E', 'E-1')], ['money received', () => creditForm()], ['settings', () => settingsForm()],
     ['regular payments', () => regularsSheet()], ['bank details', () => banksSheet()], ['bank form', () => bankForm()], ['documents', () => docsSheet()], ['documents company', () => docGroup('co:sample')], ['document', () => docDetail('V-2')], ['document form', () => docForm(null, 'co:sample')],
     ['invoices', () => salesSheet()], ['invoice form', () => invoiceForm('invoice')], ['advances', () => advancesSheet()], ['employee', () => workerDetail('W-2')], ['employee form', () => workerForm(workerOf('W-1'))], ['new employee', () => workerForm()], ['profile photo', () => profileSheet('W-1')],
     ['buying', () => { buyView = { view: 'open', project: '', q: '' }; buyingSheet(); }], ['buying bought', () => { buyView = { view: 'bought', project: '', q: '' }; buyingSheet(); }],
+    ['tasks', () => { withTasks(); taskView = { view: 'me', project: '', q: '' }; tasksSheet(); }], ['tasks everyone', () => { withTasks(); taskView = { view: 'all', project: '', q: '' }; tasksSheet(); }], ['tasks done', () => { withTasks(); taskView = { view: 'done', project: '', q: '' }; tasksSheet(); }],
+    ['task decided', () => { withTasks(); taskDetail('N-51'); }], ['task to check', () => { withTasks(); taskDetail('N-52'); }], ['task quotes', () => { withTasks(); taskDetail('N-53'); }], ['new task', () => { withTasks(); taskForm(); }], ['edit task', () => { withTasks(); taskForm(needOf('N-51')); }], ['task payment', () => { withTasks(); payTask('N-51'); }],
+    ['tasks menu', () => { withTasks(); main('menu')(); }], ['tasks bell', () => { withTasks(); bellSheet(); }], ['tasks manager', () => { withTasks(); asRole('manager', () => { taskView = { view: 'me', project: '', q: '' }; tasksSheet(); }); }], ['task manager', () => { withTasks(); asRole('manager', () => taskDetail('N-54')); }],
+    ['text size', () => { noTasks(); textSizeSheet(); }],
     ['item', () => needDetail('N-1')], ['item form', () => needForm(needOf('N-1'))], ['new item', () => needForm()], ['quote', () => quoteForm('N-1')], ['order', () => orderForm('N-2')],
     ['suppliers', () => suppliersSheet()], ['supplier', () => supplierDetail('U-1')], ['supplier form', () => supplierForm()], ['inspection', () => inspectSheet('U-1')],
     ['trips', () => tripsSheet()], ['trip', () => tripDetail('J-1')], ['trip form', () => tripForm(tripOf('J-1'))], ['link payments', () => linkTripCosts('J-1')],
@@ -178,6 +202,7 @@ const CHECK = () => {
   [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.list, .group, .seg, .curseg, .subnav, nav, table, svg, .askbox') && boxed(el)).forEach(el => {
     let n = el.nextElementSibling; while (n && !shown(n)) n = n.nextElementSibling;
     if (!n) return;
+    if (getComputedStyle(n).position === 'sticky' && sheet && sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop > 2) return; // the form passes under its button bar: where it is cut depends on the screen's height
     const box = boxed(n) ? n : [...n.children].find(c => shown(c) && boxed(c)); if (!box) return;
     const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(), gap = b.top - a.bottom;
     if (gap > -2 && gap < 7.5 && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 20) tight.push(`${name(el)} is ${Math.round(gap)}px from ${name(box)} ("${text(el)}" / "${text(box)}")`);
@@ -192,12 +217,15 @@ const CHECK = () => {
 
 // every width in its own private window (a browser context), all at the same time: a minute instead of five
 const DEBUG = 'http://127.0.0.1:9333';
+const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15';
 async function privateTab(browser, w) {
   const { result: { browserContextId } } = await browser.call('Target.createBrowserContext');
   const { result: { targetId } } = await browser.call('Target.createTarget', { url: 'about:blank', browserContextId });
   const tab = await connect(`ws://127.0.0.1:9333/devtools/page/${targetId}`);
-  await tab.call('Emulation.setDeviceMetricsOverride', { width: w, height: w < 1024 ? 844 : 900, deviceScaleFactor: 2, mobile: w < 1024 });
-  if (w < 1024) await tab.call('Emulation.setTouchEmulationEnabled', { enabled: true }); // a phone: (pointer: coarse)
+  const [iw, ih] = String(w).split('x').map(Number), touch = !!ih || iw < 1024;
+  await tab.call('Emulation.setDeviceMetricsOverride', { width: iw, height: ih || (touch ? 844 : 900), deviceScaleFactor: 2, mobile: touch });
+  if (touch) await tab.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); // (pointer: coarse)
+  if (ih) await tab.call('Emulation.setUserAgentOverride', { userAgent: IPAD_UA, platform: 'MacIntel' });
   return { ...tab, close: async () => { tab.ws.close(); await browser.call('Target.disposeBrowserContext', { browserContextId }); } };
 }
 async function connect(address) {
@@ -217,6 +245,7 @@ async function checkWidth(browser, w, newest, share) {
   let ready = false;
   for (let t = 0; t < 80 && !ready; t++) { await pause(250); ready = await tab.run(`typeof APP_VERSION === 'string' && APP_VERSION === ${JSON.stringify(newest)} && typeof noRecords === 'function' && document.readyState === 'complete'`); }
   const names = ready ? await tab.run(`(${SETUP})()`) : null;
+  if (ready && TEXT !== '1') await tab.run(`setTextSize(${JSON.stringify(TEXT)})`);
   if (!Array.isArray(names)) problems.push(ready ? 'could not set up the screens' : `the page never showed build ${newest}`);
   const all = (names || []).length;
   for (let i = Math.floor(all * share / SHARES); i < Math.floor(all * (share + 1) / SHARES); i++) {
@@ -243,7 +272,7 @@ async function checkWidth(browser, w, newest, share) {
   const newest = (await (await fetch(new URL('version.json', url))).json()).version;
   const browser = await connect((await (await fetch(`${DEBUG}/json/version`)).json()).webSocketDebuggerUrl);
   const results = await Promise.all(WIDTHS.map(async w => (await Promise.all([...Array(SHARES).keys()].map(s => checkWidth(browser, w, newest, s)))).flat()));
-  results.forEach((problems, i) => { console.log(`— ${WIDTHS[i]}px: ${problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : 'all screens fit'}`); problems.forEach(p => console.log('   ' + p)); });
+  results.forEach((problems, i) => { console.log(`— ${WIDTHS[i]}${String(WIDTHS[i]).includes('x') ? ' (iPad)' : 'px'}: ${problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}` : 'all screens fit'}`); problems.forEach(p => console.log('   ' + p)); });
   browser.ws.close();
   process.exit(results.some(p => p.length) ? 1 : 0);
 })().catch(e => { console.error('layout-check failed:', e.message, '(is Chrome running with --remote-debugging-port=9333?)'); process.exit(2); });

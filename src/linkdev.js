@@ -12,14 +12,14 @@ const LINK_RE = /#link=([\w-]{43})(?![\w-])/;
 const rest = ms => new Promise(r => setTimeout(r, ms));
 const linkHash = (location.hash.match(LINK_RE) || [])[1] || ''; // the app itself was opened from a QR code (the phone's own camera)
 function browserName() {
-  const u = navigator.userAgent, on = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'computer';
+  const u = navigator.userAgent, on = /iPhone/.test(u) ? 'iPhone' : isIPad ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'computer';
   return `${isInstalled() ? 'Brookfield app' : /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'Browser'} on ${on}`;
 }
 const oldScript = () => (S.link.v || 2) < LINK_SCRIPT;
 
 /* the computer: the code beside the username and password */
-const qrPanel = () => (isPhone() ? '' : `<aside class="qr-side"><h2>Sign in with your phone</h2><div id="qrBox" class="qr-box"></div>
-  <ol class="qr-steps"><li>Open <b>Brookfield</b> on your phone</li><li>Tap your initials, then <b>Linked devices</b></li><li>Tap <b>Link a computer</b> and point the phone at this code</li></ol></aside>`);
+const qrPanel = () => (isPhone() && !isIPad ? '' : `<aside class="qr-side"><h2>Sign in with your phone</h2><div id="qrBox" class="qr-box"></div>
+  <ol class="qr-steps"><li>Open <b>Brookfield</b> on your phone</li><li>Tap your initials, then <b>Linked devices</b></li><li>Tap <b>Link a computer or iPad</b> and point the phone at this code</li></ol></aside>`);
 const qrSay = (box, html) => { box.innerHTML = `<div class="qr-msg">${html}</div>`; };
 const qrMore = (box, text) => qrSay(box, `<p>${text}</p><button type="button" class="btn small primary" data-act="qrAgain">Show a new code</button>`);
 // over the code: it cannot be scanned right now, or a phone is looking at it
@@ -29,7 +29,7 @@ async function qrStart() {
   const box = $('#qrBox'), turn = ++qrTurn, gone = () => turn !== qrTurn || !box.isConnected;
   if (!box) return;
   const link = S && S.link ? S.link : parseInvite($('form[data-form=join]').elements.invite.value);
-  if (!link) return qrSay(box, `${ico('link')}<p><b>First time on this computer?</b> Open your invite link here once, and the code appears.</p><p class="muted qr-first">To send it from your phone: tap your initials, then <b>Linked devices</b>.</p>`);
+  if (!link) return qrSay(box, `${ico('link')}<p><b>First time on this ${thisDevice()}?</b> ${isIPad ? 'Paste your invite link in the box' : 'Open your invite link here'} once, and the code appears.</p><p class="muted qr-first">To send it from your phone: tap your initials, then <b>Linked devices</b>.</p>`);
   qrSay(box, '<span class="spin" role="status" aria-label="Getting the code"></span>');
   try { if (!window.qrcode) await loadScript(...LIB_QR); } catch { return gone() || qrMore(box, 'No internet. The code shows when it is back.'); }
   const dev = S ? S.dev : newDev(), device = `${dev} ${browserName()}`;
@@ -77,7 +77,7 @@ let cam = null; // the camera while it runs; the lock turns it off (lockApp)
 function scanStop() { if (cam) cam.getTracks().forEach(t => t.stop()); cam = null; }
 async function scanSheet() {
   if (oldScript()) return say(`The Google Sheet needs its newest script first (version ${LINK_SCRIPT}).\n\nAn admin does this once: Settings, then Update the sheet script.`);
-  openSheet(`${head('Link a computer', '', 'Point the phone at the code on the computer')}
+  openSheet(`${head('Link a computer or iPad', '', `Point this ${thisDevice()} at the code on the other screen`)}
     <div class="scan"><video playsinline muted></video><i></i></div><p class="err center" role="status"></p>
     <label class="btn ghost">${ico('camera')} Take a photo of the code<input type="file" accept="image/*" capture="environment" data-qrphoto hidden></label>
     <button class="btn ghost" data-act="linkScan" id="scanOn" hidden>${ico('camera')} Turn the camera on again</button>
@@ -87,7 +87,7 @@ async function scanSheet() {
   let read, mine;
   pickerAt = Date.now(); // the phone's own question about the camera is not "leaving the app"
   try { [mine, read] = await Promise.all([navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }), readerFor()]); }
-  catch { return err(navigator.onLine ? 'The camera is not allowed here. Take a photo of the code instead, or allow the camera for this app in the settings of your phone.' : 'No internet.'); }
+  catch { return err(navigator.onLine ? `The camera is not allowed here. Take a photo of the code instead, or allow the camera for this app in the settings of your ${thisDevice()}.` : 'No internet.'); }
   finally { pickerDone(); }
   cam = mine;
   if (!here1() || locked()) return scanStop();
@@ -118,24 +118,26 @@ async function linkComputer(code) {
   let ask;
   try { ask = await callServer(S.link, { op: 'linkAsk', code }); }
   catch (e) { await say(e.offline ? 'No internet.' : e.code === 'LOGIN' && oldScript() ? `The Google Sheet needs its newest script first (version ${LINK_SCRIPT}).` : e.message); return $('.scan') && devicesSheet(); }
-  const yes = await askBox({ text: `Sign in this computer?\n\n${ask.device} will be signed in as ${session.user.name} and see everything you see.\n\nOnly if you just opened Brookfield on a computer in front of you. Never scan a code someone sent you.`, ok: 'Yes, sign it in' });
-  if (!yes || !await pinPrompt({ why: `To sign in ${ask.device}` })) return $('.scan') && !locked() && devicesSheet();
+  const what = /iPad/.test(ask.device) ? 'iPad' : 'computer';
+  const forClaude = / for Claude: /.test(ask.device);
+  const yes = await askBox(forClaude ? { text: `Let Claude in, on your Mac?\n\nIt can read the accounts, employees, suppliers and tasks, and write tasks, notes, quotes and suppliers in your name.\n\nIt cannot enter or change a payment, an employee, a login or a setting, delete anything, or see passports and vault papers. You can sign it out here at any time.\n\nOnly if you just asked Claude to connect.`, ok: 'Yes, let it in' } : { text: `Sign in this ${what}?\n\n${ask.device} will be signed in as ${session.user.name} and see everything you see.\n\nOnly if you just opened Brookfield on ${what === 'iPad' ? 'an iPad' : 'a computer'} in front of you. Never scan a code someone sent you.`, ok: 'Yes, sign it in' });
+  if (!yes || !await pinPrompt({ why: forClaude ? 'To let Claude in' : `To sign in ${ask.device}` })) return $('.scan') && !locked() && devicesSheet();
   try { await callServer(S.link, { op: 'linkOk', code }); } catch (e) { return say(e.offline ? 'No internet.' : e.message); }
-  toast('The computer is signing in ✓');
+  toast(forClaude ? 'Claude is signing in ✓' : `The ${what} is signing in ✓`);
   await devicesSheet();
   const shown = () => $$('#devList .dev-w').length, n = shown(); // the computer comes for its sign-in a moment later: the list fills by itself
   for (let i = 0; i < 5 && $('#devList') && shown() === n; i++) { await rest(QR_ASK_MS); await callServer(S.link, { op: 'devices' }).then(paintDevices, () => {}); }
 }
 
 /* where I am signed in */
-const devName = d => (/ on /.test(d.device) ? d.device.replace(/^[A-Z0-9]{3} /, '') : `Phone or computer ${d.device}`);
+const devName = d => (d.claude ? 'Claude on the Mac' : / on /.test(d.device) ? d.device.replace(/^[A-Z0-9]{3} /, '') : `Phone or computer ${d.device}`);
 const seenDay = ms => fmtDay(stamp(new Date(ms)).slice(0, 10));
-const devRow = d => `<div class="dev"><span class="ntile">${ico(/iPhone|iPad|Android/.test(d.device) || !/ on /.test(d.device) ? 'phone' : 'computer')}</span>
+const devRow = d => `<div class="dev"><span class="ntile">${ico(deviceIcon(d.device))}</span>
   <span class="dev-w"><b>${esc(d.here ? browserName() : devName(d))}</b><small>${d.here ? `This ${thisDevice()}` : `Last used ${esc(seenDay(d.seen).replace(/^(Today|Yesterday)$/, w => w.toLowerCase()))}`}</small></span>${d.here ? '' : `<button class="btn small ghost" data-act="endDevice" data-id="${esc(d.id)}" data-name="${esc(devName(d))}">Sign out</button>`}</div>`;
 async function devicesSheet(byLink = false) {
   openSheet(`${head('Linked devices', '', 'Where you are signed in')}
-    ${byLink === true ? '<p class="note">To sign in the computer in front of you, tap <b>Link a computer</b> and scan its code here. If someone sent you a code or a link, do not use it.</p>' : ''}
-    ${isPhone() ? `<button class="btn primary" data-act="linkScan">${ico('qr')} Link a computer</button>` : `<p class="note">${ico('phone')} To sign in another computer, open Linked devices on your phone and scan the code that computer shows.</p>`}
+    ${byLink === true ? '<p class="note">To sign in the computer in front of you, tap <b>Link a computer or iPad</b> and scan its code here. If someone sent you a code or a link, do not use it.</p>' : ''}
+    ${isPhone() ? `<button class="btn primary" data-act="linkScan">${ico('qr')} Link a computer or iPad</button>` : `<p class="note">${ico('phone')} To sign in another computer, open Linked devices on your phone and scan the code that computer shows.</p>`}
     <div class="group" id="devList"><div class="dev"><span class="spin" role="status" aria-label="Loading"></span></div></div>
     <p class="hint under">Lost one? Sign it out here, and ask an admin to give you a new password too.</p>
     ${isPhone() ? '<br>' + setGroup('', [['send', 'First time on that computer?', 'Send it the link. Opened there, it shows the code', 'sendLink']]) : ''}`);

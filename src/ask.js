@@ -210,7 +210,7 @@ function fixBlock(t) {
     if (t.q.fix === 'twice') return can('delete') ? `<button type="button" class="btn small danger" data-act="del" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">Delete</button>` : canChange() ? `<button type="button" class="btn small primary" data-act="askDelete" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">Ask to delete</button>` : '<small>Only an admin can delete it. Say so in your answer.</small>';
     return canChange() ? `<button type="button" class="btn small primary" data-act="edit" data-kind="${esc(a.k)}" data-id="${esc(a.id)}">Fix it</button>` : '<small>Only an admin can change it. Say so in your answer.</small>';
   };
-  const word = { done: 'Fixed', sent: 'Waiting for an admin to approve', refused: 'The change was refused: fix it again', gone: 'Not on this phone' };
+  const word = { done: 'Fixed', sent: 'Waiting for an admin to approve', refused: 'The change was refused: fix it again', gone: `Not on this ${thisDevice()}` };
   const order = { refused: 0, todo: 1, sent: 2, gone: 3, done: 4 }, rows = links.map((a, i) => [a, st[i]]).sort((x, y) => order[x[1]] - order[y[1]]);
   return `<section class="fix" aria-label="What to fix"><div class="fix-h"><b>${esc(FIXES[t.q.fix][0])}</b><span>${done} of ${links.length} fixed</span></div>
     <div class="fix-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${links.length}" aria-valuenow="${done}" aria-label="Fixed"><i style="transform:scaleX(${links.length ? done / links.length : 0})"></i></div>

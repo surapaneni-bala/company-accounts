@@ -3,6 +3,7 @@
 // did; what is about to be shown is read once and each known emoji becomes its icon (text boxes, lists to choose from, messages
 // people typed and the PDFs keep theirs).
 const ICON = {
+  text: '<path d="M3 18.5 8 6l5 12.5M4.7 14.5h6.6M14.5 18.5l3-7.5 3 7.5M15.6 16h3.8"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.6"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/>',
   bank: '<path d="M3.5 9.5 12 4l8.5 5.5zM5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/>',
   bag: '<path d="M9 4h6l-1.6 3.4a7 7 0 0 1 5.1 6.8c0 3.6-2.6 5.8-6.5 5.8s-6.5-2.2-6.5-5.8a7 7 0 0 1 5.1-6.8z"/><path d="M14 11.6c-.5-.6-1.2-.9-2-.9-1.1 0-1.9.6-1.9 1.5 0 2 3.9 1 3.9 3 0 .9-.8 1.5-2 1.5-.8 0-1.6-.3-2.1-.9"/>',
@@ -40,6 +41,7 @@ const ICON = {
   worker: '<path d="M6 11.5a6 6 0 0 1 12 0M4.5 11.5h15M12 5.5V8M8 11.5a4 4 0 0 0 8 0M4.8 20.5a7.2 7.2 0 0 1 14.4 0"/>',
   phone: '<rect x="7" y="3" width="10" height="18" rx="2.4"/><path d="M11 18h2"/>',
   call: '<path d="M6 3.5h3l1.5 4.5-2 1.5a12 12 0 0 0 6 6l1.5-2 4.5 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4 5.7 2 2 0 0 1 6 3.5z"/>',
+  tablet: '<rect x="4.5" y="3" width="15" height="18" rx="2.4"/><path d="M10.5 18h3"/>',
   computer: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 20h6M12 16v4"/>',
   out: '<path d="M7 17 16.5 7.5M8.5 7h8.5v8.5"/>', in: '<path d="M17 7 7.5 16.5M15.5 17H7V8.5"/>',
   send: '<path d="M12 19V6M6.5 11 12 5.5l5.5 5.5"/>', get: '<path d="M12 5v13M6.5 13l5.5 5.5 5.5-5.5"/>',

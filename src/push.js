@@ -12,7 +12,7 @@ const PUSH_RETRY_MS = 10 * 60e3;
 let pushBusy = false, pushErr = '', pushTried = 0, launchSeen = false;
 // integrity: the sha-256 of the file as it was when it was chosen: a library changed on its server since is not run
 const loadScript = (src, integrity) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.integrity = integrity; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('no internet to load what this needs')); }; document.head.appendChild(s); });
-const deviceName = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? (S.apk ? 'Android app' : 'Android') : 'Computer');
+const deviceName = () => (isIPad ? 'iPad' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? (S.apk ? 'Android app' : 'Android') : 'Computer');
 async function pushRegister(force) {
   const p = S.link && S.link.push, kept = signedIn() && session.push, v = (S.link && S.link.v) || 2;
   if (!p || !signedIn() || pushBusy || notifyState() !== 'granted' || !('serviceWorker' in navigator) || !navigator.onLine) return false;
@@ -55,15 +55,15 @@ function noteLaunch() {
 
 /* notification settings: is it on here, what this login wants to hear, and on which phones (owner, 23 Dec 2026) */
 // what each kind is, for an admin and for the others (who are only told of questions and decisions); names as in Code.gs PUSH_KINDS
-const PUSH_WORDS = { ask: ['Questions', 'Someone asks you something or replies', 'chat'], ok: ['Approvals', 'Someone waits for your yes', 'sign'], money: ['Payments', 'Large payments, salaries and possible mistakes', 'cash'],
+const PUSH_WORDS = { ask: ['Questions and tasks', 'Someone asks you something, gives you a task or reports on one', 'chat'], ok: ['Approvals', 'Someone waits for your yes', 'sign'], money: ['Payments', 'Large payments, salaries and possible mistakes', 'cash'],
   stock: ['Warehouse', 'Deliveries and goods that need a look', 'box'], day: ['Evening summary', 'What was paid today, in one message', 'cal'] };
 const pushKinds = () => Object.entries(PUSH_WORDS).filter(([k]) => can('edit') || k === 'ask' || k === 'ok').map(([k, w]) => [k, k === 'ok' && !can('edit') ? ['Decisions', 'Your change or price was approved or refused', 'sign'] : w]);
 const swRow = (title, sub, icon, attrs, on, off) => `<label class="row sw-row ${off ? 'off' : ''}"><span class="ntile">${ico(icon)}</span><span class="main"><span class="t">${title}</span><span class="s">${sub}</span></span><input type="checkbox" role="switch" class="sw" ${attrs} ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
 let prefs = null, prefsKept = null; // what the switches show; what the sheet has
 // this phone, in plain words: [icon, tone, title, what it means, button]
 function phoneState() {
-  const st = notifyState(), set = S.link && S.link.push, ios = /iPhone|iPad/.test(navigator.userAgent), here = /iPhone|iPad|Android/.test(navigator.userAgent) ? 'phone' : 'computer';
-  if (st === 'none') return ['belloff', 'quiet', `Not possible here yet`, ios ? 'First put the app on the Home Screen: tap Share, then Add to Home Screen. Open it there and come back.' : 'This browser cannot show notifications. Open the app in Chrome.', ''];
+  const st = notifyState(), set = S.link && S.link.push, ios = isIPad || /iPhone/.test(navigator.userAgent), here = thisDevice();
+  if (st === 'none') return ['belloff', 'quiet', `Not possible here yet`, ios ? 'First put the app on the Home Screen: tap Share, View More, then Add to Home Screen. Open it there and come back.' : 'This browser cannot show notifications. Open the app in Chrome.', ''];
   if (st === 'denied') return ['belloff', 'warn', `Blocked on this ${here}`, ios ? 'Allow them in Settings, Notifications, Brookfield.' : here === 'phone' ? 'Hold the app’s icon, tap App info, then Notifications, and allow them.' : 'Click the sign left of the web address, then allow notifications.', ''];
   if (st === 'default') return ['belloff', 'hot', `Off on this ${here}`, 'Turn them on to be told when the app is closed or the screen is locked.', '<button class="btn primary" data-act="notifyOn">Turn on notifications</button>'];
   if (!set) return ['bell', 'quiet', `Allowed on this ${here}`, can('settings') ? 'One more step for the whole company: connect the app to Firebase.' : 'An admin still has to set them up for the company.', can('settings') ? '<button class="btn primary" data-act="pushSheet">Set up for the company</button>' : ''];
@@ -101,7 +101,7 @@ function kindsHtml(err = '') {
     <div class="card list inset">${swRow('Hide details', 'Shows only that something came, not who or how much', 'eyeoff', 'data-act="pushHide"', p && p.hide, !p)}</div>`;
 }
 const phonesHtml = st => { const l = st.mine || [];
-  return `<h3 class="subh">Where you receive them</h3>${l.length ? `<div class="card list inset">${l.map(m => `<div class="row"><span class="ntile quiet">${ico(/omputer/.test(m.device) ? 'computer' : 'phone')}</span><span class="main"><span class="t"><span class="tt">${esc(m.device || 'Phone')}</span>${m.here ? '<i class="tag">This one</i>' : ''}</span><span class="s">Since ${esc(fmtDate(new Date(m.since).toISOString().slice(0, 10)))}</span></span></div>`).join('')}</div>`
+  return `<h3 class="subh">Where you receive them</h3>${l.length ? `<div class="card list inset">${l.map(m => `<div class="row"><span class="ntile quiet">${ico(deviceIcon(m.device || ''))}</span><span class="main"><span class="t"><span class="tt">${esc(m.device || 'Phone')}</span>${m.here ? '<i class="tag">This one</i>' : ''}</span><span class="s">Since ${esc(fmtDate(new Date(m.since).toISOString().slice(0, 10)))}</span></span></div>`).join('')}</div>`
     : '<p class="muted">None of your phones yet. Open the app on your phone, tap the bell, then the gear, and turn notifications on.</p>'}${st.all === undefined ? '' : `<p class="hint">${plural(st.all, 'phone')} and computers in the whole company.</p>`}`; };
 // a switch moves at once; if the sheet does not take it, it moves back and says so
 async function savePrefs(next) {

@@ -30,13 +30,14 @@
 
 /* the code to scan, on a computer */
 .qr-side { display: none; }
-@media (min-width: 860px) {
+@media (min-width: 720px) {
   .app:has(.qr-side) { max-width: 940px; }
   .gate:has(.qr-side) { max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) 372px; margin-top: max(5vh, 20px); background: var(--card); box-shadow: var(--lift); border-radius: 28px; overflow: hidden; }
   .gate:has(.qr-side) .gate-main { padding: 44px 48px 36px; } .gate:has(.qr-side) .fld input { background: var(--field); }
   .gate:has(.qr-side) .who-row { background: var(--field); box-shadow: none; }
   .qr-side { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 36px; background: var(--field); border-left: 1px solid var(--line); }
 }
+@media (min-width: 720px) and (max-width: 859px) { .gate:has(.qr-side) { grid-template-columns: minmax(0, 1fr) 296px; } .gate:has(.qr-side) .gate-main { padding: 36px 30px 30px; } .qr-side { padding: 32px 24px; } } /* an iPad held upright */
 .qr-side h2 { margin: 0 0 22px; font-size: 20px; text-align: center; }
 .qr-box { position: relative; width: 236px; height: 236px; flex: none; display: grid; place-items: center; padding: 18px; border-radius: 24px; background: #fff; box-shadow: var(--shadow); overflow: hidden; }
 .qr-box svg:not(.ic) { width: 100%; height: 100%; display: block; fill: var(--ink); }

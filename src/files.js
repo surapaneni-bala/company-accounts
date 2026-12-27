@@ -22,7 +22,7 @@ function idb(mode, fn) {
     open.onsuccess = () => {
       const db = open.result, tx = db.transaction('files', mode), req = fn(tx.objectStore('files'));
       tx.oncomplete = () => { db.close(); ok(req.result); };
-      tx.onerror = tx.onabort = () => { db.close(); no(tx.error || new Error('Could not keep the file on this phone')); };
+      tx.onerror = tx.onabort = () => { db.close(); no(tx.error || new Error(`Could not keep the file on this ${thisDevice()}`)); };
     };
   });
 }
@@ -215,7 +215,7 @@ async function correctPaper(k, id) {
     const name = `${no} ${fileSafe(spec.signName || '')} corrected.pdf`;
     await keepFile({ for: r.id, type, no, name, mime: 'application/pdf', corrects: old.id, check }, await blob.arrayBuffer());
     readySheet(`${spec.title} — corrected`, no, blob, name);
-  } catch (e) { toast(e.offline ? 'No internet — the original is not on this phone yet.' : e.message); }
+  } catch (e) { toast(e.offline ? `No internet — the original is not on this ${thisDevice()} yet.` : e.message); }
 }
 // the paper an entry gets: a payment voucher, a salary slip, an advance voucher, a final settlement, or a receipt
 const paperTitle = (k, r) => (k === 'R' ? 'Receipt' : r.pay ? { salary: 'Salary slip', advance: 'Advance voucher', settlement: 'Final settlement' }[r.pay] : 'Payment voucher');
@@ -303,7 +303,7 @@ async function fileBlob(id) {
   const hit = await fileGet(id).catch(() => null), rec = S.files.find(f => f.id === id);
   // the copy here, unless the record now names another Drive file (a cancel taken back: the original instead of the stamped copy)
   if (hit && (hit.pending || !hit.fileId || !rec || hit.fileId === rec.fileId)) return new Blob([hit.data], { type: hit.mime });
-  if (!rec || !S.link) throw new Error('This file is not on this phone.');
+  if (!rec || !S.link) throw new Error(`This file is not on this ${thisDevice()}.`);
   const res = await callServer(S.link, { op: 'file', id });
   const data = fromB64(res.data).buffer;
   filePut({ ...rec, fileId: res.fileId || rec.fileId, data, pending: false }).catch(() => {}); // the Drive file the sheet sent (script 13)
@@ -319,23 +319,23 @@ function filesList(list, title = 'Files') {
   if (!list.length) return '';
   return `<h3 class="subh">${esc(title)} (${list.length})</h3><div class="card list inset">${list.map(f => `<button class="row" data-act="showFile" data-id="${esc(f.id)}">
     <span class="dot">${FILE_ICON[f.type] || '📎'}</span>
-    <span class="main"><span class="t"><span class="tt">${esc(f.no || FILE_NAME[f.type] || f.name)}</span>${f.cancelled ? '<i class="tag bad">Cancelled</i>' : f.removed ? '<i class="tag">Removed</i>' : f.replaced ? '<i class="tag">Replaced</i>' : f.pending ? '<i class="tag warn">Not uploaded yet</i>' : ''}</span>
+    <span class="main"><span class="t"><span class="tt">${esc(f.no || PAPER_NAME[f.paper] || FILE_NAME[f.type] || f.name)}</span>${f.cancelled ? '<i class="tag bad">Cancelled</i>' : f.removed ? '<i class="tag">Removed</i>' : f.replaced ? '<i class="tag">Replaced</i>' : f.pending ? '<i class="tag warn">Not uploaded yet</i>' : ''}</span>
     <span class="s">${esc([f.name, fmtAbs(String(f.createdAt).slice(0, 16)), f.by && 'by ' + f.by].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>`;
 }
 // an "attach" button: a file box styled as a button (data-type says what it is)
-const attachButton = (id, label = '📎 Attach photo/PDF', type = 'attachment', accept = 'image/*,application/pdf') =>
-  `<label class="btn ghost">${label}<input type="file" hidden accept="${accept}" data-attach="${esc(id)}" data-type="${esc(type)}"></label>`;
+const attachButton = (id, label = '📎 Attach photo/PDF', type = 'attachment', accept = 'image/*,application/pdf', paper = '') =>
+  `<label class="btn ghost">${label}<input type="file" class="file-in" accept="${accept}" data-attach="${esc(id)}" data-type="${esc(type)}"${paper ? ` data-paper="${esc(paper)}"` : ''}></label>`;
 async function attachPicked(input) {
-  const file = input.files[0], forId = input.dataset.attach, type = input.dataset.type;
+  const file = input.files[0], forId = input.dataset.attach, type = input.dataset.type, paper = PAPER_NAME[input.dataset.paper] ? input.dataset.paper : '';
   input.value = '';
   if (!file) return;
   try {
     const p = type === 'stamp' ? await prepareFile(file, 900, 0.92, true) : type === 'letterhead' ? await prepareFile(file, SLIP_H, 0.92) : await prepareFile(file);
     if (type === 'stamp') stampPrev = null;
     const keep = type === 'letterhead' && (latestFile('settings', 'letterhead') || {}).contact; // a new letterhead keeps the contacts
-    await keepFile({ for: forId, type, name: p.name, mime: p.mime, ...(keep ? { contact: keep } : {}) }, p.data);
+    await keepFile({ for: forId, type, name: p.name, mime: p.mime, ...(keep ? { contact: keep } : {}), ...(paper ? { paper } : {}) }, p.data);
   } catch (e) { return say(e.message); }
-  toast(`${FILE_NAME[type] || 'File'} added ✓`);
+  toast(`${PAPER_NAME[paper] || FILE_NAME[type] || 'File'} added ✓`);
   reopenHere();
 }
 
@@ -343,9 +343,9 @@ async function showFile(id) {
   const f = fileMeta(id);
   if (!f) return;
   let blob;
-  try { blob = await fileBlob(id); if (f.cancelled && !f.stamped && f.mime === 'application/pdf') blob = await stampCancelled(blob, f); } catch (e) { return toast(e.offline ? 'No internet — this file is not on this phone yet.' : e.message); }
+  try { blob = await fileBlob(id); if (f.cancelled && !f.stamped && f.mime === 'application/pdf') blob = await stampCancelled(blob, f); } catch (e) { return toast(e.offline ? `No internet — this file is not on this ${thisDevice()} yet.` : e.message); }
   shown = { blob, name: f.cancelled ? `CANCELLED ${f.name}` : f.name };
-  const title = f.no || FILE_NAME[f.type] || 'File';
+  const title = f.no || PAPER_NAME[f.paper] || FILE_NAME[f.type] || 'File';
   openSheet(`${head(title, '', f.name)}
     ${f.cancelled ? `<p class="note">${esc(cancelledWhy(f))}. It is kept as proof and always sent with a CANCELLED stamp.</p>` : ''}
     ${canUncancel(f) ? uncancelButton(f, 'Undo the cancel — keep it as it was signed') : ''}
@@ -358,7 +358,7 @@ async function showFile(id) {
         <p class="muted center">Choose the new one: only then is this one taken off (a copy is kept in Drive, folder CHANGES).</p>`
       : can('edit') && SIGNED_TYPES.includes(f.type) && !f.cancelled && entryOf(f.for) ? `<button class="btn ghost" data-act="replacePaper" data-id="${esc(id)}" style="margin-top:10px">🔄 Delete and make a new one</button>
         <p class="muted center">This one is cancelled only when the new one is made; until then it stays as it is.</p>` : ''}
-    ${f.pending ? `<p class="muted center">Kept on this phone, not uploaded yet: ${esc(uploadWhy())}</p>` : ''}`);
+    ${f.pending ? `<p class="muted center">Kept on this ${thisDevice()}, not uploaded yet: ${esc(uploadWhy())}</p>` : ''}`);
 }
 // A file on an entry is only ever deleted by putting a new one in its place (owner, 10 Oct 2026): nothing changes until
 // the new one is there. An attachment or payment photo is replaced by a new upload (the old one is kept in Drive under
@@ -403,7 +403,7 @@ const checkPaperSheet = () => openSheet(`${head('Check a paper')}
 function checkPaper(f) {
   const no = clean(f.elements.no.value).toUpperCase(), code = clean(f.elements.code.value).toUpperCase().replace(/[^0-9A-Z]/g, '');
   const p = live(S.files).filter(x => String(x.no || '').toUpperCase() === no).pop(), box = $('.check-result', f);
-  if (!p) { box.innerHTML = `<p class="note">❌ No paper ${esc(no)} was made in the app — or it hasn't reached this phone yet (sync, then check again).</p>`; return; }
+  if (!p) { box.innerHTML = `<p class="note">❌ No paper ${esc(no)} was made in the app — or it hasn't reached this ${thisDevice()} yet (sync, then check again).</p>`; return; }
   const en = entryOf(p.for), w = workerOf(p.for), inv = invOf(p.for), k = inv && clientOf(inv.client);
   const about = en ? whatIs(en[0], en[1]) : w ? `Employee ${w.name}` : inv ? `${inv.type === 'quote' ? 'Quotation' : 'Invoice'} for ${k ? k.name : '—'}, ${money(invoiceTotals(inv).total, inv.cur)}, dated ${fmtDate(inv.date)}` : p.for;
   const open = `<button type="button" class="btn ghost" data-act="showFile" data-id="${esc(p.id)}" style="margin-top:8px">Open the original to compare</button>`;
@@ -442,7 +442,7 @@ async function mySignature() {
 async function mySigSheet() {
   const sig = await mySignature();
   openSheet(`${head('My signature')}
-    <p class="hint">Saved on this phone only. Vouchers, slips and receipts you make can carry it under <b>Approved by</b>, with "Digitally signed by ${esc(myName())}". Use a photo of your signature on white paper — the paper is removed.</p>
+    <p class="hint">Saved on this ${thisDevice()} only. Vouchers, slips and receipts you make can carry it under <b>Approved by</b>, with "Digitally signed by ${esc(myName())}". Use a photo of your signature on white paper — the paper is removed.</p>
     ${sig ? `<img class="viewimg" src="${sig.toDataURL('image/png')}" alt="My signature" style="background:#fff;padding:12px;border-radius:12px">` : '<p class="muted">No signature saved yet.</p>'}
     <label class="btn ghost">${sig ? 'Choose a new photo' : '✍️ Choose a photo of my signature'}<input type="file" hidden accept="image/*" data-mysig></label>
     ${sig ? '<button class="btn danger" data-act="mySigRemove" style="margin-top:10px">Remove my signature</button>' : ''}`);
@@ -464,7 +464,7 @@ async function saveMySig(input) {
   } catch (e) { await say(e.message); }
 }
 async function removeMySig() {
-  if (!await sure('Remove your saved signature from this phone?', 'Remove', true)) return;
+  if (!await sure(`Remove your saved signature from this ${thisDevice()}?`, 'Remove', true)) return;
   await fileDel(mySigId()).catch(() => {});
   mySigCache = null;
   mySigSheet();
@@ -600,7 +600,7 @@ async function reusePhoto(f, id) {
   try {
     const blob = await fileBlob(shot.id);
     if (f.isConnected && !f._frame) await frameFile(f, blob, true); // not if a new photo was picked meanwhile
-  } catch { if (f.isConnected && !f._frame) formErr(f, null, 'The old photo is not on this phone yet (no internet?). Take a new one, or try again online.'); }
+  } catch { if (f.isConnected && !f._frame) formErr(f, null, `The old photo is not on this ${thisDevice()} yet (no internet?). Take a new one, or try again online.`); }
 }
 // the photo as taken (whole, not framed) is kept with the entry too, to open or send later
 async function keepTakenPhoto(f, forId, no) {

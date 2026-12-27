@@ -12,5 +12,5 @@ function doublesSheet() {
   comeBack(doublesSheet);
 }
 // changes the sheet did not take because someone changed the same entry on another phone first
-const lostBanner = () => ((S.lost || []).length ? `<div class="banner"><span>⚠️ ${S.lost.length === 1 ? 'Your change was' : `${S.lost.length} of your changes were`} not saved: the same ${S.lost.length === 1 ? 'entry was' : 'entries were'} changed on another phone first, and this phone now shows that. What you had: ${esc(S.lost.slice(-3).map(l => l.what).join('; '))}. Check ${S.lost.length === 1 ? 'it' : 'them'} and make your change again if it is still needed.</span><button class="btn small" data-act="lostSeen">OK</button></div>` : '');
+const lostBanner = () => ((S.lost || []).length ? `<div class="banner"><span>⚠️ ${S.lost.length === 1 ? 'Your change was' : `${S.lost.length} of your changes were`} not saved: the same ${S.lost.length === 1 ? 'entry was' : 'entries were'} changed on another phone first, and this ${thisDevice()} now shows that. What you had: ${esc(S.lost.slice(-3).map(l => l.what).join('; '))}. Check ${S.lost.length === 1 ? 'it' : 'them'} and make your change again if it is still needed.</span><button class="btn small" data-act="lostSeen">OK</button></div>` : '');
 function notDouble(key) { update({ notDouble: [...(S.notDouble || []), key] }); toast('Kept both ✓'); doublesSheet(); }

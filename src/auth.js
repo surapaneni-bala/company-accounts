@@ -55,7 +55,7 @@ async function passwordOk(pw) {
   saveSession({ ...session, check: await pwCheck(pw) });
   return true;
 }
-const passwordErr = e => (e.offline ? 'No internet. Your password is checked online the first time on this computer.' : e.message);
+const passwordErr = e => (e.offline ? `No internet. Your password is checked online the first time on this ${thisDevice()}.` : e.message);
 
 // Signed in: remember who, and a check of the password so "unlock" works offline (none when a phone let this computer in).
 // The company code is removed from this phone, so a closed login can't fall back to it.
@@ -84,7 +84,8 @@ async function cameIn(res, { password = '', link = null, dev = '' } = {}) {
   render(); toast(`Welcome, ${res.me.name} ✓`);
   lockApp(); // a new sign-in chooses its 4-digit code first
 }
-const thisDevice = () => (isPhone() ? 'phone' : 'computer');
+const thisDevice = () => (isIPad ? 'iPad' : isPhone() ? 'phone' : 'computer');
+const deviceIcon = (name = thisDevice()) => (/iPad/.test(name) ? 'tablet' : /computer|Computer| on (Mac|Windows)/.test(name) ? 'computer' : 'phone');
 // The sheet ended this sign-in (password reset, login disabled, or logins now required).
 function signedOutByServer(why) {
   saveSession({ out: true, why });
@@ -293,18 +294,18 @@ function accountSheet() {
   openSheet(`${head(u.name, '', `${u.username} · ${ROLES[u.role]}`)}
     ${setGroup('Opening the app', [
       ['lock', '4-digit code', q ? 'Asked every time you open the app' : 'Not set yet', 'changeCode'],
-      [`<span class="ntile">${ico('face')}</span>`, 'Face ID / Touch ID', '<span id="bioSub">Checking…</span>', '', '<span id="bioEnd"></span>'],
+      [`<span class="ntile">${ico('face')}</span>`, BIO, '<span id="bioSub">Checking…</span>', '', '<span id="bioEnd"></span>'],
       ['key', 'Password', 'Change your password', 'changePw']])}
     ${setGroup('Devices', [
-      ['computer', 'Linked devices', isPhone() ? 'Sign in a computer, or sign one out' : 'Where you are signed in', 'devices'],
+      ['computer', 'Linked devices', isPhone() ? 'Sign in a computer or iPad, or sign one out' : 'Where you are signed in', 'devices'],
       !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp']])}
     <button class="btn danger" data-act="signOut" style="margin-top:28px">Sign out of this ${thisDevice()}</button>`);
   here = accountSheet;
   bioAvailable().then(ok => {
     if (!$('#bioSub')) return;
     const on = !!(session.quick && session.quick.cred);
-    $('#bioSub').textContent = on ? 'Opens the app with your face or finger' : !ok ? `This ${thisDevice()} does not offer it to apps` : session.quick ? 'Off' : 'Choose a 4-digit code first';
-    if (ok && session.quick) $('#bioEnd').innerHTML = `<button class="switch" role="switch" aria-checked="${on}" aria-label="Face ID / Touch ID" data-act="${on ? 'bioOff' : 'bioOn'}"></button>`;
+    $('#bioSub').textContent = on ? `Opens the app with your ${BIO === 'Touch ID' ? 'finger' : 'face or finger'}` : !ok && !BIO_HELP ? `This ${thisDevice()} does not offer it to apps` : !session.quick ? 'Choose a 4-digit code first' : ok ? 'Off' : `Off. The ${thisDevice()} may ask you to set it up first`;
+    if ((ok || BIO_HELP) && session.quick) $('#bioEnd').innerHTML = `<button class="switch" role="switch" aria-checked="${on}" aria-label="${BIO}" data-act="${on ? 'bioOff' : 'bioOn'}"></button>`;
   });
 }
 function passwordSheet() {
@@ -359,7 +360,7 @@ const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after
   && !(c.kind === 'P' && f !== 'name' && !c.after.value && !(c.before || {}).value)))); // an office manager never sees a project's value: her empty box is no change
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
-  N: r => `Buying list: ${r.t}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
+  N: r => `${r.kind ? 'Task' : 'Buying list'}: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
   M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}` };
 const whatIs = (kind, r) => (kind === 'P' ? `Project "${r.name}"` : kind === 'W' ? `Employee ${r.name}`
   : kind === 'A' ? `Day not worked: ${(workerOf(r.worker) || {}).name || r.worker}, ${fmtDate(r.date)}${r.note ? ` (${r.note})` : ''}` : NAMED[kind] ? NAMED[kind](r) : describe(kind, r));
@@ -450,20 +451,29 @@ async function askDelete(k, id) {
 // The code and the Face ID key live only in this phone's sign-in slot (never in backups). The code is checked like
 // the password (slow hash); after 5 wrong codes only the password works. Face ID is a key made on this phone for this
 // address; the phone's own check (the "user verified" flag) is what counts. iPhone home-screen apps sometimes fumble
-// Face ID, so the code always works too.
+// Face ID, so the code always works too. The key never leaves the device it was made on: a sign-in copied to a new Mac brings
+// only the key's number, so Touch ID fails there until it is set up again (owner, 25 Dec 2026) — offerBio asks.
 const PIN_LEN = 4, QUICK_TRIES = 5;
 const quick = () => (signedIn() && session.quick && session.quick.len === PIN_LEN && session.quick.tries < QUICK_TRIES ? session.quick : null);
 const rndBytes = n => crypto.getRandomValues(new Uint8Array(n));
 const bytesB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64uBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const BIO = !isIPad && !isPhone() && /Mac/.test(navigator.userAgent) ? 'Touch ID' : 'Face ID / Touch ID'; // a Mac has no Face ID
+// Apple keeps the key in iCloud Keychain. An iPhone or iPad without it says "not available", and some iPadOS versions say so by
+// mistake, so the switch stays there to try, and a failure names what to check (owner's iPad, 26 Dec 2026)
+const BIO_HELP = isIPad || /iPhone/.test(navigator.userAgent) ? ` In the ${thisDevice()}’s Settings, check three things. 1: Face ID or Touch ID is set up. 2: Under your name → iCloud, Passwords (Keychain) is on. 3: Under General → AutoFill & Passwords, AutoFill is on and Passwords is ticked. Then try again.` : '';
+const BIO_ASK_DAYS = 30;
+let bioAsk = null; // the question the device is asking now: taken away once the app opened another way
 async function bioAvailable() {
   try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; }
 }
 async function bioCheck() {
   const q = session && session.quick;
   if (!q || !q.cred) return false;
+  if (bioAsk) bioAsk.abort();
+  bioAsk = new AbortController();
   try {
-    const a = await navigator.credentials.get({ publicKey: { challenge: rndBytes(32), allowCredentials: [{ type: 'public-key', id: b64uBytes(q.cred) }], userVerification: 'required', timeout: 60000 } });
+    const a = await navigator.credentials.get({ signal: bioAsk.signal, publicKey: { challenge: rndBytes(32), allowCredentials: [{ type: 'public-key', id: b64uBytes(q.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
     return !!(new Uint8Array(a.response.authenticatorData)[32] & 4); // the phone checked the face or finger, not just a tap
   } catch { return false; }
 }
@@ -475,12 +485,13 @@ async function bioOn() {
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000 } });
     const c = await Promise.race([make, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 65000))]);
-    saveSession({ ...session, quick: { ...session.quick, cred: bytesB64u(c.rawId) } });
-    toast('Face ID / Touch ID is on ✓');
-  } catch { say('Face ID / Touch ID could not be turned on. Your 4-digit code still works.'); }
+    saveSession({ ...session, quick: { ...session.quick, cred: bytesB64u(c.rawId), asked: 0 } });
+    toast(`${BIO} is on ✓`);
+    if (!here) return closeSheet(); // turned on from the offer: done
+  } catch { say(`${BIO} could not be turned on.${BIO_HELP} Your 4-digit code still works.`); }
   reopenHere();
 }
-function bioOff() { saveSession({ ...session, quick: { ...session.quick, cred: null } }); toast('Face ID / Touch ID is off'); reopenHere(); }
+function bioOff() { saveSession({ ...session, quick: { ...session.quick, cred: null } }); toast(`${BIO} is off`); reopenHere(); }
 
 // The pad. mode: 'check' (type the code), 'new' then 'confirm' (choose a code), 'pass' (the password instead).
 // mandatory = it can't be closed (opening the app). Resolves true once unlocked or a code is chosen.
@@ -509,7 +520,7 @@ function pinDraw() {
     ${p.mode === 'pass' ? `<form id="lkPwForm" method="post">${userHidden(signedIn() ? session.user.username : '')}<label class="fld pwf"><input type="password" id="lkPw" name="password" autocomplete="current-password" placeholder="Your password" aria-label="Your password" required><button type="button" data-act="showPw" aria-label="Show the password" aria-pressed="false">${ico('eye')}</button></label><p class="err" role="alert"></p><button class="btn primary">Unlock</button></form>`
       : `<div class="dots" role="img">${'<i></i>'.repeat(PIN_LEN)}</div>
       <p class="err" role="alert"></p>
-      <div class="keypad">${keys}${face ? `<button type="button" class="ghostkey" data-pin="bio" aria-label="Use Face ID or Touch ID">${ico('face')}</button>` : '<span></span>'}<button type="button" data-pin="0">0</button><button type="button" class="ghostkey" data-pin="del" aria-label="Delete the last number">${ico('del')}</button></div>`}
+      <div class="keypad">${keys}${face ? `<button type="button" class="ghostkey" data-pin="bio" aria-label="Use ${BIO}" title="Use ${BIO}">${ico('face')}</button>` : '<span></span>'}<button type="button" data-pin="0">0</button><button type="button" class="ghostkey" data-pin="del" aria-label="Delete the last number">${ico('del')}</button></div>`}
     <div class="lk-foot">${p.mode === 'check' ? '<button type="button" class="link" data-pin="pass">Use my password</button>' : ''}${p.mode === 'pass' && q ? '<button type="button" class="link" data-pin="code">Use my code</button>' : ''}${p.mandatory ? '' : '<button type="button" class="link" data-pin="cancel">Cancel</button>'}</div>
     ${p.mode === 'pass' ? '<p class="muted">Forgot it? Ask an admin to give you a new one.</p>' : ''}`;
     if (p.mode !== 'pass') box.focus(); // read out from the top; the keyboard's numbers work too
@@ -523,6 +534,7 @@ function pinDraw() {
 }
 function pinDone(ok) {
   const p = pin;
+  if (bioAsk) { bioAsk.abort(); bioAsk = null; }
   pin = null; $('#lockIn').dataset.kind = $('#lockIn').innerHTML = ''; // nothing typed stays behind
   if (ok && session.quick && session.quick.tries) saveSession({ ...session, quick: { ...session.quick, tries: 0 } });
   $('#lock').close();
@@ -531,8 +543,9 @@ function pinDone(ok) {
 async function bioTry(say) {
   const p = pin, ok = await bioCheck();
   if (pin !== p) return; // answered another way, or the app locked meanwhile
-  if (ok) pinDone(true);
-  else if (say) { pin.err = 'Face ID did not work. Type your code.'; pinDraw(); }
+  if (ok) return pinDone(true);
+  p.bioFailed = say || /Chrome\//.test(navigator.userAgent); // Safari may refuse to ask without a tap: that says nothing about the key
+  if (say) { pin.err = `${BIO} did not work. Type your code.`; pinDraw(); }
 }
 async function pinKey(k) {
   const p = pin;
@@ -584,22 +597,27 @@ async function lockApp() {
   if (!signedIn() || mustSignIn() || locked()) return false;
   showMoney = false; unlockedUntil = 0; scanStop();
   if (!quick() && !(session.quick && session.quick.len === PIN_LEN)) {
-    const chosen = await pinPrompt({ mode: 'new', mandatory: true, why: 'You type it (or use Face ID) every time you open the app.' });
+    const chosen = await pinPrompt({ mode: 'new', mandatory: true, why: `You type it (or use ${BIO}) every time you open the app.` });
     if (chosen) { render(); offerBio(); }
     return chosen;
   }
-  const open = await pinPrompt({ mandatory: true, why: session.user.name });
-  if (open) render();
+  const asked = pinPrompt({ mandatory: true, why: session.user.name }), p = pin, open = await asked;
+  if (open) { render(); offerBio(p.bioFailed); }
   return open;
 }
-async function offerBio() {
-  if (!(await bioAvailable()) || session.quick.cred) return;
-  openSheet(`${head('Face ID / Touch ID')}
-    <p class="hint">Open the app with your face or finger instead of typing the code. The code still works.</p>
-    <button class="btn primary" data-act="bioOn">Turn on Face ID / Touch ID</button>
+// Offered after the code was typed: never turned on here, or on but it did not open the app (again: true).
+// Asked once, then left alone for BIO_ASK_DAYS; the switch in My account is always there.
+async function offerBio(again = false) {
+  const q = session.quick;
+  if (!q || (q.cred && !again) || Date.now() - (q.asked || 0) < BIO_ASK_DAYS * 864e5 || !(await bioAvailable())) return;
+  if ($('#sheet').open || locked() || !session.quick) return; // something else was opened meanwhile: ask next time
+  saveSession({ ...session, quick: { ...session.quick, asked: Date.now() } });
+  openSheet(`${head(again ? `Set up ${BIO} again?` : `Use ${BIO}`)}
+    <p class="hint">${again ? `${BIO} did not open the app this time. If that keeps happening, set it up again: each ${thisDevice()} needs its own set-up.` : `Open the app with your ${BIO === 'Touch ID' ? 'finger' : 'face or finger'} instead of typing the code.`} The code still works.</p>
+    <button class="btn primary" data-act="bioOn">${again ? 'Set up' : 'Turn on'} ${BIO}</button>
     <button class="btn ghost" data-act="close" style="margin-top:10px">Not now</button>`);
 }
 async function changeCode() {
   const ok = quick() ? await pinPrompt({ why: 'First your current code' }) : await unlock('Enter your password to choose a new code.', true);
-  if (ok && await pinPrompt({ mode: 'new', why: 'You type it (or use Face ID) every time you open the app.' })) { toast('New code saved ✓'); reopenHere(); }
+  if (ok && await pinPrompt({ mode: 'new', why: `You type it (or use ${BIO}) every time you open the app.` })) { toast('New code saved ✓'); reopenHere(); }
 }

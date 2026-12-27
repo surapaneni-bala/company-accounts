@@ -179,7 +179,7 @@ const ACTIONS = {
   remakeInvoice: b => remakeInvoice(b.dataset.id),
   addLine: () => { $('.ilines').insertAdjacentHTML('beforeend', lineRow()); $('.iline:last-child input').focus(); },
   advances: () => advancesSheet(),
-  buying: () => buyingSheet(),
+  buying: () => buyingSheet(), textSize: () => textSizeSheet(), tasks: () => tasksSheet(), newTask: () => taskForm(), editTask: b => taskForm(needOf(b.dataset.id)), payTask: b => payTask(b.dataset.id), taskBack: b => taskBack(b.dataset.id), taskOk: b => needStep(b.dataset.id, 'received'), needFull: b => needDetail(b.dataset.id, true),
   pasteList: () => pasteListSheet(),
   budgets: () => budgetsSheet(),
   ssp: () => sspSheet(),
@@ -249,7 +249,7 @@ const ACTIONS = {
 const FORMS = { wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
   signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
   stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
-  idea: saveIdea, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, trip: saveTrip, tripPick: saveTripPick, tripCosts: saveTripCosts, buyFilter: filterBuying, pasteList: savePasteList, subIdea: saveSubIdea, budgets: saveBudgets, exchange: saveExchange };
+  idea: saveIdea, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, trip: saveTrip, tripPick: saveTripPick, tripCosts: saveTripCosts, buyFilter: filterBuying, pasteList: savePasteList, subIdea: saveSubIdea, budgets: saveBudgets, exchange: saveExchange };
 
 function refreshAmount(input) {
   const n = parseAmount(input.value);
@@ -298,6 +298,7 @@ document.addEventListener('input', e => {
   if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
   if (t.form && t.form.dataset.form === 'buyFilter' && t.name === 'q') filterBuying(t.form);
+  if (t.form && t.form.dataset.form === 'taskFilter' && t.name === 'q') filterTasks(t.form);
   if (t.form && t.form.dataset.form === 'exchange') refreshExchange(t.form, t);
   // a new item's category follows its name until one is chosen by hand
   if (t.name === 't' && t.form && t.form.dataset.form === 'need' && !t.form.dataset.catSet) { const c = guessCat(t.value), sel = t.form.elements.cat; if ([...sel.options].some(o => o.value === c) && sel.value !== c) { sel.value = c; $('.spec-sugg', t.form).outerHTML = specChips(c); } }
@@ -344,10 +345,12 @@ document.addEventListener('change', e => {
   if (t.name === 'role' && t.form && t.form.dataset.form === 'user') { $('.sees', t.form).hidden = t.value !== 'manager'; $('.off-fld', t.form).hidden = t.value !== 'manager'; }
   if (t.form && t.form.dataset.form === 'worker') refreshOld(t.form);
   if (t.name === 'kind' && t.form && t.form.dataset.form === 'doc') refreshDocKind(t.form);
+  if (t.name === 'size' && t.form && t.form.dataset.form === 'textSize') { setTextSize(t.value); render(); }
   if (t.name === 'periods' && t.form && t.form.dataset.form === 'expense') refreshPeriods(t.form);
   if (t.form && t.form.dataset.form === 'invoice') refreshInvoice(t.form);
   if (t.name === 'pick' && t.form) updatePick(t.form);
   if (t.form && t.form.dataset.form === 'buyFilter' && t.name !== 'q') filterBuying(t.form);
+  if (t.form && t.form.dataset.form === 'taskFilter' && t.name !== 'q') filterTasks(t.form);
   if (t.form && t.form.dataset.form === 'inspect') keepInspDraft(t.form, t);
   if (t.name === 'cat' && t.form && t.form.dataset.form === 'need') { t.form.dataset.catSet = '1'; $('.newcat', t.form).hidden = t.value !== '__new'; $('.spec-sugg', t.form).outerHTML = specChips(t.value); }
   if (t.name === 'sup' && t.form) { const ns = $('.newsup', t.form); if (ns) ns.hidden = t.value !== '__new'; }
@@ -410,6 +413,7 @@ function fitSheet() {
   const up = d.open && v.scale < 1.01 && innerHeight - v.height > 120;
   d.style.marginBottom = up ? `${Math.max(0, innerHeight - v.height - v.offsetTop)}px` : '';
   d.style.maxHeight = up ? `${v.height - 8}px` : '';
+  d.classList.toggle('short', up && isDesk() && v.height < 480); // an iPad held sideways: the little room left goes to the boxes, the button bar scrolls with them
 }
 if (window.visualViewport) { visualViewport.addEventListener('resize', fitSheet); visualViewport.addEventListener('scroll', fitSheet); }
 setInterval(renderLock, 10000);

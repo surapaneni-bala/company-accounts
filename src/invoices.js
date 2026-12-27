@@ -249,14 +249,14 @@ async function saveInvoice(f) {
     if (under && !await sure(`${itemOf(under.m).name} sells here for less than it cost (${usd4(b[under.m].avg)} landed). Make it anyway?`, 'Make it anyway')) return;
   }
   const why = [...stockLines.filter(it => !offOk(it)).map(it => `${itemOf(it.m).name}: ${money(it.price, cur)} (list ${money(it.list, cur)}, ${plain(belowList(it.price, it.list))} % below)`),
-    ...typedLines.map(it => `"${it.t}" is typed, not from stock`), ...(lowRate ? [`The rate ${plain(rate)} is below the company's ${plain(S.link.rate)}`] : []), ...(noRate ? ['No company SSP rate has reached this phone yet'] : [])];
+    ...typedLines.map(it => `"${it.t}" is typed, not from stock`), ...(lowRate ? [`The rate ${plain(rate)} is below the company's ${plain(S.link.rate)}`] : []), ...(noRate ? [`No company SSP rate has reached this ${thisDevice()} yet`] : [])];
   if (needsApproval && !await sure(`An admin must approve this first:\n${why.join('\n')}\n\nSend it to an admin? It is made only when they approve.`, 'Send to an admin')) return;
   if (basis() !== asked) { refreshInvoice(f); return formErr(f, null, 'A price, the stock or the client changed while you were answering. Check the lines and make it again.'); }
   let no;
   $('.err', f).textContent = 'Making it…';
   if (needsApproval) { const [[q], seq] = nextIds(type === 'quote' ? 'QT' : 'REQ', 1, S.seq); update({ seq }); no = q; } // numbered when approved
   else if (type === 'invoice') { // the next number in the company's one series, from the sheet
-    if (!S.link) return formErr(f, null, 'Invoices are numbered by the Google Sheet. Connect this phone to it first.');
+    if (!S.link) return formErr(f, null, `Invoices are numbered by the Google Sheet. Connect this ${thisDevice()} to it first.`);
     try { no = (await callServer(S.link, { op: 'number' })).no; }
     catch (e) { return formErr(f, null, e.offline ? 'Making an invoice needs the internet: the Google Sheet gives it the next number, so numbers never repeat or skip.' : e.message); }
   } else { const [[q], seq] = nextIds('QT', 1, S.seq); update({ seq }); no = q; }

@@ -241,9 +241,16 @@ function invoiceState(inv, credits, today) {
 // the number older salary payments carried),
 // minus everything paid to them (salary, advances, final settlement), plus the balance from before the app
 // (openingAmount: owed to them, or negative = already paid). clearedTo = salary already settled up to that day.
+const countsFrom = w => (w.clearedTo && w.clearedTo >= w.start ? dayAfter(w.clearedTo) : w.start); // the first day whose wage is counted
+// Salary paid for months before that day: the start date (or "cleared up to") was moved later than it should be. The payments still count
+// and the wages they paid for do not, so they read as an advance nobody gave.
+function salaryBefore(w, pays) {
+  const early = pays.filter(p => p.worker === w.id && !p.deleted && p.pay === 'salary' && p.month && p.month < countsFrom(w).slice(0, 7));
+  return { sum: early.reduce((t, p) => t + (inWage(p, w.cur) || 0), 0) / 100, months: [...new Set(early.map(p => p.month))].sort() };
+}
 function workerLedger(w, pays, today, absences = []) {
   const end = w.status === 'left' && w.left && w.left < today ? w.left : today;
-  const from = w.clearedTo && w.clearedTo >= w.start ? dayAfter(w.clearedTo) : w.start;
+  const from = countsFrom(w);
   const mine = pays.filter(p => p.worker === w.id && !p.deleted);
   const off = {};
   mine.forEach(p => { if (p.pay === 'salary' && p.month && p.daysOff) off[p.month] = (off[p.month] || 0) + p.daysOff; });

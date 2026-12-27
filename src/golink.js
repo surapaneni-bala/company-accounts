@@ -4,7 +4,7 @@
 // shapes are known, and they only ever show something: a link never approves, pays, saves or confirms. Nothing opens before the
 // code (or the sign-in) is given (security review, 23 Dec 2026): the target waits, kept for
 // this tab because a new version restarts the app.
-const GO_RE = /^(?:approvals|review|today|bell|(?:thread|E|I|D|O):[A-Za-z0-9_-]{1,80})$/, GO_WAIT_MS = 8000;
+const GO_RE = /^(?:approvals|review|today|bell|(?:thread|task|E|I|D|O):[A-Za-z0-9_-]{1,80})$/, GO_WAIT_MS = 8000;
 // what an address asks for: a known target, the 🔔 for anything else it says, '' when it asks for nothing
 const goFrom = search => { const q = new URLSearchParams(String(search)), go = q.get('go'); return go === null ? (q.has('bell') ? 'bell' : '') : GO_RE.test(go) ? go : 'bell'; };
 let goNext = '', goTimer = 0;
@@ -34,14 +34,14 @@ async function goOpen(to) {
     if (!onSheet('#goWait')) return; // closed meanwhile
   }
   if (goShow(k, id) === false) bellSheet(sync.state === 'offline' ? 'There is no internet, so this could not be opened yet. Try again when you are online.' : id ? 'What this was about is no longer here: it was deleted, or it is not yours to see.' : 'That is for the admins.');
-  else if (had && k === 'thread') scheduleSync(0); // the newest message may still be on its way
+  else if (had && (k === 'thread' || k === 'task')) scheduleSync(0); // the newest message may still be on its way
 }
-const goHas = (k, id) => (k === 'thread' ? !!threadOf(id) : id ? live(S[LINK_KINDS[k]] || []).some(x => x.id === id && !x.stub)
+const goHas = (k, id) => (k === 'thread' ? !!threadOf(id) : k === 'task' ? !!needOf(id) : id ? live(S[LINK_KINDS[k]] || []).some(x => x.id === id && !x.stub)
   : !can('edit') || k === 'bell' || (k === 'approvals' ? waiting().length + priceWaits().length : k === 'review' ? toReview().length : accountsE().filter(e => e.at.startsWith(today())).length) > 0);
 const goShow = (k, id) => {
   if (id && !goHas(k, id)) return false;
   if ((k === 'approvals' || k === 'review') && !can('edit')) return false;
-  return { thread: threadSheet, E: x => detail('E', x), I: invoiceDetail, D: deliveryDetail, O: outDetail, approvals: () => approvalsSheet(), review: () => reviewSheet(), today: () => paidTodaySheet(), bell: () => bellSheet() }[k](id);
+  return { thread: threadSheet, task: needDetail, E: x => detail('E', x), I: invoiceDetail, D: deliveryDetail, O: outDetail, approvals: () => approvalsSheet(), review: () => reviewSheet(), today: () => paidTodaySheet(), bell: () => bellSheet() }[k](id);
 };
 // the evening summary opened: today's payments, or the last day that had any (it may be read the next morning)
 function paidTodaySheet() {
@@ -59,7 +59,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 
 /* the banner from the top: what a sync brought that needs this person, while the app is open */
 // Only what somebody did (a question, an approval, a decision, money to check): papers, low stock and the like stay in the 🔔.
-const HEADS_KEY = /^(q|qf|qd|ch|ok|approvals|prices|doubles|curcheck|dnshort|lost)(:|$)/, HEADS_MS = 6000;
+const HEADS_KEY = /^(task|q|qf|qd|ch|ok|approvals|prices|doubles|curcheck|dnshort|lost)(:|$)/, HEADS_MS = 6000;
 let needed = null, headsNext = [], headsTimer = 0; // needed: what the last look found, and when each was newest
 const needing = () => notices().filter(n => !n.hidden && n.how !== 'info');
 const remember = list => { needed = new Map(list.map(n => [n.key, n.at || ''])); };

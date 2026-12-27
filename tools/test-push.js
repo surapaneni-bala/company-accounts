@@ -95,6 +95,20 @@ assert.deepStrictEqual(to('tok-mary-11111111111111111').map(d => d.body), ['For 
 fresh();
 sync(owner, [rec('Q', id('owner'), { to: id('mary'), text: 'Change the dates', fix: 'date', about: [{ k: 'E', id: pay.id, what: 'a' }, { k: 'E', id: 'E-T-9998', what: 'b' }] })]);
 assert.deepStrictEqual(to('tok-mary-11111111111111111').map(d => [d.title, d.body]), [['Owner asked you to fix 2 entries', 'Wrong date: a and 1 more']], 'a fix says what is wrong with what');
+// a task (owner, 27 Dec 2026): to the person it is given to; what they report, to the admin who gave it; each morning, their own late ones
+fresh();
+const job = rec('N', id('owner'), { t: 'Buy the pump', status: 'tobuy', who: id('mary'), whoN: 'Mary', due: '2026-11-02' });
+sync(owner, [job]);
+assert.deepStrictEqual([to('tok-mary-11111111111111111').map(d => [d.title, d.body, d.url]), to('tok-owner-2222222222222222')], [[['Owner gave you a task', 'Buy the pump\nBy 2 November 2026', `/?go=${encodeURIComponent('task:' + job.id)}`]], []]);
+fresh();
+sync(owner, [{ ...job, u: Date.now(), d: { ...job.d, next: 'Call them' } }]);
+assert.strictEqual(sends().length, 0, 'an edit that leaves it with her says nothing');
+sync(mary, [rec('H', id('mary'), { task: job.id, text: 'They have none left', said: 'stuck' })]);
+assert.deepStrictEqual(to('tok-owner-2222222222222222').map(d => [d.title, d.body]), [['Mary is stuck on a task', 'Buy the pump: They have none left']]);
+fresh();
+gas.morningPush_();
+assert.ok(/^Good morning: 1 thing/.test(to('tok-mary-11111111111111111')[0].title) && /Buy the pump/.test(to('tok-mary-11111111111111111')[0].body), 'her morning names only her late task');
+sync(owner, [{ ...job, u: Date.now() + 5, d: { ...job.d, deleted: stamp() } }]);
 gas.props.PUSH_COUNT = dayCount;
 
 /* ---------- at any hour (owner, 9 Nov 2026: "24/7"); at most 6 a day ---------- */

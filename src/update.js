@@ -72,11 +72,11 @@ const keepNoInstall = () => { try { localStorage.setItem(NO_INSTALL, '1'); } cat
 function paintInstall() {
   const slot = $('#installSlot'), show = offerInstall && !isInstalled() && (installEvent || isAndroid());
   if (show && !isPhone()) keepNoInstall();
-  slot.innerHTML = show ? `<div class="banner new install"><span>${ico(isPhone() ? 'phone' : 'computer')} <b>Install Brookfield</b> on this ${thisDevice()}. It opens ${isPhone() ? 'from your home screen' : 'in its own window'}, even without internet.</span><button class="btn small" data-act="installApp">Install</button><button class="close" data-act="dropInstall" aria-label="Not now">×</button></div>` : '';
+  slot.innerHTML = show ? `<div class="banner new install"><span>${ico(deviceIcon())} <b>Install Brookfield</b> on this ${thisDevice()}. It opens ${isPhone() ? 'from your home screen' : 'in its own window'}, even without internet.</span><button class="btn small" data-act="installApp">Install</button><button class="close" data-act="dropInstall" aria-label="Not now">×</button></div>` : '';
 }
 function dropInstall() { offerInstall = false; keepNoInstall(); paintInstall(); toast('You can install it any time from Settings'); }
 const WAYS = {
-  iphone: ['iPhone and iPad', ['Open this page in <b>Safari</b>.', 'Tap <b>Share</b> (the square with the arrow), then <b>Add to Home Screen</b>.', 'Open <b>Brookfield</b> from your home screen and sign in there. It stays signed in; a page in Safari may not.']],
+  iphone: ['iPhone and iPad', ['Open this page in <b>Safari</b>.', 'Tap <b>Share</b> (the square with the arrow), then <b>Add to Home Screen</b>. Not in the list? Tap <b>View More</b> first.', 'Leave <b>Open as Web App</b> on, and tap <b>Add</b>.', 'Open <b>Brookfield</b> from your home screen and sign in there. It stays signed in; a page in Safari may not.']],
   android: ['Android', ['Use <b>Chrome</b>. Opened from WhatsApp? Tap <b>⋮</b>, then <b>Open in Chrome</b>.', 'Tap <b>⋮</b> at the top right, then <b>Install app</b> or <b>Add to Home screen</b>.', '<b>Xiaomi, Redmi and POCO:</b> if nothing appears on the home screen, open Settings → Apps → Manage apps → Chrome → Other permissions and allow <b>Home screen shortcuts</b>. Then try again.']],
   safari: ['Safari on a Mac', ['In the menu at the top of the screen choose <b>File</b>, then <b>Add to Dock</b>.', 'Click <b>Add</b>. Brookfield is now in your Dock and in Applications.', 'Open it from the Dock and sign in there once.']],
   chrome: ['Chrome on Mac or Windows', ['Click the <b>install icon</b> at the right end of the address bar (a screen with an arrow).', 'Not there? Click <b>⋮</b>, then <b>Cast, save and share</b>, then <b>Install page as app</b>.', 'Click <b>Install</b>. Windows: right-click its icon in the taskbar and choose <b>Pin to taskbar</b>. Mac: right-click it in the Dock, then <b>Options</b>, <b>Keep in Dock</b>.']],
@@ -84,7 +84,7 @@ const WAYS = {
 };
 function installWay() {
   const u = navigator.userAgent;
-  return /iPhone|iPad/.test(u) ? 'iphone' : isAndroid() ? 'android' : /Edg\//.test(u) ? 'edge' : /Chrome\//.test(u) ? 'chrome' : /Mac/.test(u) && /Safari\//.test(u) ? 'safari' : '';
+  return isIPad || /iPhone/.test(u) ? 'iphone' : isAndroid() ? 'android' : /Edg\//.test(u) ? 'edge' : /Chrome\//.test(u) ? 'chrome' : /Mac/.test(u) && /Safari\//.test(u) ? 'safari' : '';
 }
 function installSheet() {
   const mine = installWay(), steps = k => `<ol class="steps">${WAYS[k][1].map(t => `<li>${t}</li>`).join('')}</ol>`;

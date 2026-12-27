@@ -16,7 +16,7 @@ function tileLines() {
   const E = accountsE(), now = E.filter(e => e.at.startsWith(today())).length, last = E.reduce((m, e) => (e.at > m ? e.at : m), ''), wrong = wrongMoney().length;
   const owed = live(S.workers).map(w => ({ cur: w.cur, amount: toPay(w).amount })).filter(x => x.amount > 0), papers = live(S.docs).filter(v => docState(v).soon).length;
   const over = seesPaid() ? invs().filter(x => x.type === 'invoice' && invState(x).state === 'overdue').length : 0, due = seesPaid() ? owedBy() : [], month = invs().filter(x => x.date.startsWith(today().slice(0, 7))).length;
-  const urgent = live(S.needs).filter(n => n.pri === 1 && ['idea', 'tobuy'].includes(n.status)).length, toBuy = live(S.needs).filter(n => n.status === 'tobuy').length, stock = stockBadge(), items = live(S.stock).length;
+  const hot = taskCount(), mine = tasks().filter(needsMe).length, given = tasks().filter(taskOpen).length, stock = stockBadge(), items = live(S.stock).length;
   const first = (...l) => l.find(Boolean);
   return {
     home: first(asks(moneyWait), wrong && [`${plural(wrong, 'payment')} to check`, true], now && [`${plural(now, 'payment')} today`], last && [`Last payment ${dayShort(last.slice(0, 10)).replace('Yesterday', 'yesterday')}`], ['No payments yet']),
@@ -25,7 +25,7 @@ function tileLines() {
     sales: first(asks(prices), over && [`${over} overdue`, true], due.length && [`${sumText(due)} owed to you`], month && [`${month} this month`], ['Quotations and invoices']),
     stock: first(stock && [stock, true], items && [`${plural(items, 'item')} in stock`], ['Nothing in stock yet']),
     ssp: first(!(signedIn() && !showMoney) && [`${money(balances().SSP.Total, 'SSP')} left`, balances().SSP.Total < 0], rateNow() && [`${plain(rateNow())} for $1`], ['Dollars changed to pounds']),
-    buying: first(urgent && [`${urgent} urgent`, true], toBuy && [`${toBuy} to buy`], ['Nothing to buy']),
+    tasks: first(hot && [`${hot} ${hot === 1 ? 'needs' : 'need'} you now`, true], mine && [`${mine} to do`], given && [`${given} with others`], ['Nothing to do']),
   };
 }
 function viewMenu() {
@@ -38,11 +38,11 @@ function viewMenu() {
       <button class="find-btn" data-act="find">${ico('search')}<span>Find anything</span></button>
       <div class="apps">
         ${tile('home', 'Accounts', 'cash', 'tab')}
+        ${can('settings') || tasks().length ? tile('tasks', 'Tasks', 'list', 'tasks') : ''}
         ${tile('staff', 'Employees', 'people', 'tab')}
         ${tile('docs', 'Documents', 'doc', 'docs')}
         ${can('staff') ? tile('sales', 'Invoices', 'receipt', 'sales') + tile('stock', 'Warehouse', 'box', 'stock') : ''}
         ${can('money') ? tile('ssp', 'SSP', 'swap', 'ssp') : ''}
-        ${can('settings') ? tile('buying', 'Buying', 'cart', 'buying') : ''}
       </div>
       ${deskPanels()}
     </section>`;
@@ -90,7 +90,7 @@ function viewHome() {
   const top = `${seeMoney ? balanceCard(hide) : spendCard(false)}${wrongLine()}${quickActions()}`, needs = needsCard(), spend = seeMoney ? spendCard(hide) : '';
   const latest = `<section class="recent"><div class="sec-head"><h2 class="sec">Recent</h2>${recent.length ? '<button class="link" data-act="tab" data-tab="hist">See all</button>' : ''}</div>
     ${recent.length ? dayGroups(recent, ([x, k]) => itemRow(x, k, false), ([x]) => x) : empty('Nothing here yet', 'Tap <b>Pay</b> to record the first payment.')}</section>`;
-  return `${topBanners()}${isDesk() ? `<div class="home-cols"><div>${top}${seeMoney ? needs : ''}</div><div>${seeMoney ? spend : needs}</div></div>${latest}` : top + needs + spend + latest}`;
+  return `${topBanners()}${isDesk() ? `<div class="home-cols"><div>${top}${seeMoney && !isRail() ? needs : ''}</div><div>${seeMoney ? spend : needs}</div></div>${seeMoney && isRail() ? needs : ''}${latest}` : top + needs + spend + latest}`;
 }
 
 /* what was spent, day by day: 30 bars, and the day under the finger read out above them */

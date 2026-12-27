@@ -33,7 +33,7 @@ function save() {
 }
 // Every change goes through here. Changed records get a fresh time stamp (u); when this device
 // is connected to the Google Sheet they are also queued (dirty) for the next sync.
-const SYNC_KEYS = { expenses: 'E', credits: 'R', projects: 'P', log: 'L', transfers: 'T', changes: 'C', workers: 'W', absences: 'A', files: 'F', regulars: 'G', banks: 'B', docs: 'V', clients: 'K', invoices: 'I', needs: 'N', suppliers: 'U', trips: 'J', exchanges: 'X', stock: 'M', receipts: 'Y', stockOut: 'O', deliveries: 'D', questions: 'Q' };
+const SYNC_KEYS = { expenses: 'E', credits: 'R', projects: 'P', log: 'L', transfers: 'T', changes: 'C', workers: 'W', absences: 'A', files: 'F', regulars: 'G', banks: 'B', docs: 'V', clients: 'K', invoices: 'I', needs: 'N', reports: 'H', suppliers: 'U', trips: 'J', exchanges: 'X', stock: 'M', receipts: 'Y', stockOut: 'O', deliveries: 'D', questions: 'Q' };
 const recId = (key, r) => key === 'log' ? r.lid : r.id;
 // an empty list of every kind of record (a new company, a new phone, a sign-in that starts again)
 const noRecords = () => Object.fromEntries(Object.keys(SYNC_KEYS).map(k => [k, []]));
@@ -127,7 +127,8 @@ function nextIds(prefix, n, seq) {
   const list = Array.from({ length: n }, (_, i) => `${prefix}-${S.dev}-${String(start + i + 1).padStart(4, '0')}`);
   return [list, { ...seq, [prefix]: start + n }];
 }
-const logWith = (entries, by = S.lastBy || '') => [...S.log, ...entries.map(([action, id, text], i) => ({ lid: `L-${S.dev}-${Date.now().toString(36)}${i}`, at: stampSec(), action, id, text, by }))];
+// (a private task leaves no line in the Change Log, which every admin reads: tasks.js)
+const logWith = (entries, by = S.lastBy || '') => [...S.log, ...entries.filter(([, id]) => !(S.needs.find(n => n.id === id) || {}).priv).map(([action, id, text], i) => ({ lid: `L-${S.dev}-${Date.now().toString(36)}${i}`, at: stampSec(), action, id, text, by }))];
 
 const LABELS = { cur: 'Money type', amount: 'Amount', paidTo: 'Paid to', reason: 'Reason', location: 'Location', project: 'Project', mode: 'Cash or bank', note: 'Note', at: 'Date', from: 'Moved', rate: 'SSP for 1 USD',
   to: 'Moved to', manualDate: 'Date set by hand', every: 'How often', first: 'First due', bank: 'Bank', accName: 'Account name', number: 'Account number', branch: 'Branch', swift: 'SWIFT code', title: 'Document', kind: 'Kind', owner: 'Belongs to', docNo: 'Document number', issued: 'Issued', expires: 'Expires', remind: 'Reminder (days before)', address: 'Address', tin: 'TIN', name: 'Name', phone: 'Phone', job: 'Job', site: 'Site', wage: 'Monthly wage', start: 'Started', idNo: 'ID number', status: 'Status', left: 'Left on', openingAmount: 'Before the app', openingNote: 'Note', clearedTo: 'Salary cleared up to', trip: 'Trip' };
@@ -280,6 +281,7 @@ function render() {
   const ready = !!S;
   $('#hdr').hidden = $('#tabs').hidden = !ready;
   document.body.classList.toggle('desk', ready && !mustSignIn() && isDesk()); // the side bar only once the app itself is shown
+  document.body.classList.toggle('rail', ready && !mustSignIn() && isRail());
   if (!ready || mustSignIn()) $('#side').hidden = true;
   if (!ready) { main.innerHTML = viewSetup(); $('[autofocus]', main)?.focus(); qrStart(); return; }
   if (mustSignIn()) { $('#hdr').hidden = $('#tabs').hidden = true; main.innerHTML = viewSignIn(); $('[autofocus]', main)?.focus(); qrStart(); return; }
@@ -307,7 +309,9 @@ function render() {
 }
 
 let setupMode = ''; // '' = decide when drawn: an invite link in the address opens 'join'
-const isPhone = () => matchMedia('(pointer: coarse)').matches;
+const isPhone = () => matchMedia('(pointer: coarse)').matches; // worked with a finger: a phone, and an iPad too
+// Safari on an iPad says it is a Mac: a Mac has no touch screen
+const isIPad = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const APP_LOGO = `<img class="logo" src="icon-192.png" alt="" width="64" height="64">`; // the company's mark (tools/make-icons.py)
 const WIDE_LOGO = `<img class="wide-logo" src="logo-wide.png" alt="Brookfield Enterprises Limited" width="441" height="180">`; // mark and name
@@ -328,7 +332,7 @@ function viewSetup() {
   return `<section class="gate card"><div class="gate-main">${WIDE_LOGO}
     <h1>${WELCOME}</h1>
     <p class="lead">${inv ? 'Your invite link is in. Sign in with the username and password your admin gave you.' : 'Open the invite link you were sent, or paste it here. Then sign in with the username and password your admin gave you.'}</p>
-    ${linkHint()}${isPhone() && !isInstalled() ? `<button class="gate-tip" data-act="installApp"><span class="ntile">${ico('phone')}</span><span><b>First put Brookfield on your home screen</b><small>Then sign in there, once</small></span></button>` : ''}
+    ${linkHint()}${isPhone() && !isInstalled() ? `<button class="gate-tip" data-act="installApp"><span class="ntile">${ico(deviceIcon())}</span><span><b>First put Brookfield on your home screen</b><small>Then sign in there, once</small></span></button>` : ''}
     <form data-form="join" method="post">
       ${inv ? `<input type="hidden" name="invite" value="${esc(location.href)}"><p class="invite-hint" hidden></p>`
     : `<label class="fld"><span>Invite link</span><input name="invite" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the link here" value="${esc(inviteFromHash() ? location.href : '')}" autofocus></label>
@@ -441,15 +445,27 @@ const setRow = ([ic, title, sub, act, end = '']) => {
 };
 const setGroup = (title, rows, foot = '') => { const l = rows.filter(Boolean); return l.length ? `<section>${title ? `<h2 class="subh">${title}</h2>` : ''}<div class="group">${l.map(setRow).join('')}</div>${foot}</section>` : ''; };
 const brandTile = (kind, ic) => `<span class="ntile brandthumb" data-brand="${kind}">${ico(ic)}</span>`, notYet = t => `<span class="todo">${t}</span>`;
+// the text size (owner, 27 Dec 2026): on this device only, for whoever uses it; the styles multiply every reading size by --fs (build.js)
+const TEXT_KEY = 'text-size', TEXT_SIZES = [['1', 'Default'], ['1.15', 'Large'], ['1.3', 'Larger']];
+const textSize = () => { try { const v = localStorage.getItem(TEXT_KEY); return TEXT_SIZES.some(([n]) => n === v) ? v : '1'; } catch { return '1'; } };
+const showTextSize = v => { const h = document.documentElement; h.style.setProperty('--fs', v); h.classList.toggle('big-text', +v > 1); };
+const setTextSize = v => { showTextSize(v); try { localStorage.setItem(TEXT_KEY, v); } catch { /* this time only */ } };
+showTextSize(textSize());
+function textSizeSheet() {
+  openSheet(`${head('Text size', '', `On this ${thisDevice()} only`)}
+    <form data-form="textSize"><div class="segs" role="radiogroup" aria-label="Text size">${TEXT_SIZES.map(([v, t]) => `<label><input type="radio" name="size" value="${v}" ${v === textSize() ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></form>
+    <div class="try-size"><b>Pay the cement supplier</b><span>This is how the app reads now. It changes as soon as you choose.</span></div>`);
+}
 function viewSheet() {
   const admin = can('settings'), push = S.link && S.link.push, banks = live(S.banks).length;
   const who = signedIn() ? setGroup('', [[`<span class="ava big">${esc(initials(session.user.name))}</span>`, esc(session.user.name), `${esc(session.user.username)} · ${ROLES[session.user.role]}`, 'account']]) : loginsCard();
   return `${moveBanner()}<div class="settings">
     <div>${who}${syncCard()}
       ${setGroup('This ' + thisDevice(), [
-        signedIn() && ['computer', 'Linked devices', isPhone() ? 'Sign in a computer, or sign one out' : 'Where you are signed in', 'devices'],
+        signedIn() && ['computer', 'Linked devices', isPhone() ? 'Sign in a computer or iPad, or sign one out' : 'Where you are signed in', 'devices'],
         !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp'],
         ['loop', newerVersion ? 'A new version is ready' : 'Check for an update', `Version ${APP_VERSION.slice(0, 7)} · device ${esc(S.dev)}`, 'updateApp', newerVersion ? '<i class="tag new">Update now</i>' : ''],
+        ['text', 'Text size', (TEXT_SIZES.find(([v]) => v === textSize()) || [])[1], 'textSize'],
         ['lock', 'Lock now', 'Ask for the code again before a change', 'lock']])}</div>
     <div>${setGroup('Company', [
       admin && ['tower', signedIn() ? 'Company name' : 'Company name and password', esc(S.company), 'settings'],
@@ -484,7 +500,7 @@ function expenseForm(old, preset) {
   const trip = tripSelect(d.trip), rare = `${d.trip ? '' : trip}${old || regular ? '' : tickField('advance', 'shop', 'Advance to a supplier', 'Paid now; the goods or work are taken from it later')}`;
   openSheet(`${head(old ? 'Edit payment' : 'Pay', 'out', old?.id)}
     <form data-form="expense" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''} ${!old && d.cur ? 'data-cur-set="1"' : ''}>
-      ${regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
+      ${d.need && !old ? `<input type="hidden" name="need" value="${esc(d.need)}">` : ''}${regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
       ${textField('paidTo', 'Paid to', 'Who did you pay?', d.paidTo)}${old || regular ? '' : payeeChips()}
       ${textField('reason', 'Reason', 'What was it for?', d.reason)}
       <div class="money-in">${curChips(d.cur, 'Dollars or pounds?')}<p class="cur-hint"></p>${amountField(d.amount, d.cur, 'amount', 'Amount', true, !!d.paidTo && !d.amount)}${rateField(d.cur, d.rate)}</div>
@@ -668,12 +684,13 @@ async function saveExpense(f) {
     rec = right[0];
     const [[id], seq] = nextIds('E', 1, S.seq);
     update({
-      expenses: [...S.expenses, { id, ...rec, ...regularFields(v), ...(v.advance && !v.regular ? { advance: true, advanceTotal: rec.amount } : {}), by, createdAt: stampSec(), batch: null }], seq,
+      expenses: [...S.expenses, { id, ...rec, ...regularFields(v), ...(needOf(v.need) ? { need: v.need } : {}), ...(v.advance && !v.regular ? { advance: true, advanceTotal: rec.amount } : {}), by, createdAt: stampSec(), batch: null }], seq,
       log: rec.manualDate ? logWith([['Old date', id, `Added with date ${fmtAbs(rec.at)} (password used) — ${describe('E', rec)}`]], by) : S.log,
       lastLoc: rec.location, lastMode: rec.mode, lastExpProject: rec.project, lastBy: by, ...(rec.rate ? { lastRate: rec.rate } : {}),
     });
     toast(`${money(amount, rec.cur)} to ${rec.paidTo} saved ✓`);
     if (v.sign) { render(); return slipSheet('E', id); }
+    if (needOf(v.need)) { render(); return needDetail(v.need); } // back to its task, which asks for the bank slip
   }
   closeSheet(); render();
 }
@@ -934,7 +951,7 @@ async function doRestore(file) {
   try { data = JSON.parse(await file.text()); } catch { return say('This file could not be read. Pick a backup file saved from this app.'); }
   if (!validBackup(data)) return say('This is not a backup file from this app.');
   if (S) {
-    if (!await unlock('Enter the password to restore a backup. It replaces the data on this computer.')) return;
+    if (!await unlock(`Enter the password to restore a backup. It replaces the data on this ${thisDevice()}.`)) return;
     if (!await sure(`Replace ALL current data with this backup?\n\nBackup of: ${data.company}\n${live(data.expenses).length} expenses · ${live(data.credits).length} money received\n\nTip: save a backup of the current data first.`, 'Replace everything', true)) return;
   }
   // a fresh device code, so ids never clash with the device the backup came from;

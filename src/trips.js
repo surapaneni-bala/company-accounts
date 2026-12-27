@@ -124,7 +124,7 @@ function pickForTrip(id) {
     ${list.length ? `<form data-form="tripPick" data-id="${esc(id)}">
       <p class="hint">Ticked: to buy in ${esc(j.country || j.to)} or anywhere. Tick or untick, then save.</p>
       ${needGroups(list).map(([c, l]) => `<h3 class="subh">${esc(c)}</h3><div class="card pad">${l.map(n => `<label class="fld check"><input type="checkbox" name="n" value="${esc(n.id)}" ${match(n) ? 'checked' : ''}><span>${esc(n.t)}<small class="muted">${esc(needLine(n))}</small></span></label>`).join('')}</div>`).join('')}
-      <p class="err"></p><button class="btn out">Put them on the list</button></form>` : empty('Nothing to add', 'Every open item is already on a trip. Add new ones in Buying.')}`);
+      <p class="err"></p><button class="btn out">Put them on the list</button></form>` : empty('Nothing to add', 'Every open item is already on a trip. Add new ones on the shopping list.')}`);
 }
 function saveTripPick(f) {
   const id = f.dataset.id, ids = new Set($$('input[name=n]:checked', f).map(i => i.value)), by = myName() || S.lastBy || '';

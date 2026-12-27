@@ -21,7 +21,7 @@ const nw = t => `<span class="nw">${t}</span>`; // a price stays on one line
 const seesCost = () => can('money');
 const itemOptions = (sel, extra = '') => `<option value="">Choose…</option>${items().map(m => `<option value="${esc(m.id)}" ${m.id === sel ? 'selected' : ''}>${esc(m.name)}${m.code ? ` (${esc(m.code)})` : ''}</option>`).join('')}${extra}`;
 // the sheet script must be new enough to keep these records (they stay on this phone until then)
-const stockScriptNote = () => (S.link && (S.link.v || 2) < 23 ? `<p class="note">The warehouse needs the Google Sheet script version 23 (this sheet runs ${S.link.v || 2}). Until then what you enter stays on this phone. ${can('settings') ? '<button class="link" data-act="howUpdate">Show me how</button>' : 'Tell the owner.'}</p>` : '');
+const stockScriptNote = () => (S.link && (S.link.v || 2) < 23 ? `<p class="note">The warehouse needs the Google Sheet script version 23 (this sheet runs ${S.link.v || 2}). Until then what you enter stays on this ${thisDevice()}. ${can('settings') ? '<button class="link" data-act="howUpdate">Show me how</button>' : 'Tell the owner.'}</p>` : '');
 
 // on the menu tile: deliveries arrived short (admins), loads not confirmed for two days, items running low
 function stockBadge() {
@@ -195,7 +195,7 @@ function itemDetail(id) {
 function openMove(b) {
   const k = b.dataset.kind, id = b.dataset.id;
   if (k === 'in') return receiptDetail(id);
-  if (k === 'sale') return invoiceDetail(id) === false ? toast('That sale is not on this phone') : null;
+  if (k === 'sale') return invoiceDetail(id) === false ? toast(`That sale is not on this ${thisDevice()}`) : null;
   return outDetail(id);
 }
 

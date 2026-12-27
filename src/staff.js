@@ -41,7 +41,7 @@ function workerRow(w) {
   return `<button class="row who" data-act="openWorker" data-id="${esc(w.id)}">
     <span class="dot avatar" ${photo ? `data-photo="${esc(photo.id)}"` : ''}>${photo && thumbs.has(photo.id) ? avatarImg(photo, thumbs.get(photo.id)) : esc(initials(w.name))}</span>
     <span class="main"><span class="t"><span class="tt">${esc(w.name)}</span>${waitingFor(w.id).length ? '<i class="tag warn">Waiting</i>' : ''}</span>
-    <span class="s">${esc([w.job, `${money(w.wage, w.cur)} a month`].filter(Boolean).join(' · '))}</span>${l.adv ? `<span class="s adv-s">Advance: ${esc(money(l.adv.debt, w.cur))} left</span>` : ''}</span>
+    <span class="s">${esc([w.job, `${money(w.wage, w.cur)} a month`].filter(Boolean).join(' · '))}</span>${l.adv ? `<span class="s adv-s">${salaryBefore(w, S.expenses).sum ? `Paid ahead: ${esc(money(l.adv.debt, w.cur))}` : `Advance: ${esc(money(l.adv.debt, w.cur))} left`}</span>` : ''}</span>
     <span class="amt${l.amount < 0 ? ' neg' : ''}">${money(l.amount, w.cur)}<small>${l.label}</small></span></button>`;
 }
 
@@ -126,14 +126,20 @@ function planHtml(a, w) {
     <p class="plan-says${says.stuck ? ' stuck' : ''}">${esc(says.text)}</p>
     ${a.plan.length > 1 && !(a.plan[a.plan.length - 1].left > 0) ? `<details class="more"><summary>Month by month</summary><div class="card list inset plan-list"><div class="plan-r plan-h"><span>Month</span><span>Comes off</span><span>They get</span><span>Left</span></div>${a.plan.map(x => `<div class="plan-r"><span>${monthName(x.month).replace(/^(...)\S*/, '$1')}</span><span>${M(x.off)}</span><b>${M(x.gets)}</b><span>${M(x.left)}</span></div>`).join('')}</div></details>` : ''}`;
 }
+const givenRow = e => `<button class="ask-entry" data-act="open" data-kind="E" data-id="${esc(e.id)}"><span>Given ${esc(fmtDate(e.at.slice(0, 10)))}</span><b>${esc(money(e.amount, e.cur))}</b></button>`;
 // on the employee's page: what is left, the next salary, when it ends, and the way to change it
 function advanceCard(w, a) {
-  const M = n => esc(money(n, w.cur)), back = a.of - a.debt;
+  const M = n => esc(money(n, w.cur)), back = a.of - a.debt, early = salaryBefore(w, S.expenses);
+  if (early.sum) return `<section class="card adv" aria-label="Paid ahead"><div class="adv-h"><h3>Paid ahead</h3></div>
+    <p class="adv-left"><b>${M(a.debt)}</b> more than the wage counted so far</p>
+    <p class="plan-says stuck">${a.given.length ? 'This is not all an advance' : 'This is not an advance'}. ${M(early.sum)} was salary for ${esc(joinAnd(early.months.map(monthName)))}, but ${esc(w.name)}'s wage is counted only from ${esc(fmtDate(countsFrom(w)))}. If that date is wrong, correct it and this goes away.</p>
+    ${canChange() ? `<button class="btn ghost" data-act="editWorker" data-id="${esc(w.id)}" style="margin-top:12px">Correct the date</button>` : ''}
+    ${a.given.map(givenRow).join('')}</section>`;
   return `<section class="card adv" aria-label="Advance"><div class="adv-h"><h3>Advance</h3>${can('edit') ? `<button class="btn small ghost" data-act="repayForm" data-id="${esc(w.id)}">Change</button>` : ''}</div>
     <p class="adv-left"><b>${M(a.debt)}</b> left to pay back${cents(back) ? ` of ${M(a.of)}` : ''}</p>
     ${cents(back) ? `<div class="adv-bar" role="img" aria-label="${M(back)} of ${M(a.of)} is paid back"><i style="width:${Math.max(2, Math.round(back / a.of * 100))}%"></i></div>` : ''}
     ${planHtml(a, w)}
-    ${a.given.map(e => `<button class="ask-entry" data-act="open" data-kind="E" data-id="${esc(e.id)}"><span>Given ${esc(fmtDate(e.at.slice(0, 10)))}</span><b>${esc(money(e.amount, e.cur))}</b></button>`).join('')}</section>`;
+    ${a.given.map(givenRow).join('')}</section>`;
 }
 async function repayForm(id) {
   const w = workerOf(id), a = w && advanceOf(w);
@@ -179,7 +185,7 @@ async function profileSheet(id) {
   if (!photo) return;
   const f = $('#sheet form');
   try { const blob = await fileBlob(photo.id); if (f.isConnected && !f._frame) await frameFile(f, blob, true, cropOf(photo)); }
-  catch { if (f.isConnected && !f._frame) formErr(f, null, 'The photo is not on this phone yet (no internet?). Take a new one, or try again online.'); }
+  catch { if (f.isConnected && !f._frame) formErr(f, null, `The photo is not on this ${thisDevice()} yet (no internet?). Take a new one, or try again online.`); }
 }
 // the framed photo of a form, kept whole with its circle; false when no photo was framed
 async function keepProfile(f, id) {
@@ -264,6 +270,13 @@ async function saveWorker(f) {
   if (!rec.job) return formErr(f, 'job', 'Type their job');
   if (wage === null) return formErr(f, 'wage', 'Type the monthly wage, like 300');
   if (!DATE_RE.test(rec.start) || rec.start > today()) return formErr(f, 'start', 'Pick the day they started');
+  if (old && rec.start > old.start) { // later than months already paid: those salaries would turn into an advance
+    const early = salaryBefore({ ...old, start: rec.start }, S.expenses), months = joinAnd(early.months.map(monthName));
+    if (early.sum > salaryBefore(old, S.expenses).sum) {
+      if (!can('edit')) return formErr(f, 'start', `${old.name} was already paid for ${months}, so they started before this day. Were they away? Put the old date back and use “Days not worked” on their page.`);
+      if (!await sure(`${old.name} was already paid ${money(early.sum, old.cur)} for ${months}.\n\nIf they start on ${fmtDate(rec.start)}, that salary will show as money paid ahead, to be taken off their next salaries.\n\nIf they were only away, press Cancel and use "Days not worked" on their page.`, 'Change the date anyway', true)) return;
+    }
+  }
   if (old && f.elements.clearedTo) { // shown to an admin, and to the office manager in the first days (paidBefore)
     if (!can('edit') && !paidTillOpen(old)) return formErr(f, 'clearedTo', 'Only an admin can change this now. Close the form and open it again for the rest.');
     rec.openingAmount = opening ? Math.round(Number(opening) * 100) / 100 : old.openingAmount === undefined ? undefined : 0; // an empty box that was empty is no change
