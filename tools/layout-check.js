@@ -70,7 +70,7 @@ const SETUP = () => {
     session = { token: 't', user: { id: 'U-0', name: 'Amina', username: 'amina', role: 'admin' }, quick: { len: 4, tries: 0, salt: 'x', hash: 'x', asked: Date.now() } }; usersCache = [{ id: 'U-1', name: 'Rita Office-Manager', active: true }];
     const T = (id, x) => ({ id, kind: 'buy', cat: 'Other', status: 'tobuy', project: 'P-1', div: 'Water bottling', who: 'U-0', whoN: 'Amina', uid: 'U-0', by, createdAt: '2026-10-21T09:00:00', dueAt: '2026-10-21T09:00:00', ...x });
     const P = (id, f, x) => ({ id, for: f, fileId: 'sample-file-id-0001', type: 'attachment', name: 'quote.pdf', mime: 'application/pdf', by, createdAt: '2026-10-22T10:00:00', ...x });
-    S = { ...plain.S, link: { u: 'https://example.invalid/x', v: 30, since: 1, logins: true },
+    S = { ...plain.S, link: { u: 'https://example.invalid/x', v: 31, since: 1, logins: true },
       needs: [...plain.S.needs, T('N-51', { t: 'Buy the water treatment plant', status: 'ordered', qty: 1, due: plusDays(today(), -2), next: 'Ask for the photos of the finished frame', eta: plusDays(today(), 40), priv: true, quotes: [{ id: 'q1', sup: 'U-1', price: 9600, cur: 'USD', at: '2026-10-22' }], order: { sup: 'U-1', price: 9600, cur: 'USD', qty: 1, date: '2026-10-23' }, steps: { ordered: '2026-10-23' } }),
         T('N-52', { t: 'Renew the tax clearance', kind: 'work', div: 'Papers', who: 'U-1', whoN: 'Rita Office-Manager', due: today() }),
         T('N-53', { t: 'Buy the bottle blowing machine with its moulds', due: plusDays(today(), 5), next: 'Choose between the two factories', notes: 'Two moulds are enough to start.', quotes: [{ id: 'q1', sup: 'U-1', price: 11000, cur: 'USD', till: plusDays(today(), 2), at: '2026-10-22' }, { id: 'q2', sup: 'U-1', price: 78000, cur: 'CNY', lead: '35 days', at: '2026-10-23' }] }),
@@ -81,7 +81,8 @@ const SETUP = () => {
   };
   const screens = [
     ['menu', main('menu')], ['accounts', main('home')], ['history', main('hist')], ['projects', main('proj')], ['employees', main('staff')], ['sheet tab', main('sheet')],
-    ['add expense', () => expenseForm()], ['expense', () => detail('E', 'E-1')], ['money received', () => creditForm()], ['settings', () => settingsForm()],
+    ['add expense', () => expenseForm()], ['pay from a slip', () => { expenseForm(); const f = $('form[data-form=expense]'), s = { kind: 'mobile', amount: 1481000, cur: 'UGX', charge: 1000, at: '2026-10-05T09:07', to: 'Sample Building Materials Manufacturing Company Ltd', why: '', ref: 'APCUG0001', state: 'waiting', odd: true }, p = { name: 'Screenshot 2026-10-05 at 09.07.33 from the phone.jpg' }; f._slip = { p, s }; fillSlip(f, s, { paidTo: '', reason: '', amount: '', location: f.elements.location.value }); $('.slip-in', f).innerHTML = slipSaid(f, p, s); f.elements.fx.value = '3700'; refreshFx(f); }],
+    ['slip already there', () => { expenseForm(); const f = $('form[data-form=expense]'), e = S.expenses.find(x => x.id === 'E-1'), s = { kind: 'bank', amount: e.amount, cur: e.cur, at: e.at, to: e.paidTo, why: 'x', ref: 'TB1', charge: 0, state: 'done' }; $('.slip-in', f).innerHTML = slipSaid(f, { name: 'Single-Payment-View-Advice (7) (1).pdf' }, s); }], ['expense', () => detail('E', 'E-1')], ['money received', () => creditForm()], ['settings', () => settingsForm()],
     ['regular payments', () => regularsSheet()], ['bank details', () => banksSheet()], ['bank form', () => bankForm()], ['documents', () => docsSheet()], ['documents company', () => docGroup('co:sample')], ['document', () => docDetail('V-2')], ['document form', () => docForm(null, 'co:sample')],
     ['invoices', () => salesSheet()], ['invoice form', () => invoiceForm('invoice')], ['advances', () => advancesSheet()], ['employee', () => workerDetail('W-2')], ['employee form', () => workerForm(workerOf('W-1'))], ['new employee', () => workerForm()], ['profile photo', () => profileSheet('W-1')],
     ['buying', () => { buyView = { view: 'open', project: '', q: '' }; buyingSheet(); }], ['buying bought', () => { buyView = { view: 'bought', project: '', q: '' }; buyingSheet(); }],
@@ -216,12 +217,12 @@ const CHECK = () => {
 };
 
 // every width in its own private window (a browser context), all at the same time: a minute instead of five
-const DEBUG = 'http://127.0.0.1:9333';
+const DEBUG = `http://127.0.0.1:${process.env.CDP || 9333}`; // CDP=9341: another Chrome, so sizes can be checked side by side
 const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15';
 async function privateTab(browser, w) {
   const { result: { browserContextId } } = await browser.call('Target.createBrowserContext');
   const { result: { targetId } } = await browser.call('Target.createTarget', { url: 'about:blank', browserContextId });
-  const tab = await connect(`ws://127.0.0.1:9333/devtools/page/${targetId}`);
+  const tab = await connect(`ws://127.0.0.1:${process.env.CDP || 9333}/devtools/page/${targetId}`);
   const [iw, ih] = String(w).split('x').map(Number), touch = !!ih || iw < 1024;
   await tab.call('Emulation.setDeviceMetricsOverride', { width: iw, height: ih || (touch ? 844 : 900), deviceScaleFactor: 2, mobile: touch });
   if (touch) await tab.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); // (pointer: coarse)

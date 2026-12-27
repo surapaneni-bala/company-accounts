@@ -174,7 +174,7 @@ const FIX_KINDS_ = ['date', 'amount', 'project', 'payee', 'receipt', 'twice', 'c
 const FIX_TEXT_ = { date: 'wrong date', amount: 'wrong amount', project: 'wrong project or place', payee: 'wrong person paid or reason', receipt: 'receipt missing', twice: 'entered twice', check: 'please check' };
 const MAX_BIG_RECORD = 40000; // a stock count, an invoice or a delivery note may list many items (review, 2 Nov 2026)
 const LOCK_WAIT_MS = 25000;
-const VERSION = 30; // shown when the web app link is opened in a browser
+const VERSION = 31; // shown when the web app link is opened in a browser
 const FMT = {
   USD: '"$"#,##0.00;[Red]-"$"#,##0.00',
   SSP: '"SSP "#,##0.00;[Red]-"SSP "#,##0.00',
@@ -917,7 +917,7 @@ const SIGNED_OUT = 'You have been signed out. Please sign in again.';
 const WRONG_LOGIN = 'Wrong username or password. After 5 wrong tries, wait 15 minutes.';
 
 function account_(req) {
-  if (req.op === 'upload' || req.op === 'file' || req.op === 'original') return files_(req);
+  if (req.op === 'upload' || req.op === 'file' || req.op === 'original' || req.op === 'read') return files_(req);
   if (req.op === 'alerts' || req.op === 'number') { // admins (or, before logins, a phone with the company code)
     const who = who_(req);
     if (who.error) return { ok: false, error: who.error, code: who.code };
@@ -960,11 +960,12 @@ function files_(req) {
   const who = who_(req);
   if (who.error) return { ok: false, error: who.error, code: who.code };
   if (!who.user && users_().length > 0) return { ok: false, error: 'Please sign in with your username and password to send or open files.', code: 'LOGIN' };
-  if (req.op === 'upload') {
+  if (req.op === 'upload' || req.op === 'read') {
     if (FILE_MIMES.indexOf(req.mime) < 0) return { ok: false, error: 'Only photos (JPG, PNG) and PDFs can be kept.' };
     const bytes = Utilities.base64Decode(String(req.data || ''));
     if (!bytes.length || bytes.length > MAX_FILE) return { ok: false, error: 'The file is empty or bigger than 8 MB.' };
     if (!MAGIC[req.mime].every((b, i) => ((bytes[i] + 256) % 256) === b)) return { ok: false, error: 'This file is not a real photo or PDF.' };
+    if (req.op === 'read') return readPaper_(String(req.data), req.mime);
     const name = (String(req.name || '').replace(/\.[^.]*$/, '').replace(/[^\w .()-]/g, '').slice(0, 80) || 'file') + EXT[req.mime];
     // On a slow connection the phone may not hear the answer and send the same file again: the copy already made is the
     // answer (the owner found spare copies loose in the company folder, 15 Oct 2026). Old app versions send no key.
@@ -982,6 +983,30 @@ function files_(req) {
   if (!rec) return { ok: false, error: 'This file is not available to you.' };
   const blob = DriveApp.getFileById(rec.d.fileId).getBlob();
   return { ok: true, fileId: rec.d.fileId, name: rec.d.name, mime: rec.d.mime, data: Utilities.base64Encode(blob.getBytes()) };
+}
+// The words on a photo or a scanned PDF (a payment slip: owner, 27 Dec 2026). Google Drive reads a picture when it is made into a
+// Google document: that is done here, its text taken, and the document deleted for good at once. Nothing is kept or shared.
+const DRIVE_API = 'https://www.googleapis.com/';
+function readPaper_(data, mime) {
+  LockService.getScriptLock().releaseLock(); // it takes some seconds and changes no record: nobody waits for it
+  const auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, cut = 'slip-' + Utilities.getUuid();
+  const made = UrlFetchApp.fetch(DRIVE_API + 'upload/drive/v3/files?uploadType=multipart&fields=id&ocrLanguage=en', { method: 'post', headers: auth, contentType: 'multipart/related; boundary=' + cut, muteHttpExceptions: true,
+    payload: '--' + cut + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: 'Reading a slip (deleted by itself)', mimeType: 'application/vnd.google-apps.document' })
+      + '\r\n--' + cut + '\r\nContent-Type: ' + mime + '\r\nContent-Transfer-Encoding: base64\r\n\r\n' + data + '\r\n--' + cut + '--' });
+  if (made.getResponseCode() !== 200) return { ok: false, error: readError_(made) };
+  const doc = DRIVE_API + 'drive/v3/files/' + JSON.parse(made.getContentText()).id;
+  try {
+    const text = UrlFetchApp.fetch(doc + '/export?mimeType=text/plain', { headers: auth, muteHttpExceptions: true });
+    return text.getResponseCode() === 200 ? { ok: true, text: text.getContentText('UTF-8').slice(0, 20000) } : { ok: false, error: readError_(text) };
+  } finally {
+    const gone = UrlFetchApp.fetch(doc, { method: 'delete', headers: auth, muteHttpExceptions: true }).getResponseCode();
+    if (gone >= 300) console.error('The document made to read a slip was not deleted: ' + gone);
+  }
+}
+function readError_(res) {
+  const said = res.getContentText(), code = res.getResponseCode();
+  console.error('Reading a slip: ' + code + ' ' + said.slice(0, 500));
+  return /accessNotConfigured|SERVICE_DISABLED|has not been used/.test(said) ? 'Google Drive may not read pictures yet. In Apps Script, beside Services, press + and add Google Drive API; then deploy a new version.' : 'Google could not read this picture (' + code + '). Try again in a minute.';
 }
 // An admin takes back the cancel of a paper (owner, 10 Oct 2026: a voucher the client already has stays valid). Its
 // unstamped original went to the bin when the stamped copy came in, so it comes back out: the newest binned upload before

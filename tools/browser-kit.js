@@ -52,10 +52,10 @@ async function connect(address) {
 }
 // a private window of its own: { run(expression or function, …values), until(expression), go(url), shot(file), close() }
 async function openWindow(url, { width = 390, phone = width < 1024, agent = '' } = {}) {
-  const browser = await connect((await (await fetch('http://127.0.0.1:9333/json/version')).json()).webSocketDebuggerUrl);
+  const browser = await connect((await (await fetch('http://127.0.0.1:' + (process.env.CDP || 9333) + '/json/version')).json()).webSocketDebuggerUrl);
   const { browserContextId } = (await browser.call('Target.createBrowserContext')).result;
   const { targetId } = (await browser.call('Target.createTarget', { url: 'about:blank', browserContextId })).result;
-  const tab = await connect(`ws://127.0.0.1:9333/devtools/page/${targetId}`), errors = [];
+  const tab = await connect(`ws://127.0.0.1:${process.env.CDP || 9333}/devtools/page/${targetId}`), errors = [];
   tab.heard.push(d => { if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception || {}).description || d.params.exceptionDetails.text); });
   await tab.call('Runtime.enable'); await tab.call('Page.enable');
   await tab.call('Emulation.setDeviceMetricsOverride', { width, height: phone ? 844 : 900, deviceScaleFactor: 2, mobile: phone });

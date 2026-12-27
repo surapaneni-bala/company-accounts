@@ -132,7 +132,7 @@ function loadGas(code, state = {}, opts = {}) {
   const fetches = [], cache = {}, clock = { hour: 10 };
   const fetchReply = { fn: req => (/oauth2\.googleapis\.com\/token/.test(req.url) ? [200, { access_token: 'access-1', expires_in: 3599 }]
     : /\/messages:send$/.test(req.url) ? (/"token":"gone/.test(req.payload) ? [404, { error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } }] : [200, { name: 'projects/p/messages/1' }]) : [404, {}]) };
-  const fetchOne = req => { fetches.push(req); const [code, body] = fetchReply.fn(req); return { getResponseCode: () => code, getContentText: () => JSON.stringify(body) }; };
+  const fetchOne = req => { fetches.push(req); const [code, body] = fetchReply.fn(req); return { getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)) }; };
   const sandbox = {
     SpreadsheetApp: { getActive: () => ss, BorderStyle: { SOLID: 'SOLID', SOLID_MEDIUM: 'SOLID_MEDIUM' } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, setProperties: o => { Object.entries(o).forEach(([k, v]) => { props[k] = String(v); }); }, deleteProperty: k => { delete props[k]; } }) },
@@ -156,7 +156,7 @@ function loadGas(code, state = {}, opts = {}) {
     Logger: { log: () => {} },
     console: { log: () => {}, error: () => {} },
     ScriptApp: {
-      AuthMode: { FULL: 'FULL' }, requireAllScopes: () => {},
+      AuthMode: { FULL: 'FULL' }, requireAllScopes: () => {}, getOAuthToken: () => 'owner-token',
       getProjectTriggers: () => triggers.map(t => ({ getHandlerFunction: () => t.fn })),
       newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyDays: n => { t.days = n; return b; }, atHour: h => { t.hour = h; return b; }, inTimezone: z => { t.zone = z; return b; }, create: () => { triggers.push(t); return t; } }; return b; },
     },

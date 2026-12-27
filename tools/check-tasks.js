@@ -69,7 +69,7 @@ async function join(site, who, x) {
   mac.run(() => { unlock = async () => true; const f = document.querySelector('form[data-form=expense]'); f.elements.amount.value = '2700'; f.requestSubmit(); });
   for (let i = 0; i < 40 && !await mac.run('S.expenses.length'); i++) await mac.run("document.querySelector('.askbox [value=ok]')?.click()").then(() => new Promise(r => setTimeout(r, 150)));
   await mac.until("/Paid\\s+\\$2,700\\s+Left to pay\\s+\\$6,300/.test(document.querySelector('#sheet').innerText)");
-  assert.match(await sheet(mac), /Bank slip\s+Still to add/); assert.strictEqual(await mac.run('S.expenses[0].need'), id); await pic(mac, 'mac-paid');
+  assert.match(await sheet(mac), /Payment slip\s+Still to add/); assert.strictEqual(await mac.run('S.expenses[0].need'), id); await pic(mac, 'mac-paid');
   ok('decided and paid from the task: the payment is in Accounts, what is left shows, and the bank slip is asked for');
   await mac.run(() => { const i = document.querySelector('.paper.need [data-paper=slip]'), d = new DataTransfer(); d.items.add(new File(['%PDF-1.4 slip'], 'slip.pdf', { type: 'application/pdf' })); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); });
   await mac.until("document.querySelectorAll('.paper.has').length === 2");

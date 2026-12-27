@@ -20,9 +20,11 @@ const ACTIONS = {
   del: b => deleteRecord(b.dataset.kind, b.dataset.id),
   editProject: async b => { if (await unlock('Enter the password to edit this project.')) projectForm(S.projects.find(p => p.id === b.dataset.id)); },
   delProject: b => deleteProject(b.dataset.id),
+  slipOff: b => slipOff(b), slipThere: b => slipThere(b), slipSee: b => slipSee(b),
   unlockDate: async b => {
     if (!await unlock('Enter the password to use a different date.')) return;
-    b.closest('.fld').outerHTML = whenField(stamp(), true);
+    const fld = b.closest('.fld'), at = $('[name=at]', fld);
+    fld.outerHTML = whenField(at ? at.value : stamp(), true);
   },
   addRow: () => { const rows = $('.brows'); rows.insertAdjacentHTML('beforeend', bulkRow()); $('.brow:last-child input', rows).focus(); },
   delRow: b => { const rows = $('.brows'); if (rows.children.length > 1) b.closest('.brow').remove(); else $$('input', b.closest('.brow')).forEach(i => (i.value = '')); updateBulk(rows.closest('form')); },
@@ -285,6 +287,7 @@ document.addEventListener('input', e => {
   if (t.closest('.brows')) updateBulk(t.form);
   if (t.closest('.amt-in')) refreshAmount(t);
   if (t.name === 'rate' && t.form) refreshRate(t.form);
+  if (t.name === 'fx') refreshFx(t.form);
   if (t.name === 'zoom' && t.form && t.form._frame) zoomFramer(t.form, +t.value);
   if (t.form && t.form.dataset.form === 'pay') { if (t.name === 'amount') t.form.dataset.typed = '1'; refreshPay(t.form, t); }
   if (t.form && t.form.dataset.form === 'expense' && ['paidTo', 'reason'].includes(t.name)) refreshHabit(t.form);
@@ -329,6 +332,7 @@ document.addEventListener('change', e => {
     refreshRate(t.form);
   }
   if (t.dataset.attach !== undefined) attachPicked(t);
+  if (t.dataset.slip !== undefined && t.type === 'file') slipPicked(t);
   if (t.dataset.specpic !== undefined) { specPicked(t.closest('.spec-row'), t.files[0]); t.value = ''; }
   if (t.dataset.mysig !== undefined) saveMySig(t);
   if (t.dataset.qrphoto !== undefined) scanPhoto(t);

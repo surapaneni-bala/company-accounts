@@ -436,3 +436,23 @@ const fromLatest = post({ token: owner, since: 1e9, push: [{ ...exp('E-OW1-0320'
 assert.deepStrictEqual([fromLatest.older, post({ token: owner, since: 0, push: [] }).pull.find(p => p.id === 'E-OW1-0320').d.reason], [[], 'Rent Oct'], 'made from the latest copy: stored');
 
 console.log('Employees and files: all checks passed');
+
+/* ---------- the words on a photo of a slip (27 Dec 2026): read by Google Drive, nothing left behind ---------- */
+{
+  const reply = gas.fetchReply.fn, jpg = Buffer.from([0xFF, 0xD8, 0xFF, 1]).toString('base64'), before = gas.fetches.length;
+  gas.fetchReply.fn = r => (/upload\/drive/.test(r.url) ? [200, { id: 'doc1' }] : /export/.test(r.url) ? [200, 'Total Amount\nUGX 481000.0'] : r.method === 'delete' ? [204, ''] : [404, {}]);
+  assert.deepStrictEqual(post({ op: 'read', token: s.token, mime: 'image/jpeg', data: jpg }), { ok: true, text: 'Total Amount\nUGX 481000.0' }, 'any signed-in person may have a slip read');
+  const calls = gas.fetches.slice(before);
+  assert.deepStrictEqual(calls.map(c => [c.method || 'get', c.url.replace(/\?.*/, '')]), [['post', 'https://www.googleapis.com/upload/drive/v3/files'], ['get', 'https://www.googleapis.com/drive/v3/files/doc1/export'], ['delete', 'https://www.googleapis.com/drive/v3/files/doc1']]);
+  assert.ok(calls[0].payload.includes(`\r\n\r\n${jpg}\r\n--`));
+  gas.fetchReply.fn = r => (/upload\/drive/.test(r.url) ? [200, { id: 'doc2' }] : [500, 'oops']);
+  assert.strictEqual(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: jpg }).ok, false);
+  assert.strictEqual(gas.fetches.at(-1).method, 'delete', 'deleted even when it could not be read');
+  gas.fetchReply.fn = () => [403, { error: { message: 'Google Drive API has not been used in project 1 before or it is disabled.' } }];
+  assert.match(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: jpg }).error, /add Google Drive API/);
+  const n = gas.fetches.length;
+  assert.strictEqual(post({ op: 'read', mime: 'image/jpeg', data: jpg }).ok, false); assert.strictEqual(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: Buffer.from('<html>').toString('base64') }).ok, false);
+  assert.strictEqual(gas.fetches.length, n, 'nothing goes to Google for a stranger, or for a file that is no picture');
+  gas.fetchReply.fn = reply;
+  console.log('Reading a photo of a slip: all checks passed');
+}

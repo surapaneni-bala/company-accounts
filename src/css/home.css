@@ -126,3 +126,13 @@ body.desk #main .needs .list > .row { grid-template-columns: auto minmax(0, 1fr)
 body.desk .sp-chart { height: 190px; } body.desk .needs .sec-head { margin-top: 30px; } .home-cols > div:last-child > .needs .sec-head { margin-top: 4px; }
 body.desk #main[data-tab=hist] { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 0 16px; } body.desk #main[data-tab=hist] > .seg { margin: 0; align-self: center; } body.desk #main[data-tab=hist] > .seg[hidden] + .hist-bar, body.desk #histRes { grid-column: 1 / -1; }
 body.desk .quick { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; }
+
+/* a payment filled in from its slip (slip.js) */
+.slip-in { margin: 0 0 20px; } .slip-pick, .slip-got, .slip-wait { border-radius: 16px; background: var(--in-soft); }
+.slip-pick { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 12px 14px; transition: transform .18s var(--ease); } .slip-pick:active { transform: scale(.985); }
+.slip-in .ntile { background: var(--card); } .slip-pick b, .slip-top b, .slip-dup b { display: block; font-weight: 600; line-height: 1.3; } .slip-in small { color: var(--ink-2); font-size: 14px; }
+@media (hover: hover) { .slip-pick:hover { box-shadow: inset 0 0 0 1.5px var(--in); } }
+.slip-wait { display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 0; padding: 12px 18px; overflow-wrap: anywhere; }
+.slip-got { display: grid; gap: 12px; padding: 14px; } .slip-got > p, .slip-got ul { margin: 0; font-size: var(--t-sub); color: var(--ink-2); } .slip-got ul { display: grid; gap: 6px; padding-left: 20px; } .slip-got li.warn { color: var(--warn); font-weight: 600; } .slip-got .fld { margin: 0; }
+.slip-top { display: flex; align-items: center; gap: 13px; } .slip-top > span:nth-child(2) { flex: 1; min-width: 0; } .slip-top small { display: block; overflow-wrap: anywhere; } .slip-top .link { flex: none; min-height: 44px; }
+.slip-dup { padding: 12px 14px; border-radius: 13px; background: var(--warn-soft); } .slip-dup p { margin: 0 0 10px; font-size: var(--t-sub); overflow-wrap: anywhere; } .slip-dup b { color: var(--warn); } .slip-btns { display: flex; flex-wrap: wrap; gap: 8px; } .slip-btns .btn { flex: 1 1 8em; width: auto; } .slip-btns .btn.ghost { background: var(--card); }

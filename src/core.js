@@ -501,6 +501,7 @@ function expenseForm(old, preset) {
   openSheet(`${head(old ? 'Edit payment' : 'Pay', 'out', old?.id)}
     <form data-form="expense" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''} ${!old && d.cur ? 'data-cur-set="1"' : ''}>
       ${d.need && !old ? `<input type="hidden" name="need" value="${esc(d.need)}">` : ''}${regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
+      ${old ? '' : slipField()}
       ${textField('paidTo', 'Paid to', 'Who did you pay?', d.paidTo)}${old || regular ? '' : payeeChips()}
       ${textField('reason', 'Reason', 'What was it for?', d.reason)}
       <div class="money-in">${curChips(d.cur, 'Dollars or pounds?')}<p class="cur-hint"></p>${amountField(d.amount, d.cur, 'amount', 'Amount', true, !!d.paidTo && !d.amount)}${rateField(d.cur, d.rate)}</div>
@@ -608,7 +609,7 @@ function detail(k, id) {
     ${same ? '<p class="note warn">The same money moved between cash and bank that day. If this is that deposit, delete it here, so it is not counted as spending.</p>' : ''}
     ${k === 'T' || r.deleted ? '' : `<div class="two ent-acts"><button class="btn primary" data-act="slip" ${at}>${ico('receipt')} ${E ? (r.pay ? 'Slip' : 'Voucher') : 'Receipt'}</button>${attachButton(id, `${ico('clip')} Attach`)}</div>`}
     ${askAdv ? '' : adv}${E && !r.deleted ? buyLinks(r) + stockLinks(r) : ''}
-    ${group('Details', [['Paid to', staff && r.paidTo], ['Reason', staff && r.reason], ['Location', r.location], [E ? 'Project' : '', E && projName(r.project)], [E ? 'Paid from' : 'Received into', k !== 'T' && accountOf(r.mode)]])}
+    ${group('Details', [['Paid to', staff && r.paidTo], ['Reason', staff && r.reason], ['Location', r.location], [E ? 'Project' : '', E && projName(r.project)], [E ? 'Paid from' : 'Received into', k !== 'T' && accountOf(r.mode)], ...(E ? slipRows(id) : [])])}
     ${group('When and who', [['Date', `${fmtAbs(r.at)}${r.manualDate ? ' (set by hand)' : ''}`], ['Entered by', r.by], ['Recorded', String(r.createdAt || '').slice(0, 16) !== r.at.slice(0, 16) && r.createdAt && fmtAbs(r.createdAt)], ['Last edited', r.editedAt && [fmtAbs(r.editedAt), r.editedBy].filter(Boolean).join(', by ')], ['Saved together as', r.batch]])}
     ${filesBlock(id).replace('>Files (', '>Papers (')}
     ${acts ? `<div class="card list inset ent-list">${acts}</div>` : ''}
@@ -675,19 +676,21 @@ async function saveExpense(f) {
   } else {
     // changing dollars into SSP is not spending: offered as a change, which puts the SSP into the SSP balance (ssp.js)
     if (rec.cur === 'USD' && can('money') && CHANGE_RE.test(`${rec.reason} ${rec.paidTo}`) ) {
-      const change = await askBox({ text: 'Is this changing dollars into SSP?\n\nRecorded as a change, the dollars go out and the SSP goes into your SSP balance. A payment only takes the dollars out.', ok: 'Record a change', cancel: 'It is a payment' });
+      const change = await askBox({ text: 'Is this changing dollars into SSP?\n\nRecorded as a change, the dollars go out and the SSP goes into your SSP balance. A payment only takes the dollars out.' + (f._slip ? ' The slip is kept only with a payment.' : ''), ok: 'Record a change', cancel: 'It is a payment' });
       if (change === null) return;
       if (change) return exchangeForm(null, null, { usd: rec.amount, from: accountOf(rec.mode), with: rec.paidTo === 'Not recorded' ? '' : rec.paidTo, at: rec.at, note: rec.reason });
     }
+    if (!await slipTwice(f)) return;
     const right = await rightMoney([rec]); // dollars or pounds, a large amount, more than the books have: asked once (right.js)
     if (!right) return;
     rec = right[0];
     const [[id], seq] = nextIds('E', 1, S.seq);
     update({
       expenses: [...S.expenses, { id, ...rec, ...regularFields(v), ...(needOf(v.need) ? { need: v.need } : {}), ...(v.advance && !v.regular ? { advance: true, advanceTotal: rec.amount } : {}), by, createdAt: stampSec(), batch: null }], seq,
-      log: rec.manualDate ? logWith([['Old date', id, `Added with date ${fmtAbs(rec.at)} (password used) — ${describe('E', rec)}`]], by) : S.log,
+      log: rec.manualDate ? logWith([['Old date', id, `Added with date ${fmtAbs(rec.at)} (${f._slip && f._slip.s && f._slip.s.at === rec.at ? 'the day on its slip' : 'password used'}) — ${describe('E', rec)}`]], by) : S.log,
       lastLoc: rec.location, lastMode: rec.mode, lastExpProject: rec.project, lastBy: by, ...(rec.rate ? { lastRate: rec.rate } : {}),
     });
+    await keepSlip(f, id);
     toast(`${money(amount, rec.cur)} to ${rec.paidTo} saved ✓`);
     if (v.sign) { render(); return slipSheet('E', id); }
     if (needOf(v.need)) { render(); return needDetail(v.need); } // back to its task, which asks for the bank slip

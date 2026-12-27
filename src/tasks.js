@@ -10,7 +10,7 @@ const tasks = () => live(S.needs).filter(isTask);
 const taskAdmin = () => can('settings');
 const givenToMe = n => (n.who || '') === myUid();
 const taskPlace = n => (n.project && S.projects.some(p => p.id === n.project) ? projName(n.project) : n.pn || '');
-const PAPER_NAME = { quote: 'Factory quote', slip: 'Bank slip' };
+const PAPER_NAME = { quote: 'Factory quote', slip: 'Payment slip' };
 const SAID = { going: ['Still working on it', 'loop'], stuck: ['Stuck, needs help', 'warn'], done: ['Finished', 'tick'], back: ['Not finished yet', 'undo'] };
 
 // where a task stands: its last report, and its next step and day — a report's own when it came after the task's were last set
@@ -160,7 +160,7 @@ function taskDetail(id) {
     <section class="dcard"><h3>Diary</h3><ol class="diary">${taskDiary(n)}</ol></section>
     ${other.length ? filesList(other, 'Photos and other papers') : ''}
     ${admin || givenToMe(n) ? `<div class="two" style="margin-top:14px">${attachButton(id, `${ico('camera')} Add a photo or paper`)}${admin ? b('editTask', `${ico('pen')} Edit`) : ''}</div>` : ''}
-    ${admin && n.whoN && !givenToMe(n) ? `<p class="muted center">${esc(firstName(n.whoN))} sees this task, its diary and plain photos. Not the prices, quotes or bank slips.</p>` : ''}
+    ${admin && n.whoN && !givenToMe(n) ? `<p class="muted center">${esc(firstName(n.whoN))} sees this task, its diary and plain photos. Not the prices, quotes or payment slips.</p>` : ''}
     ${admin ? `<details class="more-actions"><summary>More</summary><div class="two">${n.kind === 'buy' ? b('needFull', 'Sizes, details, trip') : ''}${open ? b('needStep', 'Not doing it', 'ghost', 'data-to="dropped"') : b('needStep', 'Open it again', 'ghost', 'data-to="tobuy"')}${b('delNeed', `${ico('trash')} Delete`, 'danger')}</div></details>` : ''}`);
   paintThumbs();
   comeBack(() => taskDetail(id));
@@ -245,5 +245,5 @@ function taskNotices(add, uid) {
   if (need.length > few.length) add('tasks', 'list', `${need.length - few.length} more tasks need you`, someNames(need.slice(3).map(x => needOf(x[5].id).t), 2), 'tasks', {}, { go: 'See' });
   out.filter(x => x[6].how === 'info').slice(0, 3).forEach(x => add(...x));
   const miss = taskAdmin() ? tasks().filter(n => (givenToMe(n) || n.uid === uid) && taskMissing(n).length) : [];
-  if (miss.length) add('taskpapers', 'clip', miss.length === 1 ? `${taskMissing(miss[0]).map(m => PAPER_NAME[m]).join(' and ')} to add` : `${miss.length} tasks miss a quote or a bank slip`, someNames(miss.map(n => n.t), 2), ...(miss.length === 1 ? ['openNeed', data(miss[0])] : ['tasks', {}]), { ...INFO, go: 'Add' });
+  if (miss.length) add('taskpapers', 'clip', miss.length === 1 ? `${taskMissing(miss[0]).map(m => PAPER_NAME[m]).join(' and ')} to add` : `${miss.length} tasks miss a quote or a payment slip`, someNames(miss.map(n => n.t), 2), ...(miss.length === 1 ? ['openNeed', data(miss[0])] : ['tasks', {}]), { ...INFO, go: 'Add' });
 }

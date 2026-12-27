@@ -333,7 +333,7 @@ async function attachPicked(input) {
     const p = type === 'stamp' ? await prepareFile(file, 900, 0.92, true) : type === 'letterhead' ? await prepareFile(file, SLIP_H, 0.92) : await prepareFile(file);
     if (type === 'stamp') stampPrev = null;
     const keep = type === 'letterhead' && (latestFile('settings', 'letterhead') || {}).contact; // a new letterhead keeps the contacts
-    await keepFile({ for: forId, type, name: p.name, mime: p.mime, ...(keep ? { contact: keep } : {}), ...(paper ? { paper } : {}) }, p.data);
+    await keepFile({ for: forId, type, name: p.name, mime: p.mime, ...(keep ? { contact: keep } : {}), ...(p.mime === 'application/pdf' && /^E-/.test(forId) && type === 'attachment' ? slipFacts(await pdfSlip(p)) : {}), ...(paper ? { paper } : {}) }, p.data);
   } catch (e) { return say(e.message); }
   toast(`${PAPER_NAME[paper] || FILE_NAME[type] || 'File'} added ✓`);
   reopenHere();
