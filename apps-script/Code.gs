@@ -1006,7 +1006,7 @@ function readPaper_(data, mime) {
 function readError_(res) {
   const said = res.getContentText(), code = res.getResponseCode();
   console.error('Reading a slip: ' + code + ' ' + said.slice(0, 500));
-  return /accessNotConfigured|SERVICE_DISABLED|has not been used/.test(said) ? 'Google Drive may not read pictures yet. In Apps Script, beside Services, press + and add Google Drive API; then deploy a new version.' : 'Google could not read this picture (' + code + '). Try again in a minute.';
+  return /accessNotConfigured|SERVICE_DISABLED|has not been used/.test(said) ? 'Google Drive may not read pictures yet. In Apps Script, beside Services, press + and add Drive API (in the list under D); then deploy a new version.' : 'Google could not read this picture (' + code + '). Try again in a minute.';
 }
 // An admin takes back the cancel of a paper (owner, 10 Oct 2026: a voucher the client already has stays valid). Its
 // unstamped original went to the bin when the stamped copy came in, so it comes back out: the newest binned upload before

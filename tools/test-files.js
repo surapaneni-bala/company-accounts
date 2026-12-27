@@ -449,7 +449,7 @@ console.log('Employees and files: all checks passed');
   assert.strictEqual(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: jpg }).ok, false);
   assert.strictEqual(gas.fetches.at(-1).method, 'delete', 'deleted even when it could not be read');
   gas.fetchReply.fn = () => [403, { error: { message: 'Google Drive API has not been used in project 1 before or it is disabled.' } }];
-  assert.match(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: jpg }).error, /add Google Drive API/);
+  assert.match(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: jpg }).error, /add Drive API/);
   const n = gas.fetches.length;
   assert.strictEqual(post({ op: 'read', mime: 'image/jpeg', data: jpg }).ok, false); assert.strictEqual(post({ op: 'read', token: m.token, mime: 'image/jpeg', data: Buffer.from('<html>').toString('base64') }).ok, false);
   assert.strictEqual(gas.fetches.length, n, 'nothing goes to Google for a stranger, or for a file that is no picture');
