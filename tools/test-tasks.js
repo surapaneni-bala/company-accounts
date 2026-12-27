@@ -49,6 +49,16 @@ assert.deepStrictEqual(sync(rita, [said('H-RTA-0001', 'rita', { task: 'N-OW1-000
 assert.deepStrictEqual(sync(mary, [task('N-MRY-0001', { uid: id('mary'), who: id('mary') })]).refused, ['N-MRY-0001'], 'staff do not make tasks');
 assert.ok(!has(rita, 'H-MRY-0001') && !has(store, 'H-MRY-0001'), 'the report goes to the admins and to her');
 
+/* ---------- a payment saved before is linked to its task, and unlinked again ---------- */
+const paid = x => ({ id: 'E-OW1-0001', k: 'E', u: ++u, d: { id: 'E-OW1-0001', cur: 'USD', amount: 3000, paidTo: 'Sample Factory', reason: 'Deposit', location: '', project: '', mode: 'Bank', at: `${day(-1)}T10:00`, by: 'Owner', createdAt: at(-1), batch: null, ...x } });
+assert.deepStrictEqual(sync(owner, [paid()]).refused, []);
+assert.deepStrictEqual(sync(owner, [paid({ need: 'N-OW1-0001' })]).refused, [], 'an admin says which task a saved payment is for');
+assert.strictEqual(has(owner, 'E-OW1-0001').d.need, 'N-OW1-0001');
+assert.deepStrictEqual(sync(owner, [paid({ need: '<b>' })]).refused, ['E-OW1-0001'], 'only a task can be named');
+assert.deepStrictEqual(sync(owner, [paid()]).refused, []);
+assert.ok(!('need' in has(owner, 'E-OW1-0001').d), 'unlinked, it stays in the accounts and names no task');
+assert.ok(!has(mary, 'E-OW1-0001'), 'and never reaches the person doing the task');
+
 /* ---------- papers: hers to add; quotes and bank slips are the admins' ---------- */
 const qf = upload(owner), sf = upload(owner), df = upload(owner), mf = upload(mary), rf = upload(rita);
 assert.deepStrictEqual(sync(owner, [file('F-OW1-0001', 'owner', 'N-OW1-0001', qf, { paper: 'quote' }), file('F-OW1-0002', 'owner', 'N-OW1-0001', sf, { paper: 'slip' }), file('F-OW1-0003', 'owner', 'N-OW1-0001', df)]).refused, []);

@@ -37,7 +37,7 @@ b, strong { font-weight: 600; }
 @media (max-width: 479px) { #syncChip:not(.wait):not(.bad) { display: none; } } /* all well: nothing to say on a phone */
 
 /* section headings, cards, lists */
-.sec, .subh, .shared h3, .dcard h3, .ck-sec > summary, .buy-cat > summary { font-size: var(--t-sub); font-weight: 600; color: var(--muted); letter-spacing: -.01em; }
+.sec, .subh, .shared h3 { font-size: var(--t-sub); font-weight: 600; color: var(--muted); letter-spacing: -.01em; }
 h2.sec { font-size: var(--t-head); font-weight: 700; color: var(--ink); letter-spacing: -.022em; }
 .sec-head { margin: 26px 0 12px; } .sec-head :is(.sec, .subh) { margin: 0; }
 .subh { margin: 24px 2px 8px; }

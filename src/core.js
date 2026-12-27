@@ -219,9 +219,10 @@ function closeSheet() {
   const to = back;
   if (to && to !== here && $('#sheet').open && to() !== false) return;
   closeAll();
+  if (tab === 'tasks' && render.tab === tab) render(); // what was opened over the page may have changed what it shows
 }
 function closeAll() { back = here = null; $('#sheet').close(); }
-const reopenHere = () => { if (here && $('#sheet').open) here(); };
+const reopenHere = () => { if ($('#sheet').open) { if (here) here(); } else if (tab === 'tasks') render(); };
 const head = (title, tone = '', sub = '') => `<div class="sh-head ${tone ? 'tone-' + tone : ''}"><div><h2>${esc(title)}</h2>${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="close" data-act="close" aria-label="Close">×</button></div>`;
 const empty = (title, text) => `<div class="card empty"><strong>${title}</strong>${text}</div>`;
 function formErr(f, name, msg) {
@@ -286,20 +287,24 @@ function render() {
   if (!ready) { main.innerHTML = viewSetup(); $('[autofocus]', main)?.focus(); qrStart(); return; }
   if (mustSignIn()) { $('#hdr').hidden = $('#tabs').hidden = true; main.innerHTML = viewSignIn(); $('[autofocus]', main)?.focus(); qrStart(); return; }
   if ((tab === 'proj' && !can('projects')) || ((tab === 'staff' || tab === 'menu' || tab === 'stock') && !can('staff'))) tab = 'home'; // one section only: no menu
-  $('#tabs').hidden = !ACC_TABS.includes(tab);
-  $('#menuBtn').hidden = tab === 'menu' || !can('staff');
+  if (tab === 'tasks' && !seesTasks()) tab = can('staff') ? 'menu' : 'home';
+  const inTask = tab === 'tasks' && !!taskView.id && !isDesk(); // one task on a phone: back goes to the list
+  $('#tabs').hidden = !ACC_TABS.includes(tab) && !(tab === 'tasks' && !can('staff'));
+  const bk = $('#menuBtn'); bk.hidden = !inTask && (tab === 'menu' || !can('staff')); bk.dataset.act = inTask ? 'tasks' : 'tab'; bk.setAttribute('aria-label', inTask ? 'Back to all tasks' : 'Back to the menu'); bk.title = inTask ? 'All tasks' : 'Menu';
   $('#tabs [data-tab=proj]').hidden = !can('projects');
   $('#whoChip').hidden = !signedIn();
   $('#whoChip').textContent = signedIn() ? initials(session.user.name) : ''; $('#whoChip').setAttribute('aria-label', signedIn() ? `My account: ${session.user.name}` : '');
   // the company's logo where its name would be; inside a section, the section's name
-  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse' })[tab] || 'Accounts';
+  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' })[tab] || 'Accounts';
   $('#coName').innerHTML = isDesk() ? pageName : tab === 'menu' || !can('staff') ? `<img class="co-logo" src="logo-wide.png" alt="${esc(S.company)}">` : pageName; // a desktop has the logo in its side bar
   main.dataset.tab = tab;
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
   const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
-  main.innerHTML = { menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
+  if (render.tab === 'tasks') keepTasks();
+  main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
+  if (tab === 'tasks') tasksDrawn();
   if (y) scrollTo(0, y);
   main.classList.toggle('enter', tab !== render.tab); // a new page comes in softly; the same page redrawn just changes
   if (tab === 'staff' || tab === 'stock') loadThumbs();
@@ -497,7 +502,7 @@ const overtaken = (f, old) => !!f.dataset.id && wasOf(old) !== f.dataset.was && 
 // preset: a new expense filled in (paying a regular payment: which one, and the due date it pays)
 function expenseForm(old, preset) {
   const d = old || { cur: '', amount: '', paidTo: '', reason: '', location: S.lastLoc || '', project: S.lastExpProject || '', mode: S.lastMode || 'Cash', ...preset }, regular = !old && d.regular;
-  const trip = tripSelect(d.trip), rare = `${d.trip ? '' : trip}${old || regular ? '' : tickField('advance', 'shop', 'Advance to a supplier', 'Paid now; the goods or work are taken from it later')}`;
+  const rare = `${old || regular ? '' : tickField('advance', 'shop', 'Advance to a supplier', 'Paid now; the goods or work are taken from it later')}`;
   openSheet(`${head(old ? 'Edit payment' : 'Pay', 'out', old?.id)}
     <form data-form="expense" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''} ${!old && d.cur ? 'data-cur-set="1"' : ''}>
       ${d.need && !old ? `<input type="hidden" name="need" value="${esc(d.need)}">` : ''}${regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
@@ -508,7 +513,6 @@ function expenseForm(old, preset) {
       ${accountChips(d.mode, 'Paid from')}
       ${projectSelect(d.project, true)}
       ${textField('location', 'Location', 'Where?', d.location, false)}
-      ${d.trip ? trip : ''}
       ${whenField(old?.at, !!old)}
       ${old ? '' : tickField('sign', 'sign', 'Get their signature now', 'Opens the payment voucher after saving')}
       ${rare ? `<details class="more"><summary>More details</summary>${rare}</details>` : ''}
@@ -608,7 +612,7 @@ function detail(k, id) {
     ${waitingNote(id)}${k === 'T' || r.deleted ? '' : cancelledNote(id)}
     ${same ? '<p class="note warn">The same money moved between cash and bank that day. If this is that deposit, delete it here, so it is not counted as spending.</p>' : ''}
     ${k === 'T' || r.deleted ? '' : `<div class="two ent-acts"><button class="btn primary" data-act="slip" ${at}>${ico('receipt')} ${E ? (r.pay ? 'Slip' : 'Voucher') : 'Receipt'}</button>${attachButton(id, `${ico('clip')} Attach`)}</div>`}
-    ${askAdv ? '' : adv}${E && !r.deleted ? buyLinks(r) + stockLinks(r) : ''}
+    ${askAdv ? '' : adv}${E && !r.deleted ? taskLinks(r) + stockLinks(r) : ''}
     ${group('Details', [['Paid to', staff && r.paidTo], ['Reason', staff && r.reason], ['Location', r.location], [E ? 'Project' : '', E && projName(r.project)], [E ? 'Paid from' : 'Received into', k !== 'T' && accountOf(r.mode)], ...(E ? slipRows(id) : [])])}
     ${group('When and who', [['Date', `${fmtAbs(r.at)}${r.manualDate ? ' (set by hand)' : ''}`], ['Entered by', r.by], ['Recorded', String(r.createdAt || '').slice(0, 16) !== r.at.slice(0, 16) && r.createdAt && fmtAbs(r.createdAt)], ['Last edited', r.editedAt && [fmtAbs(r.editedAt), r.editedBy].filter(Boolean).join(', by ')], ['Saved together as', r.batch]])}
     ${filesBlock(id).replace('>Files (', '>Papers (')}
@@ -655,7 +659,7 @@ async function saveExpense(f) {
   const cur = formCur(f), rate = rateFrom(f, cur);
   if (!cur) return formErr(f, null, 'Choose dollars or pounds.');
   if (rate === null) return formErr(f, 'rate', RATE_ERR);
-  let rec = { cur, amount, rate, paidTo: clean(v.paidTo), reason: clean(v.reason), location: clean(v.location), project: v.project || '', mode: v.mode || 'Cash', ...dateFrom(v, old), ...(f.elements.trip ? { trip: tripOf(v.trip) ? v.trip : undefined } : {}) };
+  let rec = { cur, amount, rate, paidTo: clean(v.paidTo), reason: clean(v.reason), location: clean(v.location), project: v.project || '', mode: v.mode || 'Cash', ...dateFrom(v, old) };
   if (!rec.paidTo) return formErr(f, 'paidTo', 'Who did you pay?');
   if (!rec.reason) return formErr(f, 'reason', 'What was it for?');
   const by = clean(v.by);

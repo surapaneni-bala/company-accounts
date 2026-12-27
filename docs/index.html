@@ -370,13 +370,7 @@ details.gone { margin-top: 16px; } details.gone summary { cursor: pointer; font-
 .amt .conv, .list .row > .amt .conv { display: block; margin-left: 0; font-weight: 600; text-align: inherit; } /* what an SSP payment comes to in dollars: under its amount */
 .pay-one { display: flex; flex-wrap: wrap; gap: 2px 12px; flex-basis: 100%; } .pay-one .link + .link { color: var(--muted); font-weight: 600; } .pay-link .tally { flex-basis: 100%; font-weight: 600; } /* several payments for one cost: one a line, then whether they tally */
 /* buying: the idea box, the filters, an item's detail lines, inspection ticks, photo strips */
-.idea-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 6px; }
-.idea-box input { font: inherit; font-size: calc(17px * var(--fs, 1)); padding: 14px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--card); min-width: 0; }
-.buy-filter { display: grid; gap: 8px; margin-bottom: 8px; }
-.buy-filter select, .buy-filter input { font: inherit; font-size: calc(16px * var(--fs, 1)); padding: 11px 12px; border: 1px solid var(--edge); border-radius: var(--r-sm); background: var(--card); color: var(--ink); min-width: 0; }
-.buy-cat { margin-top: 12px; }
-.buy-cat > summary { cursor: pointer; font-weight: 700; font-size: calc(15px * var(--fs, 1)); color: var(--muted); padding: 6px 0; }
-.buy-cat > summary small { background: var(--paper); border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+
 .row .amt small { display: block; font-size: calc(11px * var(--fs, 1)); color: var(--muted); font-weight: 600; }
 .specs { display: grid; gap: 8px; margin-bottom: 8px; }
 /* one detail is one card: what it is (Colour) small on top, its value under it, the photo and × beside both */
@@ -416,18 +410,10 @@ details.gone { margin-top: 16px; } details.gone summary { cursor: pointer; font-
 .alloc-row select, .alloc-row input { width: 100%; min-width: 0; font: inherit; font-size: calc(16px * var(--fs, 1)); padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--field); color: var(--ink); }
 .alloc-row .x { border: 0; background: var(--paper); border-radius: 10px; font-size: calc(22px * var(--fs, 1)); cursor: pointer; color: var(--muted); }
 .row.sub { padding-left: 34px; background: rgba(0,0,0,.015); }
-.link-pay { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+
 /* Buying as a checklist: tabs, one add line, three segments, a circle per item, details only when opened */
-.subnav { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, auto); gap: clamp(4px, 1.6vw, 8px); margin: 4px 0 18px; } /* all five always fit, on any phone */
-.subnav button { border: 0; background: var(--card); box-shadow: var(--shadow); border-radius: 14px; padding: 7px 1px 8px; font-weight: 700; font-size: clamp(10.5px, 3.4vw, 14px); line-height: 1.2; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.subnav button span { display: block; font-size: calc(19px * var(--fs, 1)); line-height: 1.3; }
-.subnav button[aria-current="page"] { background: var(--brand); color: #fff; }
-.qadd { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 6px 6px 6px 16px; border: 2px solid transparent; }
-.qadd:focus-within { border-color: var(--ink); }
-.qadd input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: calc(17px * var(--fs, 1)); padding: 11px 0; outline: none; color: var(--ink); }
-.qadd.small { box-shadow: none; background: var(--paper); margin-top: 8px; }
-.qadd-hint { color: var(--muted); font-size: calc(14px * var(--fs, 1)); margin: 8px 4px 14px; }
-.qadd-hint .link { padding: 0; font-size: calc(14px * var(--fs, 1)); }
+/* all five always fit, on any phone */
+
 .segs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--fill); border-radius: 13px; padding: 3px; gap: 3px; }
 .segs label { position: relative; }
 .segs input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
@@ -435,61 +421,18 @@ details.gone { margin-top: 16px; } details.gone summary { cursor: pointer; font-
 .segs span b { color: inherit; opacity: .7; font-size: calc(13px * var(--fs, 1)); }
 .segs input:checked + span { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(28,31,80,.14); }
 .segs input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 1px; }
-.filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
-.filter-row select, .filter-row input { font: inherit; font-size: calc(16px * var(--fs, 1)); padding: 9px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); min-width: 0; }
-.ck-sec { margin-top: 18px; }
-.ck-sec > summary { display: flex; justify-content: space-between; align-items: center; list-style: none; cursor: pointer; font-size: calc(13px * var(--fs, 1)); font-weight: 700; color: var(--muted); padding: 0 6px 8px; }
-.ck-sec > summary::-webkit-details-marker { display: none; }
-.ck-sec > summary span { font-size: calc(12px * var(--fs, 1)); background: var(--fill); color: var(--ink); border-radius: 999px; padding: 1px 9px; letter-spacing: 0; }
-.ck-sec:not([open]) > summary::after { content: "▸"; margin-left: 8px; }
-.ck-list { background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; }
-.dcard .ck-list { box-shadow: none; background: var(--paper); }
-.ck-row { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 14px 8px calc(14px + var(--depth, 0) * 24px); border-top: 1px solid var(--line); }
-.ck-row:first-child { border-top: 0; }
+
 .ck { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--faint); background: #fff; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: calc(16px * var(--fs, 1)); line-height: 1; cursor: pointer; transition: transform .15s var(--ease), background .15s, border-color .15s; }
 .ck:active { transform: scale(.88); }
 .ck:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.ck-row.done .ck { background: var(--in); border-color: var(--in); }
-.ck-row.dropped .ck { background: var(--paper); border-color: var(--line); color: var(--muted); }
-.ck-row.dropped .ck-t { color: var(--muted); }
-.ck-main { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 6px 0; cursor: pointer; }
-.ck-t { display: block; font-weight: 600; font-size: calc(17px * var(--fs, 1)); line-height: 1.3; overflow-wrap: anywhere; }
-.ck-s { display: block; color: var(--muted); font-size: calc(14px * var(--fs, 1)); margin-top: 2px; overflow-wrap: anywhere; }
-.ck-row.struck .ck-t { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.ck-amt { font-weight: 700; font-size: calc(14px * var(--fs, 1)); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ck-img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; flex: none; background: var(--paper); }
-.ck-pri { font-style: normal; color: #fff; background: var(--out); border-radius: 6px; padding: 0 6px; margin-right: 6px; font-size: calc(13px * var(--fs, 1)); font-weight: 700; vertical-align: 1px; }
-.ck-idea { font-style: normal; font-size: calc(11px * var(--fs, 1)); font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
-.ck-empty { text-align: center; color: var(--muted); padding: 34px 16px; font-weight: 600; }
-.ck-done > summary { color: var(--in); }
+
 form[data-form=checkPaper] input { width: 100%; font: inherit; font-size: calc(16px * var(--fs, 1)); padding: 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--field); color: var(--ink); }
 form[data-form=checkPaper] input:focus { outline: none; border-color: var(--ink); background: #fff; }
 .waiting { margin: 4px 0 10px; padding-left: 20px; font-size: calc(14px * var(--fs, 1)); color: var(--muted); overflow-wrap: anywhere; }
-.buy-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-.buy-foot .link { font-size: calc(15px * var(--fs, 1)); }
-.hero { border-radius: var(--r-md); overflow: hidden; background: var(--paper); margin-bottom: 10px; }
-.hero button { display: block; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; }
-.hero img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.crumb { border: 0; background: none; padding: 0 0 8px; color: var(--muted); font-weight: 600; cursor: pointer; text-align: left; }
-.stepper { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 6px 0 16px; padding: 0; counter-reset: s; }
-.stepper li { position: relative; text-align: center; font-size: clamp(10px, 3.1vw, 12px); font-weight: 600; color: var(--muted); padding-top: 22px; line-height: 1.2; }
-.stepper li span { position: absolute; top: 4px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: #fff; border: 2px solid var(--edge); z-index: 1; }
-.stepper li::before { content: ""; position: absolute; top: 10px; left: -50%; width: 100%; height: 2px; background: var(--line); }
-.stepper li:first-child::before { display: none; }
-.stepper li.on { color: var(--ink); }
-.stepper li.on span { background: var(--in); border-color: var(--in); }
-.stepper li.on::before { background: var(--in); }
-.stepper li.now { font-weight: 700; }
-.stepper li.now span { box-shadow: 0 0 0 4px var(--in-soft); }
-.stepper small { display: block; font-weight: 600; color: var(--muted); font-size: calc(11px * var(--fs, 1)); }
+
 .next { margin-bottom: 14px; }
 .next .center { margin: 6px 0 0; }
-.dcard { background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 12px; }
-.dcard h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: calc(15px * var(--fs, 1)); color: var(--muted); }
-.dcard h3 .link { margin-left: auto; padding: 0; font-size: calc(14px * var(--fs, 1)); text-transform: none; letter-spacing: 0; }
-.dcard h3 .count { background: var(--fill); color: var(--ink); border-radius: 999px; padding: 0 8px; font-size: calc(12px * var(--fs, 1)); letter-spacing: 0; }
-.dcard .facts { background: none; padding: 0; margin: 0; }
-.dcard > p { margin: 6px 0 0; }
+
 details.more, details.more-actions { margin: 4px 0 14px; }
 details.more > summary, details.more-actions > summary { cursor: pointer; font-weight: 700; color: var(--muted); padding: 10px 0; }
 details.more-actions .two { margin-top: 6px; }
@@ -566,7 +509,7 @@ b, strong { font-weight: 600; }
 @media (max-width: 479px) { #syncChip:not(.wait):not(.bad) { display: none; } } /* all well: nothing to say on a phone */
 
 /* section headings, cards, lists */
-.sec, .subh, .shared h3, .dcard h3, .ck-sec > summary, .buy-cat > summary { font-size: var(--t-sub); font-weight: 600; color: var(--muted); letter-spacing: -.01em; }
+.sec, .subh, .shared h3 { font-size: var(--t-sub); font-weight: 600; color: var(--muted); letter-spacing: -.01em; }
 h2.sec { font-size: var(--t-head); font-weight: 700; color: var(--ink); letter-spacing: -.022em; }
 .sec-head { margin: 26px 0 12px; } .sec-head :is(.sec, .subh) { margin: 0; }
 .subh { margin: 24px 2px 8px; }
@@ -1218,31 +1161,77 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .doc-cos { margin: -8px 0 18px; } .doc-cos button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 99px; background: var(--fill); color: var(--brand); font: inherit; font-size: calc(14.5px * var(--fs, 1)); font-weight: 500; cursor: pointer; } .doc-cos[hidden] { display: none; }
 @media (hover: hover) { .doc-tile:hover { box-shadow: 0 0 0 1px var(--edge), var(--lift, var(--shadow)); } }
 
-/* ---------- tasks (tasks.js): what to do, one task, its two papers, its diary ---------- */
+/* ---------- tasks (tasks.js, taskpage.js): the page to tick off, and one task with its steps ---------- */
 .file-in { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); } label:has(> .file-in) { position: relative; cursor: pointer; } label:has(> .file-in:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.tk-filter { margin: 16px 0 4px; } .tk-sec { margin-top: 22px; } .tk-sec > .sec { margin: 0 2px 10px; } .tk-sec > .subh { margin: 14px 2px 8px; } .tk-sec > .sec + .subh { margin-top: 0; }
-.tk-sec .count { margin-left: 4px; font-weight: 500; color: var(--faint); }
-.row.tk { align-items: start; } .tk .tt { white-space: normal; overflow-wrap: anywhere; } .tk .s { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
-.row.tk > .main > small { grid-column: 2 / -1; grid-row: 3; } .row.tk > .ntile { grid-row: 1 / span 3; } .tk small { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-top: 6px; font-size: calc(13px * var(--fs, 1)); color: var(--muted); } .tk small span { min-width: 0; overflow-wrap: anywhere; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tk-page { max-width: 760px; } .tk-page .link { padding: 6px 0; font-size: var(--t-sub); } .tk-page .btn.small { width: auto; } .tk-back { margin: 0 0 14px; border: 0; padding: 11px 16px; background: var(--card); color: var(--brand); box-shadow: var(--shadow); }
 
-.tk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; padding: 14px 16px; border-radius: var(--r-md); background: var(--brand-soft); }
-.tk-top .ava { background: var(--brand); color: #fff; } .tk-top > div { flex: 1 1 8em; min-width: 0; } .tk-top b { display: block; } .tk-top div span { display: block; color: var(--ink-2); font-size: var(--t-sub); overflow-wrap: anywhere; }
-.tk-top.hot { background: var(--accent-soft); } .tk-top .tag { background: var(--card); } .tk-top .tag.warn { color: var(--warn); }
-.tk-notes { margin: 0 2px 14px; color: var(--ink-2); }
-.tk-check { box-shadow: inset 0 0 0 1.5px var(--in), var(--shadow); } .tk-check .two { margin-top: 12px; }
+/* the circle: empty to do, green when ticked, half way while an admin has still to look */
+.tk-page .ck { position: relative; width: 28px; height: 28px; padding: 0; border: 1.8px solid var(--faint); background: var(--card); transition: transform .18s var(--ease), background .18s, border-color .18s; }
+.tk-page .ck::after { content: ""; position: absolute; inset: -9px; } /* a finger's room around it */
+.tk-page .ck svg, .tk-dot svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .tk-page button.ck svg { stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .26s var(--ease) .04s; }
+.tk-page .ck.on { background: var(--in); border-color: var(--in); } .tk-page .ck:is(.on, .off) svg { stroke-dashoffset: 0; } .tk-page .ck.off { background: var(--faint); border-color: var(--faint); }
+.tk-page .ck.sent { border-color: var(--accent); background: var(--accent-soft); } .tk-page .ck.sent svg { stroke: var(--accent); stroke-dashoffset: 0; } .tk-page .ck:disabled { cursor: default; } .tk-page .ck.big { width: 34px; height: 34px; margin-top: 1px; }
+@media (hover: hover) { .tk-page button.ck:not(.on, .off, :disabled):hover { border-color: var(--in); background: var(--in-soft); } .tk-page button.ck:not(.on, .off, .sent, :disabled):hover svg { stroke: var(--in); stroke-dashoffset: 0; } }
 
-.papers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 10px; }
-.paper { display: grid; align-content: start; justify-items: center; gap: 4px; }
-.paper-open { display: grid; width: 100%; justify-items: start; gap: 2px; padding: 14px; border: 0; border-radius: 16px; background: var(--field); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s, transform .18s var(--ease); }
-.paper-open:active { transform: scale(.98); } .paper-open .ntile { margin-bottom: 8px; } .paper-open small { color: var(--muted); font-size: calc(13px * var(--fs, 1)); }
-.paper.has .paper-open { background: var(--in-soft); } .paper.need .paper-open { background: var(--accent-soft); } .paper.need small { color: var(--warn); font-weight: 600; } .paper.has .ntile, .paper.need .ntile { background: var(--card); } .paper .link { padding: 8px; font-size: calc(14px * var(--fs, 1)); }
+/* a new one, typed and entered; whose, which project, search */
+.tk-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 8px 8px 16px; border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); } .tk-quick:focus-within { box-shadow: 0 0 0 2px var(--brand-2); }
+.tk-quick input { flex: 1 1 8em; min-width: 0; padding: 10px 4px; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: var(--t-body); } .tk-quick input::placeholder { color: var(--muted); }
+.tk-quick span.ck { border-style: dashed; color: var(--muted); } .tk-page .tk-quick span.ck .ic { width: 16px; height: 16px; margin: 0; stroke: var(--brand-2); } .tk-quick .btn { flex: none; margin: 0; } .tk-quick:has(input:placeholder-shown) .btn.primary { display: none; }
+.tk-filter { display: grid; gap: 10px; } .tk-filter select { width: 100%; padding: 11px 12px; border: 0; border-radius: 14px; background: var(--card); box-shadow: var(--shadow); color: var(--ink); font: inherit; font-size: calc(16px * var(--fs, 1)); } .tk-filter .find-box { margin: 0; }
 
-.dcard .list > .sugg { padding: 12px 14px; }
-.tk-say .chips { margin: 12px 0; } .tk-say .tk-more { margin: 0 0 8px; } .tk-say .btn { width: 100%; } .tk-say .err:empty { display: none; }
+.tk-page .empty { margin-top: 18px; } .tk-sec { margin-top: 26px; } .tk-side { min-width: 0; container-type: inline-size; } .tk-sec > .muted { margin: -4px 4px 4px; font-size: var(--t-sub); } .tk-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 4px 10px; font-size: var(--t-head); font-weight: 700; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.tk-h small { color: var(--muted); font-size: var(--t-sub); font-weight: 500; letter-spacing: 0; } .tk-h span { margin-left: auto; color: var(--muted); font-size: var(--t-foot); font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; } .tk-sec.now .tk-h span { margin: 0; padding: 1px 9px; border-radius: 99px; background: var(--accent); color: #fff; font-weight: 600; }
+.tk-list { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.tk-row { position: relative; display: flex; align-items: flex-start; padding-left: 16px; transition: background .15s; } .tk-row .ck { margin-top: 13px; z-index: 1; } .tk-row + .tk-row::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--line); }
+.tk-go { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: start; padding: 15px 16px 15px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .tk-go > :not(.tk-t, .tag) { grid-column: 1 / -1; } .tk-go:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.tk-t { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; } .tk-n { color: var(--ink-2); font-size: var(--t-sub); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .tk-go small { color: var(--muted); font-size: var(--t-foot); overflow-wrap: anywhere; }
+.tk-page .tag { padding: 3px 9px; font-size: calc(12px * var(--fs, 1)); } .tk-page .tag.hot { background: var(--accent-soft); color: #A63A00; } .tk-page .tag.in { background: var(--in-soft); color: var(--in); }
+.tk-way { display: flex; align-items: center; gap: 9px; margin-top: 4px; color: var(--muted); font-size: var(--t-foot); } .tk-bar { display: flex; gap: 3px; flex: none; } .tk-bar i { width: 16px; height: 4px; border-radius: 4px; background: var(--fill-2); } .tk-bar .on { background: var(--in); } .tk-bar .now { background: var(--brand-2); }
+.tk-row.done .tk-t { color: var(--muted); font-weight: 500; text-decoration: line-through; text-decoration-thickness: 1.2px; } .tk-row.sel { background: var(--brand-soft); } @media (hover: hover) { .tk-row:not(.sel):hover { background: var(--field); } } .tk-go:active { opacity: .7; }
+.tk-fold > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; color: var(--brand-2); font-size: var(--t-sub); font-weight: 600; cursor: pointer; list-style: none; } .tk-fold > summary::-webkit-details-marker { display: none; }
+.tk-fold > summary::after { content: ""; width: 7px; height: 7px; margin-top: -3px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); transition: transform .2s var(--ease); } .tk-fold[open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+.tk-more { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 26px 4px 0; } .tk-more .link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; } .tk-more .ic { width: 19px; height: 19px; margin: 0; }
+
+/* one task */
+.tk-one { padding: 20px 20px 10px; border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); overflow-wrap: anywhere; }
+.tk-head { display: flex; align-items: flex-start; gap: 14px; } .tk-head > div { flex: 1; min-width: 0; } .tk-head h2 { margin: 0; font-size: calc(24px * var(--fs, 1)); font-weight: 700; line-height: 1.22; letter-spacing: -.022em; } .tk-head p { margin: 5px 0 0; color: var(--muted); font-size: var(--t-sub); } .tk-one.done .tk-head h2 { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.tk-edit { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -5px -6px 0 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--brand); cursor: pointer; transition: background .15s; } .tk-edit .ic { width: 20px; height: 20px; margin: 0; } @media (hover: hover) { .tk-edit:hover { background: var(--fill-2); } }
+.tk-now { margin: 18px 0 0; padding: 13px 16px; border-radius: 16px; background: var(--brand-soft); } .tk-now > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .tk-now small { color: var(--ink-2); font-size: var(--t-foot); } .tk-now p { margin: 3px 0 0; font-weight: 600; line-height: 1.35; } .tk-now .tag { background: var(--card); }
+.tk-now.hot { background: var(--accent-soft); } .tk-now.hot .tag { background: var(--card); } .tk-now.check { background: var(--in-soft); } .tk-now.check p { font-weight: 400; } .tk-now.over { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; background: var(--fill); } .tk-now.over p { margin: 0; }
+.tk-notes { margin: 14px 2px 0; color: var(--ink-2); font-size: var(--t-sub); line-height: 1.5; max-width: 68ch; }
+.tk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; } .tk-acts .btn { margin: 0; } .tk-acts .link + .link, .tk-acts .btn + .link { margin-left: 8px; }
+
+/* the steps, from the top down: a line joins them, green as far as it is done */
+.tk-steps { list-style: none; margin: 22px 0 0; padding: 0; } .tk-steps > li { position: relative; display: flex; gap: 14px; padding-bottom: 22px; } .tk-steps > li:last-child { padding-bottom: 6px; }
+.tk-steps > li:not(:last-child)::before { content: ""; position: absolute; top: 32px; bottom: 2px; left: 14px; width: 2px; border-radius: 2px; background: var(--line); } .tk-steps > li.on:not(:last-child)::before { background: var(--in); opacity: .35; }
+.tk-dot { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--fill); color: var(--muted); font-size: calc(14px * var(--fs, 1)); font-weight: 600; font-variant-numeric: tabular-nums; } .on > .tk-dot { background: var(--in); } .now > .tk-dot { background: var(--brand); color: #fff; box-shadow: 0 0 0 4px var(--brand-soft); }
+.tk-st { flex: 1; min-width: 0; } .tk-st h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; margin: 0; min-height: 30px; padding-top: 4px; font-size: var(--t-body); font-weight: 600; line-height: 1.3; } .tk-steps > li:not(.on, .now) h3 { color: var(--muted); font-weight: 500; } .tk-st h3 .nb { color: var(--muted); font-size: var(--t-sub); font-weight: 500; }
+.tk-page .nb { white-space: nowrap; font-variant-numeric: tabular-nums; } .tk-st p { margin: 4px 0 0; } .tk-st .muted { font-size: var(--t-sub); } .tk-st .tk-big { margin-top: 2px; font-weight: 600; }
+.tk-lines { list-style: none; margin: 6px 0 0; padding: 0; } .tk-lines > li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .tk-lines > li:first-child { border-top: 0; }
+.tk-quote > div:first-child, .tk-pay > button:first-child { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; justify-items: start; } .tk-lines b { font-weight: 600; font-size: var(--t-sub); } .tk-lines .nb { font-weight: 600; font-size: var(--t-sub); } .tk-lines small { grid-column: 1 / -1; color: var(--muted); font-size: var(--t-foot); line-height: 1.4; } .tk-lines .tag { grid-column: 1 / -1; margin-top: 3px; }
+.tk-pay > button:first-child { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .tk-qa { flex: none; display: flex; flex-direction: column; align-items: center; } .tk-qa .link, .tk-pay .link { color: var(--muted); font-size: var(--t-foot); font-weight: 500; }
+.tk-meter { height: 8px; margin-top: 8px; border-radius: 8px; background: var(--fill-2); overflow: hidden; } .tk-meter i { display: block; height: 100%; border-radius: 8px; background: var(--in); transform-origin: left; }
+.tk-left { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; color: var(--muted); font-size: var(--t-sub); } .tk-left b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-papers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .tk-paper { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; min-height: 46px; padding: 6px 14px 6px 11px; border: 0; border-radius: 13px; background: var(--field); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: inherit; font-size: var(--t-foot); font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; transition: background .15s; }
+.tk-paper .ic { flex: none; width: 20px; height: 20px; margin: 0; color: var(--brand); } .tk-paper span { min-width: 0; } .tk-paper small { display: block; color: var(--muted); font-size: calc(12px * var(--fs, 1)); font-weight: 400; } .tk-paper.add { background: none; box-shadow: none; border: 1.4px dashed var(--edge); color: var(--brand-2); } .tk-paper.need { border: 0; background: var(--accent-soft); color: #A63A00; } .tk-paper.need .ic { color: var(--accent); } @media (hover: hover) { .tk-paper:not(.need):hover { background: var(--fill); } }
+
+.tk-part { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } .tk-part > h3 { margin: 0 0 12px; font-size: var(--t-body); font-weight: 600; } .tk-fold.tk-part { padding-top: 8px; } .tk-foot { margin: 16px 0 0; font-size: var(--t-foot); }
+.tk-say textarea { width: 100%; min-height: 76px; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 14px; background: var(--field); color: var(--ink); font: inherit; font-size: calc(16px * var(--fs, 1)); resize: vertical; } .tk-say textarea:focus { outline: 0; border-color: var(--brand-2); background: var(--card); } .tk-say .chips { margin: 10px 0 2px; } .tk-say .tk-more { display: block; margin: 0 0 8px; } .tk-say .err:empty { display: none; }
+.tk-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; margin-top: 18px; padding: 8px 0; border-top: 1px solid var(--line); } .tk-page .tk-end .link { min-height: 44px; color: var(--muted); font-weight: 500; } .tk-page .tk-end .link:last-child { color: var(--out); } .tk-unlink { margin: -4px 0 12px; }
 .diary { list-style: none; margin: 0; padding: 0; } .diary li { position: relative; display: flex; gap: 12px; padding-bottom: 18px; } .diary li:last-child { padding-bottom: 2px; }
 .diary li:not(:last-child)::before { content: ""; position: absolute; top: 36px; bottom: 0; left: 16.5px; width: 1.5px; background: var(--line); }
 .diary .ntile { width: 34px; height: 34px; border-radius: 50%; } .diary .ntile .ic { width: 17px; height: 17px; } .diary li > div { flex: 1; min-width: 0; padding-top: 5px; }
 .diary p { margin: 2px 0 0; overflow-wrap: anywhere; } .diary .dy-next { color: var(--brand); font-weight: 500; font-size: var(--t-sub); } .diary small { display: block; margin-top: 3px; color: var(--muted); font-size: calc(13px * var(--fs, 1)); } .diary .link { padding: 0; font-size: calc(13px * var(--fs, 1)); }
+
+/* a wide screen: the list, and beside it the task, each with its own scroll */
+.tk-page.wide { display: grid; grid-template-columns: minmax(330px, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; max-width: none; }
+.tk-pane { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); outline: 0; } .tk-pane .tk-one { padding: 26px 28px 14px; border-radius: 0; box-shadow: none; }
+body.rail .tk-page { max-width: none; } body.rail .tk-one { padding: 26px 28px 14px; }
+.tk-st .tk-fold > summary { padding-left: 0; } .tk-one .facts dt { overflow-wrap: normal; }
+@container (max-width: 480px) { .tk-go > .tag { grid-column: 1 / -1; justify-self: start; margin: 2px 0; } }
+@media (max-width: 479px) { .tk-one { padding: 16px 16px 8px; } .tk-head { gap: 12px; } .tk-head h2 { font-size: calc(21px * var(--fs, 1)); } .tk-steps > li { gap: 12px; } .tk-quick { padding-left: 14px; } }
+@media (max-width: 360px) { .tk-pay, .tk-quote { flex-wrap: wrap; } .tk-lines > .tk-quote > div:first-child, .tk-lines > .tk-pay > button:first-child { flex-basis: 100%; } .tk-qa { flex-direction: row; gap: 12px; } .tk-row { padding-left: 12px; } .tk-go { padding-inline: 10px 12px; } .tk-row + .tk-row::before { left: 50px; } }
 
 /* the text size, tried on the spot */
 .try-size { margin: 14px 0; padding: 16px; border-radius: 16px; background: var(--field); } .try-size b { display: block; font-size: var(--t-body); } .try-size span { color: var(--muted); font-size: var(--t-sub); }
@@ -1394,7 +1383,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = '0f5f1168aa'; // filled in by tools/build.js
+const APP_VERSION = '5bb6db12c9'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -1614,9 +1603,10 @@ function closeSheet() {
   const to = back;
   if (to && to !== here && $('#sheet').open && to() !== false) return;
   closeAll();
+  if (tab === 'tasks' && render.tab === tab) render(); // what was opened over the page may have changed what it shows
 }
 function closeAll() { back = here = null; $('#sheet').close(); }
-const reopenHere = () => { if (here && $('#sheet').open) here(); };
+const reopenHere = () => { if ($('#sheet').open) { if (here) here(); } else if (tab === 'tasks') render(); };
 const head = (title, tone = '', sub = '') => `<div class="sh-head ${tone ? 'tone-' + tone : ''}"><div><h2>${esc(title)}</h2>${sub ? `<small>${esc(sub)}</small>` : ''}</div><button type="button" class="close" data-act="close" aria-label="Close">×</button></div>`;
 const empty = (title, text) => `<div class="card empty"><strong>${title}</strong>${text}</div>`;
 function formErr(f, name, msg) {
@@ -1681,20 +1671,24 @@ function render() {
   if (!ready) { main.innerHTML = viewSetup(); $('[autofocus]', main)?.focus(); qrStart(); return; }
   if (mustSignIn()) { $('#hdr').hidden = $('#tabs').hidden = true; main.innerHTML = viewSignIn(); $('[autofocus]', main)?.focus(); qrStart(); return; }
   if ((tab === 'proj' && !can('projects')) || ((tab === 'staff' || tab === 'menu' || tab === 'stock') && !can('staff'))) tab = 'home'; // one section only: no menu
-  $('#tabs').hidden = !ACC_TABS.includes(tab);
-  $('#menuBtn').hidden = tab === 'menu' || !can('staff');
+  if (tab === 'tasks' && !seesTasks()) tab = can('staff') ? 'menu' : 'home';
+  const inTask = tab === 'tasks' && !!taskView.id && !isDesk(); // one task on a phone: back goes to the list
+  $('#tabs').hidden = !ACC_TABS.includes(tab) && !(tab === 'tasks' && !can('staff'));
+  const bk = $('#menuBtn'); bk.hidden = !inTask && (tab === 'menu' || !can('staff')); bk.dataset.act = inTask ? 'tasks' : 'tab'; bk.setAttribute('aria-label', inTask ? 'Back to all tasks' : 'Back to the menu'); bk.title = inTask ? 'All tasks' : 'Menu';
   $('#tabs [data-tab=proj]').hidden = !can('projects');
   $('#whoChip').hidden = !signedIn();
   $('#whoChip').textContent = signedIn() ? initials(session.user.name) : ''; $('#whoChip').setAttribute('aria-label', signedIn() ? `My account: ${session.user.name}` : '');
   // the company's logo where its name would be; inside a section, the section's name
-  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse' })[tab] || 'Accounts';
+  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' })[tab] || 'Accounts';
   $('#coName').innerHTML = isDesk() ? pageName : tab === 'menu' || !can('staff') ? `<img class="co-logo" src="logo-wide.png" alt="${esc(S.company)}">` : pageName; // a desktop has the logo in its side bar
   main.dataset.tab = tab;
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
   const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
-  main.innerHTML = { menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
+  if (render.tab === 'tasks') keepTasks();
+  main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
+  if (tab === 'tasks') tasksDrawn();
   if (y) scrollTo(0, y);
   main.classList.toggle('enter', tab !== render.tab); // a new page comes in softly; the same page redrawn just changes
   if (tab === 'staff' || tab === 'stock') loadThumbs();
@@ -1892,7 +1886,7 @@ const overtaken = (f, old) => !!f.dataset.id && wasOf(old) !== f.dataset.was && 
 // preset: a new expense filled in (paying a regular payment: which one, and the due date it pays)
 function expenseForm(old, preset) {
   const d = old || { cur: '', amount: '', paidTo: '', reason: '', location: S.lastLoc || '', project: S.lastExpProject || '', mode: S.lastMode || 'Cash', ...preset }, regular = !old && d.regular;
-  const trip = tripSelect(d.trip), rare = `${d.trip ? '' : trip}${old || regular ? '' : tickField('advance', 'shop', 'Advance to a supplier', 'Paid now; the goods or work are taken from it later')}`;
+  const rare = `${old || regular ? '' : tickField('advance', 'shop', 'Advance to a supplier', 'Paid now; the goods or work are taken from it later')}`;
   openSheet(`${head(old ? 'Edit payment' : 'Pay', 'out', old?.id)}
     <form data-form="expense" data-id="${esc(old?.id || '')}" ${old ? `data-was="${esc(wasOf(old))}"` : ''} ${!old && d.cur ? 'data-cur-set="1"' : ''}>
       ${d.need && !old ? `<input type="hidden" name="need" value="${esc(d.need)}">` : ''}${regular ? `<p class="note">${esc(d.hint)}</p><input type="hidden" name="regular" value="${esc(d.regular)}"><input type="hidden" name="period" value="${esc(d.period)}">${d.periodsField || ''}` : ''}
@@ -1903,7 +1897,6 @@ function expenseForm(old, preset) {
       ${accountChips(d.mode, 'Paid from')}
       ${projectSelect(d.project, true)}
       ${textField('location', 'Location', 'Where?', d.location, false)}
-      ${d.trip ? trip : ''}
       ${whenField(old?.at, !!old)}
       ${old ? '' : tickField('sign', 'sign', 'Get their signature now', 'Opens the payment voucher after saving')}
       ${rare ? `<details class="more"><summary>More details</summary>${rare}</details>` : ''}
@@ -2003,7 +1996,7 @@ function detail(k, id) {
     ${waitingNote(id)}${k === 'T' || r.deleted ? '' : cancelledNote(id)}
     ${same ? '<p class="note warn">The same money moved between cash and bank that day. If this is that deposit, delete it here, so it is not counted as spending.</p>' : ''}
     ${k === 'T' || r.deleted ? '' : `<div class="two ent-acts"><button class="btn primary" data-act="slip" ${at}>${ico('receipt')} ${E ? (r.pay ? 'Slip' : 'Voucher') : 'Receipt'}</button>${attachButton(id, `${ico('clip')} Attach`)}</div>`}
-    ${askAdv ? '' : adv}${E && !r.deleted ? buyLinks(r) + stockLinks(r) : ''}
+    ${askAdv ? '' : adv}${E && !r.deleted ? taskLinks(r) + stockLinks(r) : ''}
     ${group('Details', [['Paid to', staff && r.paidTo], ['Reason', staff && r.reason], ['Location', r.location], [E ? 'Project' : '', E && projName(r.project)], [E ? 'Paid from' : 'Received into', k !== 'T' && accountOf(r.mode)], ...(E ? slipRows(id) : [])])}
     ${group('When and who', [['Date', `${fmtAbs(r.at)}${r.manualDate ? ' (set by hand)' : ''}`], ['Entered by', r.by], ['Recorded', String(r.createdAt || '').slice(0, 16) !== r.at.slice(0, 16) && r.createdAt && fmtAbs(r.createdAt)], ['Last edited', r.editedAt && [fmtAbs(r.editedAt), r.editedBy].filter(Boolean).join(', by ')], ['Saved together as', r.batch]])}
     ${filesBlock(id).replace('>Files (', '>Papers (')}
@@ -2050,7 +2043,7 @@ async function saveExpense(f) {
   const cur = formCur(f), rate = rateFrom(f, cur);
   if (!cur) return formErr(f, null, 'Choose dollars or pounds.');
   if (rate === null) return formErr(f, 'rate', RATE_ERR);
-  let rec = { cur, amount, rate, paidTo: clean(v.paidTo), reason: clean(v.reason), location: clean(v.location), project: v.project || '', mode: v.mode || 'Cash', ...dateFrom(v, old), ...(f.elements.trip ? { trip: tripOf(v.trip) ? v.trip : undefined } : {}) };
+  let rec = { cur, amount, rate, paidTo: clean(v.paidTo), reason: clean(v.reason), location: clean(v.location), project: v.project || '', mode: v.mode || 'Cash', ...dateFrom(v, old) };
   if (!rec.paidTo) return formErr(f, 'paidTo', 'Who did you pay?');
   if (!rec.reason) return formErr(f, 'reason', 'What was it for?');
   const by = clean(v.by);
@@ -4442,7 +4435,7 @@ function slipSaid(f, p, s, why) {
   if (not.length) add(`Not found on it: ${not.join(', ')}.`);
   return `<div class="slip-got">${top('Filled in from the slip', 'in', 'tick')}
     ${dup ? `<div class="slip-dup"><p><b>${dup.sure ? 'This slip is already on a payment' : 'This may be in the accounts already'}</b>${esc(money(dup.e.amount, dup.e.cur))} to ${esc(dup.e.paidTo)}, ${fmtDate(dup.e.at.slice(0, 10))}</p>
-      <div class="slip-btns">${dup.sure ? '' : `<button type="button" class="btn small primary" data-act="slipThere" data-id="${esc(dup.e.id)}">Add the slip</button>`}<button type="button" class="btn small ghost" data-act="slipSee" data-id="${esc(dup.e.id)}">Open it</button></div></div>` : ''}
+      <div class="slip-btns">${dup.sure ? '' : `<button type="button" class="btn small primary" data-act="slipThere" data-id="${esc(dup.e.id)}">Add the slip</button>`}${f.elements.need && dup.e.need !== f.elements.need.value ? `<button type="button" class="btn small ${dup.sure ? 'primary' : 'ghost'}" data-act="slipTask" data-id="${esc(dup.e.id)}">Link that payment to this task</button>` : ''}<button type="button" class="btn small ghost" data-act="slipSee" data-id="${esc(dup.e.id)}">Open it</button></div></div>` : ''}
     ${foreign ? `<label class="fld"><span>${esc(paidInText(s.amount, s.cur))} was paid. How many ${esc(s.cur)} make 1 US dollar?</span><input name="fx" inputmode="decimal" autocomplete="off" required placeholder="The rate you got" value="${esc((slipFiles().map(x => x.paidIn).find(x => x && x.cur === s.cur && x.rate) || {}).rate || '')}"><small class="amt-preview"></small></label>` : ''}
     ${l.length ? `<ul>${l.join('')}</ul>` : ''}<p>Check it, then save. The slip stays with the payment.</p></div>`;
 }
@@ -4473,6 +4466,12 @@ async function slipThere(b) {
   const f = b.closest('form');
   await keepSlip(f, b.dataset.id);
   closeAll(); render(); detail('E', b.dataset.id); toast('The slip is on this payment ✓');
+}
+// recorded in Accounts before its task was thought of: that payment is the task's, and nothing is counted twice
+async function slipTask(b) {
+  const f = b.closest('form'), id = f.elements.need.value, s = (f._slip || {}).s, d = s && slipAlready(s);
+  if (d && !d.sure) await keepSlip(f, b.dataset.id);
+  return linkTask(b.dataset.id, id);
 }
 async function slipSee(b) { if (await mayLeave()) { closeAll(); detail('E', b.dataset.id); } }
 // the same slip saved a second time: asked, never done quietly
@@ -5283,7 +5282,7 @@ const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after
   && !(c.kind === 'P' && f !== 'name' && !c.after.value && !(c.before || {}).value)))); // an office manager never sees a project's value: her empty box is no change
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
-  N: r => `${r.kind ? 'Task' : 'Buying list'}: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
+  N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
   M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}` };
 const whatIs = (kind, r) => (kind === 'P' ? `Project "${r.name}"` : kind === 'W' ? `Employee ${r.name}`
   : kind === 'A' ? `Day not worked: ${(workerOf(r.worker) || {}).name || r.worker}, ${fmtDate(r.date)}${r.note ? ` (${r.note})` : ''}` : NAMED[kind] ? NAMED[kind](r) : describe(kind, r));
@@ -7218,13 +7217,12 @@ function saveTake(f) {
   detail('E', r.id);
 }
 
-/* ---------- buying: what to buy and ideas, suppliers' quotes, orders and their steps (admins only) ---------- */
-// Everything the company means to buy, for any project, venture or business: an idea typed in a second, or an item with
-// every detail (colour, sizes, seating…) as spec lines, which become its inspection checklist (suppliers.js). An item goes
-// idea → to buy → ordered → inspected → on the way → received (each step dated) or is dropped. Suppliers (factories,
-// traders, shops) give quotes and one is ordered from. Prices are in any currency (CNY, UGX…); what was paid for it goes
-// into the accounts as a USD payment that names it (need) and its trip. Trips are in trips.js, the PDFs in buypdf.js.
-// Owner, 16 Oct 2026: admins only; offer the payment; compare quotes; trips carry their costs.
+/* ---------- a purchase: its quotes, its order, its way here (admins only) ---------- */
+// The money side of a task that buys something (tasks.js draws the page): suppliers' quotes, the one chosen, its details line by
+// line (which become its inspection checklist, suppliers.js), when it left and arrived. Prices are in any currency (CNY, UGX…);
+// what was paid is a payment in Accounts that names the task (need, tasklink.js). The shopping list and trips were taken out
+// (owner, 27 Dec 2026: "remove the trips section and shopping section"); every item is a task now, and trips recorded before
+// stay in the sheet.
 const BUY_STATES = ['idea', 'tobuy', 'ordered', 'inspected', 'shipped', 'received', 'dropped'];
 const BUY_STATE = { idea: ['💡', 'Idea', ''], tobuy: ['🛒', 'To buy', 'warn'], ordered: ['🧾', 'Ordered', 'warn'], inspected: ['🔍', 'Inspected', ''], shipped: ['🚢', 'On the way', 'warn'], received: ['✅', 'Received', ''], dropped: ['✖', 'Dropped', 'bad'] };
 const PRI = { 1: 'Urgent', 2: 'Normal', 3: 'Some day' };
@@ -7237,142 +7235,15 @@ const WHERES = ['China', 'Uganda', 'Kenya', 'Dubai', 'India', 'Turkey', 'Juba', 
 
 const needOf = id => S.needs.find(x => x.id === id && !x.deleted);
 const supOf = id => S.suppliers.find(x => x.id === id && !x.deleted);
-const tripOf = id => S.trips.find(x => x.id === id && !x.deleted);
 const catOf = name => BUY_CATS.find(c => c[0] === name);
 // every category: the usual ones, then any typed on an item
 const catNames = () => [...new Set([...BUY_CATS.map(c => c[0]), ...live(S.needs).map(n => n.cat).filter(Boolean)])];
 const needTotal = n => (n.order ? Math.round(n.order.qty * n.order.price * 100) / 100 : 0);
 const bestQuote = n => (n.quotes || []).filter(q => supOf(q.sup)).sort((a, b) => a.price - b.price)[0];
 const qtyText = n => (n.qty ? `${plain(n.qty)} ${n.unit || ''}`.trim() : '');
-// what a row says under the item's name
-const needLine = n => [n.under && needOf(n.under) && `for: ${needOf(n.under).t}`, qtyText(n), n.project && projName(n.project), n.area, n.where !== 'Anywhere' && n.where, ...(n.tags || []).map(t => `#${t}`)].filter(Boolean).join(' · ');
-// ideas and add-ons kept under an item (blackout film for the windows)
-const kidsOf = id => live(S.needs).filter(n => n.under === id && n.status !== 'dropped');
-const isOpen = n => ['idea', 'tobuy'].includes(n.status);
-const firstPic = id => filesFor(id).find(f => isPic(f) && !f.removed && !f.replaced);
-// A row of the checklist, as in a shopping-list app (owner, 17 Oct 2026: "like a checklist, simple"): a circle to tick when
-// it is bought, the name, one grey line, its price once ordered, its photo. The circle ticks and unticks; the rest opens it.
-function needRow(n, depth = 0, struck = false) {
-  const dropped = n.status === 'dropped', done = !isOpen(n) && !dropped, pic = firstPic(n.id), line = [done && n.status !== 'received' && n.status !== 'ordered' ? BUY_STATE[n.status][1] : dropped ? 'Not buying it' : '', needLine(n)].filter(Boolean).join(' · ');
-  return `<div class="ck-row${done ? ' done' : ''}${dropped ? ' dropped' : ''}${struck ? ' struck' : ''}"${depth ? ` style="--depth:${depth}"` : ''}>
-    <button class="ck" data-act="tickNeed" data-id="${esc(n.id)}" aria-pressed="${done}" aria-label="${dropped ? `${esc(n.t)} is dropped: open it` : done ? `${esc(n.t)} is bought: tap to undo` : `Tick ${esc(n.t)} when it is bought`}">${done ? '✓' : dropped ? '✕' : ''}</button>
-    <button class="ck-main" data-act="openNeed" data-id="${esc(n.id)}"><span class="ck-t">${n.pri === 1 ? '<i class="ck-pri" aria-label="Urgent">!</i>' : ''}${esc(n.t)}${n.status === 'idea' ? ' <i class="ck-idea">idea</i>' : ''}</span>${line ? `<span class="ck-s">${esc(line)}</span>` : ''}</button>
-    ${n.order ? `<span class="ck-amt">${esc(cost(needTotal(n), n.order.cur))}</span>` : ''}${pic ? `<img class="ck-img" alt="" data-thumb="${esc(pic.id)}">` : ''}
-  </div>`;
-}
-// rows with each item's add-ons right under it, every level indented
-function needRows(list, struck = false) {
-  const here = new Set(list.map(n => n.id)), top = list.filter(n => !n.under || !here.has(n.under));
-  const under = (id, depth) => (depth > 4 ? '' : list.filter(k => k.under === id).map(k => needRow(k, depth, struck) + under(k.id, depth + 1)).join(''));
-  return top.map(n => needRow(n, 0, struck) + under(n.id, 1)).join('');
-}
-const ckList = (list, struck) => `<div class="ck-list">${needRows(list, struck)}</div>`;
-const ckSections = list => needGroups(list).map(([c, l]) => `<details class="ck-sec" open><summary>${esc(c)}<span>${l.length}</span></summary>${ckList(l)}</details>`).join('');
-// grouped by category (in the usual order), then by sub-category and name
-function needGroups(list) {
-  const order = catNames();
-  return order.map(c => [c, list.filter(n => (n.cat || 'Other') === c).sort((a, b) => String(a.sub || '').localeCompare(String(b.sub || '')) || a.t.localeCompare(b.t))]).filter(([, l]) => l.length);
-}
-
-/* ---------- the list ---------- */
-// the tabs: tasks (tasks.js), the shopping list, trips, suppliers, budgets
-const buyNav = active => `<nav class="subnav" aria-label="Tasks and buying">${[['tasks', '✅', 'Tasks'], ['buying', '🛒', 'Shopping'], ['trips', '✈️', 'Trips'], ['suppliers', '🏭', 'Suppliers'], ['budgets', '💰', 'Budgets']].map(([a, i, t]) => `<button type="button" data-act="${a}"${a === active ? ' aria-current="page"' : ''}><span aria-hidden="true">${i}</span>${t}</button>`).join('')}</nav>`;
-// three tabs, as simple as a shopping list: still to buy, bought (on its way), received; dropped ones apart
-const BUY_TABS = { open: ['To buy', ['idea', 'tobuy']], bought: ['Bought', ['ordered', 'inspected', 'shipped']], received: ['Received', ['received']], dropped: ['Dropped', ['dropped']] };
-let buyView = { view: 'open', project: '', q: '' };
-const inProject = n => !buyView.project || n.project === buyView.project;
-const buyMatches = n => (BUY_TABS[buyView.view] || BUY_TABS.open)[1].includes(n.status) && inProject(n)
-  && (!buyView.q || [n.t, n.cat, n.sub, n.area, n.where, n.notes, ...(n.tags || []), ...(n.specs || []).flatMap(x => x.slice(0, 2))].join(' ').toLowerCase().includes(buyView.q.toLowerCase()));
-function buyingSheet() {
-  const all = live(S.needs).filter(n => !isTask(n)), list = all.filter(buyMatches), ps = live(S.projects), count = v => all.filter(n => BUY_TABS[v][1].includes(n.status) && inProject(n)).length;
-  // ticked in the last two days: they stay at the foot of the list, crossed out, to undo a slip
-  const ticked = buyView.view === 'open' && !buyView.q ? all.filter(n => !isOpen(n) && n.status !== 'dropped' && inProject(n) && ((n.steps || {}).ordered || (n.steps || {}).received || '') >= plusDays(today(), -2)) : [];
-  const dropped = count('dropped'), search = all.length > 12 || buyView.q;
-  openSheet(`${head('Shopping list', 'out')}
-    ${buyNav('buying')}
-    <form data-form="idea" class="qadd"><input name="t" placeholder="Add an item or an idea…" maxlength="160" autocomplete="off" aria-label="Add an item or an idea"><button class="btn small primary">Add</button></form>
-    <p class="qadd-hint">It finds its category by itself. <button type="button" class="link" data-act="addNeed">With all details</button> · <button type="button" class="link" data-act="pasteList">Paste a whole list</button></p>
-    <form class="buy-filter" data-form="buyFilter">
-      <div class="segs" role="radiogroup" aria-label="Which items">${['open', 'bought', 'received'].map(k => `<label><input type="radio" name="view" value="${k}" ${k === buyView.view ? 'checked' : ''}><span>${BUY_TABS[k][0]} <b>${count(k)}</b></span></label>`).join('')}</div>
-      ${ps.length || search ? `<div class="filter-row">${ps.length ? `<select name="project" aria-label="Project"><option value="">All projects</option>${ps.map(p => `<option value="${esc(p.id)}" ${p.id === buyView.project ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}${search ? `<input name="q" type="search" placeholder="Search" value="${esc(buyView.q)}" autocomplete="off" aria-label="Search">` : ''}</div>` : ''}
-    </form>
-    ${buyView.view === 'dropped' ? '<p class="note">Dropped: not buying these. Open one to put it back on the list. <button class="link" data-act="buyTab" data-tab="open">Back to the list</button></p>' : ''}
-    ${list.length ? ckSections(list) : `<div class="ck-empty">${buyView.view === 'open' ? (all.length ? '🎉 Nothing left to buy here.' : 'Type the first thing you need above.') : 'Nothing here yet.'}</div>`}
-    ${ticked.length ? `<details class="ck-sec ck-done" open><summary>✓ Just bought<span>${ticked.length}</span></summary>${ckList(ticked, true)}</details>` : ''}
-    <div class="buy-foot">${list.length ? '<button class="link" data-act="buyListPdf">📄 This list as a PDF</button>' : ''}${dropped && buyView.view !== 'dropped' ? `<button class="link" data-act="buyTab" data-tab="dropped">Dropped (${dropped})</button>` : ''}</div>`);
-  paintThumbs();
-  comeBack(buyingSheet);
-}
-function filterBuying(f) {
-  buyView = { view: f.elements.view.value || buyView.view, project: f.elements.project ? f.elements.project.value : '', q: f.elements.q ? f.elements.q.value.trim() : '' };
-  const at = f.elements.q && f.elements.q === document.activeElement;
-  buyingSheet();
-  if (at) { const q = $('#sheet [name=q]'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
-}
-// The circle: bought (ticked), or back on the list (unticked). Once it has a price, an inspection or has moved on, the
-// circle opens it instead: what was recorded is kept.
-function tickNeed(id) {
-  const n = needOf(id);
-  if (!n) return;
-  if (!isOpen(n) && (n.order || n.status !== 'ordered')) return needDetail(id);
-  const by = myName() || S.lastBy || '', back = !isOpen(n);
-  const steps = back ? Object.fromEntries(Object.entries(n.steps || {}).filter(([k]) => k !== 'ordered')) : { ...(n.steps || {}), ordered: today() };
-  const was = back && steps.idea && !steps.tobuy ? 'idea' : 'tobuy'; // unticked: back to what it was before
-  update({ needs: S.needs.map(x => (x.id === id ? { ...x, status: back ? was : 'ordered', steps, editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', id, `${n.t}: ${back ? 'back on the list' : 'bought'}`]], by) });
-  toast(back ? 'Back on the list' : '✓ Bought — open it to add the price');
-  reopenHere();
-}
-// an idea or add-on for an item: in the item's category, for the same project, room and trip
-function saveSubIdea(f) {
-  const up = needOf(f.dataset.id), t = clean(f.elements.t.value);
-  if (!up) return closeSheet();
-  if (!t) return f.elements.t.focus();
-  newNeed({ t, cat: up.cat, sub: up.sub || '', status: 'idea', pri: up.pri || 2, where: up.where || 'Anywhere', project: up.project || '', area: up.area || '', under: up.id, ...(up.trip ? { trip: up.trip } : {}) });
-  toast('Idea added ✓');
-  needDetail(up.id);
-}
-// an idea in one line: its category is guessed from the words; the details come later
-function saveIdea(f) {
-  const t = clean(f.elements.t.value);
-  if (!t) return f.elements.t.focus();
-  const n = newNeed({ t, cat: guessCat(t), status: 'idea', pri: 2, where: 'Anywhere' });
-  toast(`Added to ${n.cat} ✓`);
-  buyingSheet();
-}
-// A list pasted at once (a checklist from WhatsApp or notes): one idea per line, each in its guessed category. Ticks,
-// bullets and numbers at the start of a line are left out; the words stay as typed, to tidy up later.
-const listLines = text => String(text || '').split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•▪◦–]\s*)?(?:\[[ xX✓]?\]\s*)?(?:\d{1,3}[.)]\s+)?/, '').replace(/\s+/g, ' ').trim()).filter(l => /[\p{L}\p{N}]/u.test(l)).map(l => l.slice(0, 160));
-function pasteListSheet(text = '') {
-  openSheet(`${head('Paste a list', 'out')}
-    <form data-form="pasteList">
-      <p class="hint">One thing per line. Each becomes an idea on the buying list, in its own category.</p>
-      <label class="fld"><span>The list</span><textarea class="plain" name="list" rows="12" maxlength="20000" placeholder="TV 55 inch\nCeiling fans\nRoofing tiles…">${esc(text)}</textarea></label>
-      <p class="note list-count"></p>
-      ${projectSelect('', true)}
-      ${tripPick('')}
-      <p class="err"></p>
-      <button class="btn out">Add them</button>
-    </form>`);
-  countPasted($('#sheet form'));
-}
-function countPasted(f) {
-  const lines = listLines(f.elements.list.value), groups = needGroups(lines.map(t => ({ t, cat: guessCat(t) })));
-  $('.list-count', f).innerHTML = lines.length ? `<b>${lines.length}</b> item${lines.length === 1 ? '' : 's'}: ${groups.map(([c, l]) => `${esc(c)} ${l.length}`).join(' · ')}` : 'Paste or type the list above.';
-}
-function savePasteList(f) {
-  const lines = listLines(f.elements.list.value), by = myName() || S.lastBy || '', at = stampSec(), project = f.elements.project ? f.elements.project.value : '', trip = f.elements.trip && tripOf(f.elements.trip.value) ? f.elements.trip.value : '';
-  if (!lines.length) return formErr(f, 'list', 'Paste the list: one thing per line.');
-  if (lines.length > 300) return formErr(f, 'list', 'That is more than 300 lines: add it in parts.');
-  const [ids, seq] = nextIds('N', lines.length, S.seq);
-  const items = lines.map((t, i) => ({ id: ids[i], t, cat: guessCat(t), status: 'idea', pri: 2, where: 'Anywhere', project, ...(trip ? { trip } : {}), steps: { idea: today() }, by, createdAt: at }));
-  update({ needs: [...S.needs, ...items], seq, log: logWith([['Added', ids[0], `Buying list: ${items.length} ideas pasted at once (${items.map(n => n.t).slice(0, 5).join(', ')}${items.length > 5 ? '…' : ''})`]], by) });
-  toast(`${items.length} added ✓`);
-  buyView = { view: 'open', project: '', q: '' };
-  buyingSheet();
-}
 function newNeed(rec) {
   const [[id], seq] = nextIds('N', 1, S.seq), by = myName() || S.lastBy || '', n = { id, ...rec, steps: { [rec.status]: today(), ...(rec.steps || {}) }, by, createdAt: stampSec() };
-  update({ needs: [...S.needs, n], seq, log: rec.priv ? S.log : logWith([['Added', id, rec.kind ? `Task: ${rec.t}${rec.whoN ? `, given to ${rec.whoN}` : ''}` : `Buying list: ${rec.t} (${rec.cat})`]], by) });
+  update({ needs: [...S.needs, n], seq, log: rec.priv ? S.log : logWith([['Added', id, `Task: ${rec.t}${rec.whoN ? `, given to ${rec.whoN}` : ''}`]], by) });
   return n;
 }
 
@@ -7396,13 +7267,14 @@ async function specPicked(row, file) {
 }
 const specChips = cat => `<div class="spec-sugg">${((catOf(cat) || BUY_CATS[BUY_CATS.length - 1])[3]).map(k => `<button type="button" class="chip-btn" data-act="addSpec" data-k="${esc(k)}">＋ ${esc(k)}</button>`).join('')}</div>`;
 const listFrom = (id, values) => `<datalist id="${id}">${[...new Set(values.filter(Boolean))].map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
-function needForm(old, preset = {}) {
+function needForm(old) {
+  if (!old) return;
   specPics = {}; // photos picked on a form left without saving are forgotten
-  const d = old || { t: '', cat: 'Other', status: 'tobuy', pri: 2, where: 'Anywhere', unit: 'pcs', cur: 'USD', specs: [], ...preset }, cats = catNames(), all = live(S.needs);
+  const d = { cat: 'Other', pri: 2, unit: 'pcs', ...old }, cats = catNames(), all = live(S.needs);
   const subs = [...((catOf(d.cat) || [])[1] || []), ...all.filter(n => n.cat === d.cat).map(n => n.sub)];
   const more = !!(d.notes || d.area || d.sub || d.link || d.target || (d.tags || []).length || d.pri !== 2 || (d.where && d.where !== 'Anywhere'));
-  openSheet(`${head(old ? 'Edit item' : 'New item', 'out', old?.id)}
-    <form data-form="need" data-id="${esc(old?.id || '')}"${old || preset.cat ? ' data-cat-set="1"' : ''}>
+  openSheet(`${head('Sizes and details', '', d.t)}
+    <form data-form="need" data-id="${esc(old.id)}" data-cat-set="1">
       ${textField('t', 'What is it?', 'e.g. Sofa, L-shape', d.t)}
       <div class="two"><label class="fld"><span>How many <em>(optional)</em></span><input name="qty" inputmode="decimal" value="${esc(d.qty ?? '')}" autocomplete="off"></label>
         <label class="fld"><span>Unit</span><input name="unit" value="${esc(d.unit)}" list="dl-unit" maxlength="20" autocomplete="off"></label></div>${listFrom('dl-unit', [...BUY_UNITS, ...all.map(n => n.unit)])}
@@ -7422,14 +7294,11 @@ function needForm(old, preset = {}) {
         <div class="fld"><span>How soon?</span><div class="chips">${Object.entries(PRI).map(([k, t]) => `<label><input type="radio" name="pri" value="${k}" ${+k === (d.pri || 2) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
         <label class="fld"><span>Sub-category</span><input name="sub" value="${esc(d.sub)}" list="dl-sub" maxlength="60" autocomplete="off" placeholder="e.g. Sofas & seating"></label>${listFrom('dl-sub', subs)}
         <label class="fld"><span>Tags <em>(words to find it by, with commas)</em></span><input name="tags" value="${esc((d.tags || []).join(', '))}" maxlength="200" autocomplete="off" placeholder="e.g. villa, gift"></label>
-        ${old ? '' : tripPick(d.trip)}
       </details>
-      ${old ? '' : `<div class="fld"><span>Is it decided?</span><div class="chips"><label><input type="radio" name="status" value="tobuy" ${d.status !== 'idea' ? 'checked' : ''}><span>🛒 To buy</span></label><label><input type="radio" name="status" value="idea" ${d.status === 'idea' ? 'checked' : ''}><span>💡 Just an idea</span></label></div></div>`}
       <p class="err"></p>
-      <button class="btn out">${old ? 'Save changes' : 'Add to the list'}</button>
+      <button class="btn out">Save changes</button>
     </form>`);
 }
-const tripPick = cur => { const js = live(S.trips).filter(j => !j.back || j.back >= today() || j.id === cur); return js.length ? `<label class="fld"><span>On a trip’s list <em>(optional)</em></span><select name="trip"><option value="">— not yet —</option>${js.map(j => `<option value="${esc(j.id)}" ${j.id === cur ? 'selected' : ''}>${esc(tripName(j))}</option>`).join('')}</select></label>` : ''; };
 // the lines as typed: each with its photo's file id, or waiting for its photo to be kept (key)
 const specsFrom = f => $$('.spec-row', f).map(r => ({ k: clean($('[name=sk]', r).value), v: clean($('[name=sv]', r).value), fid: $('[name=sf]', r).value, key: r.dataset.key }))
   .filter(x => x.k || x.v || x.fid || specPics[x.key]).map(x => ({ ...x, k: x.k || (x.v ? 'Detail' : 'Photo') }));
@@ -7449,9 +7318,9 @@ async function saveNeed(f) {
   const rec = { t: clean(v.t), cat, sub: clean(v.sub), project: v.project || '', area: clean(v.area), qty, unit: clean(v.unit), specs: specList(rows), notes: String(v.notes || '').trim().slice(0, 2000),
     link: String(v.link || '').trim(), target, cur: BUY_CURS.includes(v.tcur) ? v.tcur : 'USD', where: clean(v.where) || 'Anywhere', pri: +v.pri || 2, tags: tagsFrom(v.tags) };
   const pending = rows.filter(x => specPics[x.key]), by = myName() || S.lastBy || '';
-  let id = old && old.id;
-  if (!old) { id = newNeed({ ...rec, status: v.status === 'idea' ? 'idea' : 'tobuy', ...(tripOf(v.trip) ? { trip: v.trip } : {}) }).id; toast('Added to the list ✓'); }
-  else {
+  if (!old) return closeSheet();
+  const id = old.id;
+  {
     const changes = changedOf(old, rec, NEED_LABELS);
     if (!changes.length && !pending.length) { closeSheet(); return toast('Nothing changed'); }
     if (changes.length) update({ needs: S.needs.map(n => (n.id === old.id ? { ...n, ...rec, editedAt: stampSec(), editedBy: by } : n)), log: logWith([['Edited', old.id, `${rec.t}: ${changes.join(', ')} changed`]], by) });
@@ -7477,98 +7346,23 @@ const photoStrip = id => { const ps = filesFor(id).filter(f => isPic(f) && !f.re
 // each photo read once per opening of the app (ponytail: kept until the app closes; a size limit if lists grow very long)
 const thumbUrls = new Map();
 function paintThumbs() {
-  $$('#sheet img[data-thumb]').forEach(img => {
+  $$('#sheet img[data-thumb], .tk-page img[data-thumb]').forEach(img => {
     const id = img.dataset.thumb; img.removeAttribute('data-thumb');
     if (!thumbUrls.has(id)) thumbUrls.set(id, fileBlob(id).then(b => URL.createObjectURL(b)));
     thumbUrls.get(id).then(u => { img.src = u; }).catch(() => { thumbUrls.delete(id); img.alt = `Not on this ${thisDevice()} yet`; });
   });
 }
 const facts = rows => { const said = rows.filter(r => r[1]); return said.length ? `<dl class="facts">${said.map(([a, b, cls]) => `<div><dt>${a}</dt><dd${cls ? ` class="${cls}"` : ''}>${esc(b)}</dd></div>`).join('')}</dl>` : ''; }; // nb: a figure, kept on one line
-// where an item stands: to buy → bought → checked → on the way → received
-const STEPS = [['tobuy', 'To buy'], ['ordered', 'Bought'], ['inspected', 'Checked'], ['shipped', 'On the way'], ['received', 'Received']];
 const dayMonth = d => fmtDate(d).replace(/ \d{4}$/, '');
-function stepper(n) {
-  const at = STEPS.findIndex(([s]) => s === n.status);
-  return `<ol class="stepper" aria-label="Where it stands">${STEPS.map(([s, t], i) => `<li class="${i <= at ? 'on' : ''}${i === at ? ' now' : ''}"${i === at ? ' aria-current="step"' : ''}><span aria-hidden="true"></span>${t}${n.steps && n.steps[s] ? `<small>${esc(dayMonth(n.steps[s]))}</small>` : ''}</li>`).join('')}</ol>`;
-}
-// the one thing to do next, big; the rarer ones as links under it
-function nextStep(n) {
-  const b = (act, label, cls, to = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${esc(n.id)}"${to ? ` data-to="${to}"` : ''}>${label}</button>`;
-  const l = (act, label, to = '') => `<button class="link" data-act="${act}" data-id="${esc(n.id)}"${to ? ` data-to="${to}"` : ''}>${label}</button>`;
-  const o = n.order, sup = o && supOf(o.sup);
-  return {
-    idea: `<div class="two">${b('needStep', '🛒 Decided: buy it', 'ghost', 'tobuy')}${b('tickNeed', '✓ Bought', 'in')}</div>`,
-    tobuy: `${b('tickNeed', '✓ Bought', 'in')}<p class="center">${l('orderNeed', 'Bought, with the price and supplier…')}</p>`,
-    ordered: `${o ? b('needStep', '✅ Received', 'in', 'received') : b('orderNeed', 'Add the price and supplier', 'in')}<p class="center">${o ? '' : `${l('needStep', 'Received', 'received')} · `}${sup ? `${l('inspect', '🔍 Inspect it').replace(`data-id="${esc(n.id)}"`, `data-id="${esc(o.sup)}"`)} · ` : ''}${l('shipNeed', 'On the way')}</p>`,
-    inspected: `${b('needStep', '✅ Received', 'in', 'received')}<p class="center">${l('shipNeed', 'Loaded / on the way')}</p>`,
-    shipped: b('needStep', '✅ Received', 'in', 'received'),
-    received: '', dropped: b('needStep', '↩️ Put it back on the list', 'ghost', 'tobuy'),
-  }[n.status];
-}
-// the photos: the first one big, the others small beside
-function hero(id) {
-  const ps = filesFor(id).filter(f => isPic(f) && !f.removed && !f.replaced);
-  return ps.length ? `<div class="hero"><button type="button" data-act="showFile" data-id="${esc(ps[0].id)}" aria-label="Open the photo"><img alt="" data-thumb="${esc(ps[0].id)}"></button></div>${ps.length > 1 ? `<div class="thumbs">${ps.slice(1).map(f => `<button type="button" data-act="showFile" data-id="${esc(f.id)}" aria-label="Open the photo"><img alt="" data-thumb="${esc(f.id)}"></button>`).join('')}</div>` : ''}` : '';
-}
-function needDetail(id, full = false) {
-  const n = needOf(id);
-  if (!n) return false;
-  if (isTask(n) && !full) return taskDetail(id);
-  const o = n.order, sup = o && supOf(o.sup), t = tripOf(n.trip || (o && o.trip)), pays = live(S.expenses).filter(e => e.need === id).sort(byAt), kids = kidsOf(id), up = n.under && needOf(n.under);
-  const info = [['How many', qtyText(n)], ['Project', n.project && projName(n.project)], ['Room / area', n.area], ['Where to buy', n.where !== 'Anywhere' && n.where], ['Target price', n.target && `${cost(n.target, n.cur || 'USD')} each`], ['Trip', t && tripName(t)], ['How soon', n.pri !== 2 && PRI[n.pri]], ['Tags', (n.tags || []).join(', ')]].filter(r => r[1]);
-  openSheet(`${head(n.t, 'out', `${n.cat}${n.sub ? ` › ${n.sub}` : ''}`)}
-    ${hero(id)}
-    ${up ? `<button class="crumb" data-act="openNeed" data-id="${esc(up.id)}">↳ An idea for: ${esc(up.t)}</button>` : ''}
-    ${n.status === 'dropped' ? '<p class="note">Dropped: not buying it.</p>' : `${n.status === 'idea' ? '<p class="note">💡 Just an idea for now.</p>' : ''}${stepper(n)}`}
-    <div class="next">${nextStep(n)}${isTask(n) ? `<p class="center"><button class="link" data-act="openNeed" data-id="${esc(id)}">Back to the task</button></p>` : isOpen(n) ? `<p class="center"><button class="link" data-act="editTask" data-id="${esc(id)}">Make it a task and give it to someone</button></p>` : ''}</div>
-    ${info.length ? `<section class="dcard">${facts(info)}</section>` : ''}
-    <section class="dcard"><h3>Details <button class="link" data-act="editNeed" data-id="${esc(id)}">Edit</button></h3>
-      ${n.specs && n.specs.length ? `<dl class="facts">${n.specs.map(([k, v, fid]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}${fid ? `<button type="button" class="spec-thumb" data-act="showFile" data-id="${esc(fid)}" aria-label="Open the photo of ${esc(k)}"><img alt="" data-thumb="${esc(fid)}"></button>` : ''}</dd></div>`).join('')}</dl>` : '<p class="muted">Colour, sizes, material… tap Edit to add them, with a photo of each if you like. Each becomes a line to check when it arrives.</p>'}
-      ${n.notes ? `<p class="pre">${esc(n.notes)}</p>` : ''}
-      ${n.link ? `<a class="link" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">🔗 Open the link</a>` : ''}</section>
-    ${o ? `<section class="dcard"><h3>Bought from ${esc(sup ? sup.name : 'a supplier')}</h3><p><b>${esc(plain(o.qty))} × ${esc(cost(o.price, o.cur))} = ${esc(cost(needTotal(n), o.cur))}</b>${o.cur !== 'USD' && o.rate ? ` ≈ ${esc(money(inUsd(needTotal(n), o), 'USD'))}` : ''} · ${esc(fmtDate(o.date))}</p>
-      <p class="muted">${orderShares(o, n.project).map(sh => `${esc(sh.p ? projName(sh.p) : EXTRA)}: ${esc(plain(sh.q))} = ${esc(cost(sh.cost, o.cur))}`).join(' · ')}</p>${o.note ? `<p class="muted">${esc(o.note)}</p>` : ''}
-      ${n.insp ? `<p>🔍 Checked ${esc(fmtDate(n.insp.date))}${n.insp.by ? ` by ${esc(n.insp.by)}` : ''}: <b>${INSP_TEXT[n.insp.result] || ''}</b>${n.insp.note ? ` — ${esc(n.insp.note)}` : ''}</p>` : ''}${n.ship ? `<p class="muted">🚢 ${esc(n.ship)}</p>` : ''}</section>` : ''}
-    <section class="dcard"><h3>Ideas for it ${kids.length ? `<span class="count">${kids.length}</span>` : ''}</h3>
-      ${kids.length ? ckList(kids) : ''}
-      <form data-form="subIdea" data-id="${esc(id)}" class="qadd small"><input name="t" placeholder="Add an idea or add-on for it…" maxlength="160" autocomplete="off" aria-label="An idea or add-on for this item"><button class="btn small ghost">Add</button></form></section>
-    <section class="dcard"><h3>Quotes ${(n.quotes || []).length ? `<span class="count">${n.quotes.length}</span>` : ''} <button class="link" data-act="addQuote" data-id="${esc(id)}">＋ Add</button></h3>
-      ${(n.quotes || []).length ? `<div class="card list inset">${n.quotes.slice().sort((a, b) => a.price - b.price).map(q => quoteRow(n, q)).join('')}</div>` : '<p class="muted">Each supplier’s price, to compare before buying.</p>'}</section>
-    ${pays.length ? `<section class="dcard"><h3>Paid for it</h3><div class="card list inset">${pays.map(x => itemRow(x, 'E', true)).join('')}</div></section>` : ''}
-    ${filesList(filesFor(id).filter(f => !isPic(f)), 'Files')}
-    <div class="two" style="margin-top:16px">${attachButton(id, '📷 Add a photo', 'attachment', 'image/*')}<button class="btn ghost" data-act="editNeed" data-id="${esc(id)}">✏️ Edit</button></div>
-    <details class="more-actions"><summary>More</summary><div class="two">${attachButton(id, '📎 Add a PDF', 'attachment', 'application/pdf')}<button class="btn ghost" data-act="copyNeed" data-id="${esc(id)}">⧉ Copy as new</button>
-      ${n.status === 'dropped' ? '' : `<button class="btn ghost" data-act="needStep" data-id="${esc(id)}" data-to="dropped">✖ Not buying it</button>`}<button class="btn danger" data-act="delNeed" data-id="${esc(id)}">🗑 Delete 🔒</button></div></details>`);
-  paintThumbs();
-  comeBack(() => needDetail(id));
-}
 const EXTRA = 'Extra / no project'; // bought beyond what the projects need, or for no project
-const quoteRow = (n, q) => { const u = supOf(q.sup); return `<div class="sugg"><div><b>${esc(cost(q.price, q.cur))}</b> · ${esc(u ? u.name : 'A deleted supplier')}<br><span class="muted">${esc([q.moq && `minimum ${q.moq}`, q.lead && `ready in ${q.lead}`, q.at && fmtDate(q.at), q.till && (q.till < today() ? `ended ${fmtDate(q.till)}` : `holds until ${fmtDate(q.till)}`), q.note].filter(Boolean).join(' · '))}</span></div>
-  <div class="two">${!n.order && ['idea', 'tobuy', 'ordered'].includes(n.status) && u ? `<button class="btn small out" data-act="orderNeed" data-id="${esc(n.id)}" data-q="${esc(q.id)}">${isTask(n) ? '✓ Choose this one' : `🧾 ${n.status === 'ordered' ? 'Bought from them' : 'Order from them'}`}</button>` : ''}<button class="btn small ghost" data-act="delQuote" data-id="${esc(n.id)}" data-q="${esc(q.id)}">Remove</button></div></div>`; };
-function needStep(id, to) {
-  const n = needOf(id);
-  if (!n || !BUY_STATES.includes(to)) return;
-  const by = myName() || S.lastBy || '', back = to === 'tobuy' && n.status === 'dropped';
-  update({ needs: S.needs.map(x => (x.id === id ? { ...x, status: back && n.order ? 'ordered' : to, steps: { ...(x.steps || {}), [to]: today() }, editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', id, `${n.t}: ${BUY_STATE[n.status][1]} → ${BUY_STATE[to][1]}`]], by) });
-  if (isTask(n) && to === 'tobuy' && taskNow(n).said === 'done') sayOn(n, { text: 'Opened again.', said: 'back' });
-  toast(isTask(n) && to === 'received' ? 'Done ✓' : `${BUY_STATE[to][1]} ✓`);
-  needDetail(id);
-}
 async function deleteNeed(id) {
   const n = needOf(id);
   if (!n || !await unlock('Enter the password to delete this item.')) return;
-  const by = await confirmBy(`Delete "${n.t}" from the buying list?${live(S.expenses).some(e => e.need === id) ? '\n\nWhat was paid for it stays in the accounts.' : ''}`);
+  const by = await confirmBy(`Delete "${n.t}" ?${live(S.expenses).some(e => e.need === id) ? '\n\nWhat was paid for it stays in the accounts.' : ''}`);
   if (!by) return;
-  update({ needs: S.needs.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `${isTask(n) ? 'Task' : 'Buying list'}: ${n.t}`]], by) });
-  toast('Deleted ✓'); closeAll(); if (isTask(n)) tasksSheet(); else buyingSheet();
+  update({ needs: S.needs.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Task: ${n.t}`]], by) });
+  toast('Deleted ✓'); goTasks();
 }
-// another one like it (a second sofa in another colour): every detail copied, no quotes, order or photos
-function copyNeed(id) {
-  const n = needOf(id);
-  if (n) needForm(null, { t: n.t, cat: n.cat, sub: n.sub, project: n.project, area: n.area, qty: n.qty, unit: n.unit, specs: n.specs, notes: n.notes, link: n.link, target: n.target, cur: n.cur, where: n.where, pri: n.pri, tags: n.tags, status: 'tobuy', trip: n.trip });
-}
-
-/* ---------- quotes: what each supplier asks ---------- */
 const supPick = (cur, label = 'Supplier') => { const us = live(S.suppliers).sort((a, b) => a.name.localeCompare(b.name)); return `<label class="fld"><span>${label}</span><select name="sup">${us.map(u => `<option value="${esc(u.id)}" ${u.id === cur ? 'selected' : ''}>${esc(u.name)}${u.city ? ` — ${esc(u.city)}` : ''}</option>`).join('')}<option value="__new" ${us.length ? '' : 'selected'}>＋ New supplier…</option></select></label>
   <div class="newsup" ${us.length ? 'hidden' : ''}>${textField('supName', 'Supplier or factory name', 'e.g. Factory One, Foshan', '', false)}<label class="fld"><span>Their phone / WhatsApp <em>(optional)</em></span><input name="supPhone" type="tel" maxlength="30" autocomplete="off"></label></div>`; };
 // the supplier chosen, or a new one made from its name
@@ -7605,8 +7399,8 @@ async function saveQuote(f) {
   if (file) { try { paper = await prepareFile(file); } catch (e) { return formErr(f, 'paper', e.message); } }
   const sup = supFrom(f);
   if (!sup) return formErr(f, f.elements.sup.value === '__new' ? 'supName' : 'sup', 'Which supplier?');
-  const by = myName() || S.lastBy || '', trip = currentTrip();
-  const q = { id: newQid(), sup, price, cur: BUY_CURS.includes(v.pcur) ? v.pcur : 'USD', moq: clean(v.moq), lead: clean(v.lead), note: clean(v.note), at: today(), ...(DATE_RE.test(v.till) ? { till: v.till } : {}), ...(trip ? { trip: trip.id } : {}) };
+  const by = myName() || S.lastBy || '';
+  const q = { id: newQid(), sup, price, cur: BUY_CURS.includes(v.pcur) ? v.pcur : 'USD', moq: clean(v.moq), lead: clean(v.lead), note: clean(v.note), at: today(), ...(DATE_RE.test(v.till) ? { till: v.till } : {}) };
   update({ needs: S.needs.map(x => (x.id === n.id ? { ...x, quotes: [...(x.quotes || []), q], editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', n.id, `${n.t}: quote ${cost(price, q.cur)} from ${supOf(sup).name}`]], by) });
   if (paper) { try { await keepFile({ for: n.id, type: 'attachment', paper: 'quote', name: paper.name, mime: paper.mime, note: supOf(sup).name }, paper.data); } catch (e) { await say(`The quote is saved, but its paper could not be kept: ${e.message}`); } }
   toast('Quote saved ✓');
@@ -7619,30 +7413,26 @@ async function deleteQuote(id, qid) {
   update({ needs: S.needs.map(x => (x.id === id ? { ...x, quotes: x.quotes.filter(y => y.id !== qid), editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', id, `${n.t}: quote ${cost(q.price, q.cur)} removed`]], by) });
   needDetail(id);
 }
-// the trip someone is on today, to file quotes and orders under (one with no return day counts for 30 days)
-const currentTrip = () => live(S.trips).filter(j => j.out <= today() && (j.back || plusDays(j.out, 30)) >= today()).sort((a, b) => b.out.localeCompare(a.out))[0];
-
 /* ---------- ordering: from one supplier, at a price; the payment offered filled in ---------- */
 function orderForm(id, qid) {
   const n = needOf(id);
   if (!n) return;
-  const q = (n.quotes || []).find(x => x.id === qid) || bestQuote(n), trip = tripOf(n.trip) || currentTrip();
-  openSheet(`${head('Ordered / bought', 'out', n.t)}
+  const q = (n.quotes || []).find(x => x.id === qid) || n.order || bestQuote(n); // a change starts from what was decided
+  openSheet(`${head('The factory chosen', '', n.t)}
     <form data-form="order" data-id="${esc(id)}" data-need="${esc(n.project ? n.qty ?? '' : '')}" data-cur="${esc(q ? q.cur : n.cur || 'USD')}">
       ${supPick(q ? q.sup : '', 'From')}
       <div class="fld"><span>Price per ${esc(n.unit || 'unit')}</span><div class="price-in"><input name="price" inputmode="decimal" value="${esc(q ? q.price : n.target ?? '')}" required autocomplete="off">${curSelect(q ? q.cur : n.cur || 'USD')}</div></div>
       <label class="fld rate-f" ${(q ? q.cur : n.cur || 'USD') === 'USD' ? 'hidden' : ''}><span>1 US dollar = how many <b class="rate-cur">${esc(q ? q.cur : n.cur || 'USD')}</b>? <em>(budgets are kept in dollars)</em></span><input name="orate" inputmode="decimal" value="${esc(lastRate(q ? q.cur : n.cur || 'USD'))}" autocomplete="off"></label>
-      <label class="fld"><span>How many bought</span><input name="qty" inputmode="decimal" value="${esc(n.qty ?? (isTask(n) ? 1 : ''))}" required autocomplete="off"></label>
-      ${n.qty ? `<p class="muted">Fewer than ${esc(qtyText(n))}? The rest stays on the list to buy later. More? The extra is counted apart below.</p>` : ''}
+      <label class="fld"><span>How many bought</span><input name="qty" inputmode="decimal" value="${esc(n.qty ?? 1)}" required autocomplete="off"></label>
+      ${n.qty ? `<p class="muted">Fewer than ${esc(qtyText(n))}? The rest stays as a task of its own. More? The extra is counted apart below.</p>` : ''}
       ${live(S.projects).length ? `<div class="fld"><span>Who is it for? <em>(what is left over is extra: stock, or another use later)</em></span>
         <div class="allocs">${allocRow(n.project, n.project ? n.qty ?? '' : '', true)}</div><button type="button" class="btn small ghost" data-act="addAlloc">＋ Another project</button></div>` : ''}
       <p class="note order-sum"></p>
-      <label class="fld"><span>Ordered on</span><input type="date" name="date" value="${today()}" max="${today()}" required></label>
+      <label class="fld"><span>Decided on</span><input type="date" name="date" value="${esc(n.order ? n.order.date : today())}" max="${today()}" required></label>
       <label class="fld"><span>Delivery expected <em>(optional)</em></span><input type="date" name="eta" value="${esc(n.eta || '')}"></label>
-      ${tripPick(trip ? trip.id : '')}
       ${textField('note', 'Note', 'e.g. 30% deposit paid, balance before loading', '', false)}
       <label class="fld check"><input type="checkbox" name="pay" checked> 💵 Also add what was paid now as a payment (Accounts)</label>
-      <div class="payf"><input type="hidden" name="cur" value="USD">${amountField('', 'USD', 'paid', 'Paid now, in US dollars', false)}${accountChips('Cash', 'Paid from')}<p class="muted">Leave it empty if nothing was paid yet. Paid later or in another currency? Add it in Accounts, then on the trip tap 🔗 Link payments and choose this item, so it is not counted twice.</p></div>
+      <div class="payf"><input type="hidden" name="cur" value="USD">${amountField('', 'USD', 'paid', 'Paid now, in US dollars', false)}${accountChips('Cash', 'Paid from')}<p class="muted">Leave it empty if nothing was paid yet. Is it in Accounts already? Leave it empty, then link that payment on the task.</p></div>
       <p class="err"></p>
       <button class="btn out">Save the order</button>
     </form>`);
@@ -7694,8 +7484,8 @@ function saveOrder(f) {
   if (alloc.reduce((t, a) => t + a.q, 0) > qty + 1e-9) return formErr(f, null, `More shared out than the ${plain(qty)} bought.`);
   const sup = supFrom(f);
   if (!sup) return formErr(f, f.elements.sup.value === '__new' ? 'supName' : 'sup', 'Who was it ordered from?');
-  const by = myName() || S.lastBy || '', trip = tripOf(v.trip) ? v.trip : '', at = stampSec(), cur = BUY_CURS.includes(v.pcur) ? v.pcur : 'USD';
-  const order = { sup, price, cur, qty, date: v.date, note: clean(v.note), ...(trip ? { trip } : {}), ...(rate ? { rate } : {}), ...(alloc.length ? { alloc } : {}) };
+  const by = myName() || S.lastBy || '', at = stampSec(), cur = BUY_CURS.includes(v.pcur) ? v.pcur : 'USD';
+  const order = { sup, price, cur, qty, date: v.date, note: clean(v.note), ...(rate ? { rate } : {}), ...(alloc.length ? { alloc } : {}) };
   let ids = S.seq, rest = null, pay = null;
   if (n.qty && qty < n.qty) { // part of it: the rest stays to buy, with every detail
     const [[rid], s1] = nextIds('N', 1, ids); ids = s1;
@@ -7705,10 +7495,10 @@ function saveOrder(f) {
   if (paid) {
     const [[eid], s2] = nextIds('E', 1, ids); ids = s2;
     pay = { id: eid, cur: 'USD', amount: paid, paidTo: supOf(sup).name, reason: `${n.t} — ${plain(qty)} ${n.unit || ''}`.trim(), location: '', project: n.project || '', mode: v.mode === 'Bank' ? 'Bank' : 'Cash',
-      at: `${v.date}T${stamp().slice(11, 16)}`, manualDate: v.date !== today(), need: n.id, ...(trip ? { trip } : {}), by, createdAt: at, batch: null };
+      at: `${v.date}T${stamp().slice(11, 16)}`, manualDate: v.date !== today(), need: n.id, by, createdAt: at, batch: null };
   }
-  const lines = [['Edited', n.id, `${n.t}: ordered ${plain(qty)} × ${cost(price, cur)} from ${supOf(sup).name}`], ...(rest ? [['Added', rest.id, `Buying list: the rest of ${n.t} (${plain(rest.qty)})`]] : []), ...(pay ? [['Added', pay.id, describe('E', pay)]] : [])];
-  update({ needs: [...S.needs.map(x => (x.id === n.id ? { ...x, status: 'ordered', qty, order, ...(DATE_RE.test(v.eta) ? { eta: v.eta } : {}), ...(trip ? { trip } : {}), steps: { ...(x.steps || {}), ordered: v.date }, editedAt: at, editedBy: by } : x)), ...(rest ? [rest] : [])],
+  const lines = [['Edited', n.id, `${n.t}: ordered ${plain(qty)} × ${cost(price, cur)} from ${supOf(sup).name}`], ...(rest ? [['Added', rest.id, `Task: the rest of ${n.t} (${plain(rest.qty)})`]] : []), ...(pay ? [['Added', pay.id, describe('E', pay)]] : [])];
+  update({ needs: [...S.needs.map(x => (x.id === n.id ? { ...x, status: ['inspected', 'shipped'].includes(x.status) ? x.status : 'ordered', qty, order, ...(DATE_RE.test(v.eta) ? { eta: v.eta } : {}), steps: { ...(x.steps || {}), ordered: v.date }, editedAt: at, editedBy: by } : x)), ...(rest ? [rest] : [])],
     ...(pay ? { expenses: [...S.expenses, pay] } : {}), seq: ids, log: logWith(lines, by), lastBy: by });
   toast(pay ? 'Order saved ✓ — and the payment' : 'Order saved ✓');
   needDetail(n.id);
@@ -7734,13 +7524,6 @@ function saveShip(f) {
   toast('On the way ✓');
   needDetail(n.id);
 }
-// on a payment's page: the item it paid for and its trip
-function buyLinks(r) {
-  if (!can('settings')) return '';
-  const n = r.need && needOf(r.need), t = r.trip && tripOf(r.trip);
-  return `${n ? `<button class="btn ghost" data-act="openNeed" data-id="${esc(n.id)}" style="margin-bottom:10px">🛒 For: ${esc(n.t)}</button>` : ''}${t ? `<button class="btn ghost" data-act="openTrip" data-id="${esc(t.id)}" style="margin-bottom:10px">✈️ Trip: ${esc(tripName(t))}</button>` : ''}`;
-}
-
 /* ---------- budgets: what each project may spend on buying, and what its orders cost so far ---------- */
 // In dollars (an order in yuan counts at the rate typed on it). Extra — bought beyond what a project needed — is its own
 // line, so a project's cost is only what is for it (owner, 17 Oct 2026: "10 toilets for the project, 15 bought").
@@ -7748,7 +7531,6 @@ const usdText = t => [t.usd ? money(t.usd, 'USD') : '', ...Object.entries(t.unra
 function budgetsSheet() {
   const by = spendByProject(live(S.needs)), ps = live(S.projects), extra = by[''];
   openSheet(`${head('Budgets & spending', 'out')}
-    ${buyNav('budgets')}
     <p class="hint">What each project may spend on buying, in dollars, and what its orders come to. Bought beyond what a project needed counts as <b>extra</b>.</p>
     <form data-form="budgets">
       ${ps.length ? ps.map(p => { const t = by[p.id] || { usd: 0, unrated: {}, items: 0 }, left = p.buyBudget ? Math.round((p.buyBudget - t.usd) * 100) / 100 : null;
@@ -7778,16 +7560,17 @@ async function saveBudgets(f) {
   budgetsSheet();
 }
 
-/* ---------- tasks (owner, 27 Dec 2026): what has to be done, who does it, what happened — with its quote and its bank slip ---------- */
-// A task is an item of the buying list (kind N) that was given a kind: 'buy' (a plant, a machine) or 'work' (anything else). It has a
-// place (project → division), the person it is given to (who, a login), the next step and its day. What happened is said in reports
-// (kind H, src/sync.js), which nobody changes afterwards: the diary is the quotes, the order, the payments and the reports in one line
-// of time. The price paid is never typed here: it is the payments in Accounts that name the task (need). The sheet (script v30)
-// gives a person their own tasks without the prices, and tells their phone. Things with no kind stay on the shopping list (buying.js).
+/* ---------- tasks (owner, 27 Dec 2026): what has to be done, ticked off; who does it, what happened ---------- */
+// A page, not a pop-up: the list to tick off, and one task beside it (a wide screen) or in its place (a phone, an iPad held
+// upright), drawn by taskpage.js. A task is a record of kind N: 'work', or something to buy (its kind, and what an item of the old
+// shopping list with no kind is). It has a place (project → division), the person it is given to (who, a login), the next step and
+// its day. What happened is said in reports (kind H), which nobody changes afterwards. The price paid is never typed here: it is
+// the payments in Accounts that name the task (need, tasklink.js). The sheet (script v30) gives a person their own tasks without
+// the prices, and tells their phone.
 const TASKS_SCRIPT = 30, TASK_CLOSED = ['received', 'dropped'];
-const isTask = n => !!(n && n.kind), taskOpen = n => !TASK_CLOSED.includes(n.status);
-const tasks = () => live(S.needs).filter(isTask);
-const taskAdmin = () => can('settings');
+const isBuy = n => n.kind !== 'work', taskOpen = n => !TASK_CLOSED.includes(n.status);
+const tasks = () => live(S.needs);
+const taskAdmin = () => can('settings'), seesTasks = () => taskAdmin() || tasks().length > 0;
 const givenToMe = n => (n.who || '') === myUid();
 const taskPlace = n => (n.project && S.projects.some(p => p.id === n.project) ? projName(n.project) : n.pn || '');
 const PAPER_NAME = { quote: 'Factory quote', slip: 'Payment slip' };
@@ -7814,8 +7597,8 @@ function taskState(n) {
   return left === null ? { rank: 50, label: '' } : { rank: 3 + Math.min(left, 40), label: left === 1 ? 'Tomorrow' : dayMonth(now.due) };
 }
 const byPressing = (a, b) => taskState(a).rank - taskState(b).rank || (taskNow(a).due || '9').localeCompare(taskNow(b).due || '9') || a.t.localeCompare(b.t);
-// what I have to do: given to me and still open, and what I gave that waits for my look or my help
-const needsMe = n => taskOpen(n) && (givenToMe(n) ? taskNow(n).said !== 'done' || taskAdmin() : taskAdmin() && n.uid === myUid() && ['done', 'stuck'].includes(taskNow(n).said));
+// what I have to do: given to me (or to nobody yet) and still open, and what I gave that waits for my look or my help
+const needsMe = n => taskOpen(n) && (givenToMe(n) || (!n.who && taskAdmin()) ? taskNow(n).said !== 'done' || taskAdmin() : taskAdmin() && n.uid === myUid() && ['done', 'stuck'].includes(taskNow(n).said));
 
 /* ---------- its papers and its money (admins) ---------- */
 const taskPays = id => live(S.expenses).filter(e => e.need === id).sort(byAt);
@@ -7823,161 +7606,138 @@ const isKept = f => !f.removed && !f.replaced && !f.cancelled;
 // the bank slips: put on the task itself, or attached to its payments in Accounts
 const taskPapers = (n, what) => [...filesFor(n.id).filter(f => f.paper === what), ...(what === 'slip' && !n.stub ? taskPays(n.id).flatMap(e => filesFor(e.id).filter(f => ['receipt', 'attachment', 'photo'].includes(f.type))) : [])].filter(isKept);
 function taskMissing(n) {
-  if (n.stub || n.kind !== 'buy' || n.status === 'dropped') return [];
+  if (n.stub || !isBuy(n) || n.status === 'dropped') return [];
   return [((n.quotes || []).length || n.order) && !taskPapers(n, 'quote').length && 'quote', taskPays(n.id).length && !taskPapers(n, 'slip').length && 'slip'].filter(Boolean);
 }
 function taskMoney(n) {
   const o = n.order, total = o ? inUsd(needTotal(n), o) : null, pays = taskPays(n.id), paid = usdAbout(pays, rateNow());
   return { total, paid, left: total === null || paid === null ? null : Math.round((total - paid) * 100) / 100, pays };
 }
+// a purchase, step by step: each one ticks itself off by what is written on the task. What was paid is left out for whoever may not see it
+function buySteps(n) {
+  const got = n.status === 'received', gone = got || n.status === 'shipped', chosen = gone || !!n.order || ['ordered', 'inspected'].includes(n.status), m = n.stub ? null : taskMoney(n);
+  return [{ k: 'quotes', t: 'Get the quotes', done: chosen || (n.quotes || []).length > 0 }, { k: 'choose', t: 'Choose the factory', done: chosen },
+    m && { k: 'pay', t: m.pays.length && m.left > 0 ? 'Pay the rest' : 'Pay', done: m.pays.length > 0 && m.left !== null && m.left <= 0 },
+    { k: 'ship', t: gone ? 'On the way' : 'Wait for it to be sent', done: gone }, { k: 'got', t: got ? 'Received' : 'Receive it', done: got }].filter(Boolean);
+}
+const stepNow = (n, l = buySteps(n)) => (taskOpen(n) ? l.find(s => !s.done) : undefined);
+
+/* ---------- the page ---------- */
+let taskView = { view: 'me', project: '', q: '', id: '', y: 0 };
+const taskWide = () => isDesk() && !isRail(); // room for the list and a task side by side
+const TASK_TABS = { me: ['To do', needsMe], all: ['Everyone', () => true] };
+function goTasks() {
+  const y = render.tab === 'tasks' && taskView.id ? taskView.y : 0; // back from a task: the list where it was
+  closeAll(); tab = 'tasks'; taskView = { ...taskView, id: '', y: 0 };
+  render(); scrollTo(0, y);
+}
+function goTask(id) {
+  if (!needOf(id)) return false;
+  const here = render.tab === 'tasks', same = here && taskView.id === id;
+  if (here && !taskView.id) taskView.y = scrollY;
+  closeAll(); tab = 'tasks'; taskView = { ...taskView, id };
+  render();
+  if (!same && !taskWide()) scrollTo(0, 0);
+}
+const needDetail = goTask;
+function viewTasks() {
+  const wide = taskWide(), list = tasksShown(), open = list.filter(taskOpen);
+  if (taskView.id && !needOf(taskView.id)) taskView = { ...taskView, id: '' }; // deleted, or given to somebody else meanwhile
+  const n = needOf(taskView.id) || (wide && (open[0] || list[0]));
+  if (n && !wide) return `<div class="tk-page">${isDesk() ? `<button class="chip tk-back" data-act="tasks">‹ All tasks</button>` : ''}${taskPage(n)}</div>`;
+  return `<div class="tk-page ${wide ? 'wide' : ''}"><div class="tk-side">${taskList(list, wide && n ? n.id : '')}</div>${wide && n ? `<div class="tk-pane" tabindex="-1" aria-label="The task">${taskPage(n)}</div>` : ''}</div>`;
+}
+// Drawn again after a sync or a tick: what was typed and not sent yet, the folds that were open and the task's own scroll stay.
+// What is typed about a task waits for it, also when another page is opened meanwhile.
+const taskDrafts = new Map();
+let taskKept = {};
+function keepTasks() {
+  const p = $('#main .tk-page'), f = p && $('form[data-form=report]', p), pane = p && $('.tk-pane', p);
+  if (!p) return;
+  if (f) { const v = Object.fromEntries(new FormData(f)); if (v.text.trim() || v.next.trim() || v.due) taskDrafts.set(f.dataset.id, v); else taskDrafts.delete(f.dataset.id); }
+  taskKept = { quick: ($('form[data-form=taskQuick] [name=t]', p) || {}).value || '', open: $$('details[data-k][open]', p).map(d => d.dataset.k), id: pane ? $('.tk-one', p).dataset.id : '', top: pane ? pane.scrollTop : 0 };
+}
+function tasksDrawn() {
+  const p = $('#main .tk-page'), f = $('form[data-form=report]', p), v = f && taskDrafts.get(f.dataset.id), q = $('form[data-form=taskQuick] [name=t]', p), pane = $('.tk-pane', p);
+  if (v) { ['text', 'next', 'due'].forEach(k => { f.elements[k].value = v[k]; }); const r = $$('[name=said]', f).find(x => x.value === v.said); if (r) r.checked = true; if (v.next || v.due) $('details', f).open = true; }
+  if (q && taskKept.quick) q.value = taskKept.quick;
+  $$('details[data-k]', p).forEach(d => { if ((taskKept.open || []).includes(d.dataset.k)) d.open = true; });
+  if (pane && taskKept.id === $('.tk-one', p).dataset.id) pane.scrollTop = taskKept.top;
+  taskKept = {};
+  paintThumbs();
+}
 
 /* ---------- the list ---------- */
-let taskView = { view: 'me', project: '', q: '' };
-const TASK_TABS = { me: ['To do', needsMe], all: ['Everyone', taskOpen], done: ['Done', n => !taskOpen(n)] };
-function taskRow(n, grouped) {
-  const st = taskState(n), now = taskNow(n), miss = taskAdmin() && taskOpen(n) ? taskMissing(n) : [], who = givenToMe(n) ? '' : n.whoN;
-  const line = now.next && taskOpen(n) ? now.next : now.last ? now.last.text : n.notes || '';
-  return `<button class="row tk ${st.hot ? 'hot' : ''}" data-act="openNeed" data-id="${esc(n.id)}"><span class="ntile ${st.hot ? 'hot' : taskOpen(n) ? '' : 'in'}">${ico(!taskOpen(n) ? 'tick' : n.kind === 'buy' ? 'cart' : 'list')}</span>
-    <span class="main" data-raw><span class="t"><span class="tt">${esc(n.t)}</span></span>${line ? `<span class="s">${esc(line)}</span>` : ''}
-    <small>${st.label ? `<i class="tag ${st.hot ? 'warn' : ''}">${esc(st.label)}</i>` : ''}${miss.length ? `<i class="tag warn">${miss.map(m => PAPER_NAME[m]).join(' and ')} to add</i>` : ''}<span>${esc((grouped ? [who || 'Me'] : [taskPlace(n), n.div, who]).filter(Boolean).join(' · '))}</span></small></span></button>`;
+function tasksShown() {
+  if (!taskAdmin()) return tasks().sort(byPressing);
+  const q = taskView.q.toLowerCase(), mine = n => needsMe(n) || (!taskOpen(n) && (givenToMe(n) || !n.who));
+  return tasks().filter(n => (taskView.view === 'all' || mine(n)) && (!taskView.project || n.project === taskView.project)
+    && (!q || [n.t, n.div, n.whoN, n.notes, taskPlace(n), ...(n.quotes || []).map(x => (supOf(x.sup) || {}).name)].join(' ').toLowerCase().includes(q))).sort(byPressing);
 }
-const taskCards = (l, grouped = false) => `<div class="card list">${l.map(n => taskRow(n, grouped)).join('')}</div>`;
-const taskBlock = (t, l) => (l.length ? `<section class="tk-sec"><h3 class="subh">${esc(t)} <span class="count">${l.length}</span></h3>${taskCards(l)}</section>` : '');
-// what I have to do, by when; everyone's, by project and division
-function taskSections(list) {
-  if (taskView.view === 'me') {
-    const r = n => taskState(n).rank;
-    return [['Now', n => r(n) <= 2], ['This week', n => r(n) > 2 && r(n) <= 10], ['Later', n => r(n) > 10 && r(n) < 50], ['No day set', n => r(n) >= 50]].map(([t, f]) => taskBlock(t, list.filter(f))).join('');
-  }
-  const places = [...new Set(list.map(taskPlace))].sort((a, b) => !a - !b || a.localeCompare(b));
-  return places.map(p => { const l = list.filter(n => taskPlace(n) === p), divs = [...new Set(l.map(n => n.div || ''))].sort((a, b) => a.localeCompare(b));
-    return `<section class="tk-sec"><h2 class="sec">${esc(p || 'No project')}</h2>${divs.map(d => `${d ? `<h3 class="subh">${esc(d)}</h3>` : ''}${taskCards(l.filter(n => (n.div || '') === d), true)}`).join('')}</section>`; }).join('');
+const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.8 12.6 3.5 3.5 7-7.8"/></svg>';
+// the circle to tick: an admin closes the task, whoever does it says it is finished; a closed one is opened again
+function taskCircle(n, big = '') {
+  const done = !taskOpen(n), sent = taskNow(n).said === 'done' && !done, may = taskAdmin() || (givenToMe(n) && !done && !sent);
+  return `<button type="button" class="ck ${big} ${done ? (n.status === 'dropped' ? 'off' : 'on') : sent ? 'sent' : ''}" data-act="tickTask" data-id="${esc(n.id)}" ${may ? '' : 'disabled'} aria-label="${esc(`${done ? 'Open again' : 'Tick off'}: ${n.t}`)}">${TICK}</button>`;
 }
-function tasksSheet() {
-  const admin = taskAdmin(), all = tasks(), tabs = admin ? ['me', 'all', 'done'] : ['me', 'done'], ps = [...new Map(all.filter(n => taskPlace(n)).map(n => [n.project, taskPlace(n)]))];
-  if (!tabs.includes(taskView.view)) taskView = { ...taskView, view: 'me' };
-  const at = n => !taskView.project || n.project === taskView.project, inTab = v => all.filter(n => TASK_TABS[v][1](n) && at(n)), q = taskView.q.toLowerCase();
-  const list = inTab(taskView.view).filter(n => !q || [n.t, n.div, n.whoN, n.notes, taskPlace(n), ...(n.quotes || []).map(x => (supOf(x.sup) || {}).name)].join(' ').toLowerCase().includes(q)).sort(byPressing);
-  const old = admin && S.link && (S.link.v || 2) < TASKS_SCRIPT;
-  openSheet(`${head('Tasks')}
-    ${admin ? buyNav('tasks') : ''}
-    ${old ? `<p class="note warn">Tasks stay between the admins until the Google Sheet script is updated to version ${TASKS_SCRIPT}. <button class="link" data-act="howUpdate">Show how</button></p>` : ''}
-    ${admin ? `<button class="btn primary" data-act="newTask">${ico('plus')} New task</button>` : ''}
-    <form class="buy-filter tk-filter" data-form="taskFilter">
-      <div class="segs" style="grid-template-columns:repeat(${tabs.length},minmax(0,1fr))" role="radiogroup" aria-label="Which tasks">${tabs.map(k => `<label><input type="radio" name="view" value="${k}" ${k === taskView.view ? 'checked' : ''}><span>${TASK_TABS[k][0]} <b>${inTab(k).length}</b></span></label>`).join('')}</div>
-      ${ps.length > 1 || all.length > 12 || q ? `<div class="filter-row">${ps.length > 1 ? `<select name="project" aria-label="Project"><option value="">All projects</option>${ps.map(([id, t]) => `<option value="${esc(id)}" ${id === taskView.project ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}${all.length > 12 || q ? `<input name="q" type="search" placeholder="Search" value="${esc(taskView.q)}" autocomplete="off" aria-label="Search">` : ''}</div>` : ''}
-    </form>
-    ${list.length ? taskSections(list) : empty(taskView.view === 'done' ? 'Nothing finished yet' : taskView.view === 'me' ? 'Nothing for you to do' : 'No open tasks', taskView.view === 'me' && admin ? 'Tasks given to you, and those waiting for your look, show here.' : 'They show here as soon as there are any.')}`);
-  comeBack(tasksSheet);
+function taskWay(n) {
+  const l = buySteps(n), at = stepNow(n, l);
+  return `<span class="tk-way"><span class="tk-bar" aria-hidden="true">${l.map(s => `<i class="${s.done ? 'on' : s === at ? 'now' : ''}"></i>`).join('')}</span>${at ? esc(at.t) : ''}</span>`;
+}
+function taskRow(n, sel, place) {
+  const st = taskState(n), now = taskNow(n), open = taskOpen(n), miss = taskAdmin() && open ? taskMissing(n) : [], who = givenToMe(n) ? '' : n.whoN || 'Nobody yet';
+  const side = [place && (n.div || taskPlace(n)), who, miss.length && `${miss.map(m => PAPER_NAME[m]).join(' and ')} to add`.toLowerCase().replace(/^./, c => c.toUpperCase())].filter(Boolean);
+  return `<li class="tk-row ${open ? '' : 'done'} ${n.id === sel ? 'sel' : ''}">${taskCircle(n)}<button type="button" class="tk-go" data-act="openNeed" data-id="${esc(n.id)}" ${n.id === sel ? 'aria-current="true"' : ''} data-raw>
+    <span class="tk-t">${esc(n.t)}</span>${open && st.label ? `<i class="tag ${st.hot ? 'hot' : ''}">${esc(st.label)}</i>` : ''}
+    ${open && now.next ? `<span class="tk-n">${esc(now.next)}</span>` : ''}${open && isBuy(n) ? taskWay(n) : ''}${open && side.length ? `<small>${esc(side.join(' · '))}</small>` : ''}</button></li>`;
+}
+const taskRows = (l, sel, place) => `<ul class="card tk-list">${l.map(n => taskRow(n, sel, place)).join('')}</ul>`;
+const doneFold = (k, l, sel, t = 'done') => (l.length ? `<details class="tk-fold" data-k="${esc(k)}"><summary>${l.length} ${t}</summary>${taskRows(l, sel)}</details>` : '');
+// what needs someone now comes first; the rest by project and division, each with how much of it is ticked off
+function taskGroups(list, sel) {
+  const hot = list.filter(n => taskOpen(n) && taskState(n).rank <= 2), key = n => JSON.stringify([taskPlace(n), n.div || '']);
+  const groups = [...new Set(list.map(key))].map(k => ({ k, at: JSON.parse(k), all: list.filter(n => key(n) === k) })).sort((a, b) => !a.at.join('') - !b.at.join('') || a.at[0].localeCompare(b.at[0]) || a.at[1].localeCompare(b.at[1]));
+  const left = groups.filter(g => g.all.some(taskOpen)), over = groups.filter(g => !left.includes(g)).flatMap(g => g.all);
+  return `${hot.length ? `<section class="tk-sec now"><h2 class="tk-h">Now <span>${hot.length}</span></h2>${taskRows(hot, sel, true)}</section>` : ''}
+    ${left.map(({ k, at: [p, d], all }) => { const rest = all.filter(n => taskOpen(n) && !hot.includes(n)), done = all.filter(n => !taskOpen(n));
+      return rest.length || done.length ? `<section class="tk-sec"><h2 class="tk-h">${esc(d || p || 'Everything else')}${d && p ? ` <small>${esc(p)}</small>` : ''}<span>${done.length} of ${all.length} done</span></h2>${rest.length ? taskRows(rest, sel) : done.length < all.length ? `<p class="muted">The other ${all.length - done.length === 1 ? 'one is' : `${all.length - done.length} are`} under Now.</p>` : ''}${doneFold(k, done, sel)}</section>` : ''; }).join('')}
+    ${over.length ? `<section class="tk-sec">${doneFold('over', over, sel, 'finished')}</section>` : ''}`;
+}
+function taskList(list, sel) {
+  const admin = taskAdmin(), all = tasks(), ps = [...new Map(all.filter(n => n.project && taskPlace(n)).map(n => [n.project, taskPlace(n)]))], q = taskView.q, count = v => all.filter(n => taskOpen(n) && TASK_TABS[v][1](n)).length;
+  const old = admin && S.link && (S.link.v || 2) < TASKS_SCRIPT, search = all.length > 12 || q, mine = taskView.view === 'me';
+  return `${old ? `<p class="note warn">Tasks stay between the admins until the Google Sheet script is updated to version ${TASKS_SCRIPT}. <button class="link" data-act="howUpdate">Show how</button></p>` : ''}
+    ${admin ? `<form class="tk-quick" data-form="taskQuick"><span class="ck" aria-hidden="true">${ico('plus')}</span><input name="t" maxlength="160" autocomplete="off" placeholder="Add a task" aria-label="Add a task" enterkeyhint="done"><button class="btn small primary">Add</button><button type="button" class="btn small ghost" data-act="newTask">With details</button></form>
+    <form class="tk-filter" data-form="taskFilter"><div class="segs pair" role="radiogroup" aria-label="Whose tasks">${Object.entries(TASK_TABS).map(([k, [t]]) => `<label><input type="radio" name="view" value="${k}" ${k === taskView.view ? 'checked' : ''}><span>${t} <b>${count(k)}</b></span></label>`).join('')}</div>
+      ${ps.length > 1 || taskView.project ? `<select name="project" aria-label="Project"><option value="">All projects</option>${ps.map(([id, t]) => `<option value="${esc(id)}" ${id === taskView.project ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}${search ? searchBox('q', 'Search the tasks', q) : ''}</form>` : ''}
+    ${list.length ? taskGroups(list, sel) : q || taskView.project ? empty('No task matches', 'Try another word, or all projects.') : mine ? empty('Nothing to do', admin ? 'Write a task in the box above. What you give to others is under Everyone.' : 'Tasks given to you show here.') : empty('No tasks yet', 'Write the first one in the box above.')}
+    ${admin ? `<nav class="tk-more" aria-label="Also for buying"><button class="link" data-act="suppliers">${ico('factory')} Suppliers</button><button class="link" data-act="budgets">${ico('chart')} Budgets</button></nav>` : ''}`;
 }
 function filterTasks(f) {
-  taskView = { view: f.elements.view.value || taskView.view, project: f.elements.project ? f.elements.project.value : '', q: f.elements.q ? f.elements.q.value.trim() : '' };
+  taskView = { ...taskView, view: f.elements.view.value || taskView.view, project: f.elements.project ? f.elements.project.value : '', q: f.elements.q ? f.elements.q.value.trimStart() : '' };
   const typing = f.elements.q && f.elements.q === document.activeElement;
-  tasksSheet();
-  if (typing) { const q = $('#sheet [name=q]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+  render();
+  if (typing) { const q = $('.tk-filter [name=q]'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
-
-/* ---------- one task ---------- */
-const TASK_STAGES = { buy: ['Getting quotes', 'Factory chosen', 'Paid', 'On the way', 'Received'], work: ['To do', 'Doing', 'To check', 'Done'] };
-function taskStage(n) {
-  if (n.status === 'received') return TASK_STAGES[n.kind].length - 1;
-  if (n.kind === 'work') { const s = taskNow(n).said; return s === 'done' ? 2 : s ? 1 : 0; }
-  return n.status === 'shipped' ? 3 : n.order || ['ordered', 'inspected'].includes(n.status) ? (!n.stub && taskPays(n.id).length ? 2 : 1) : 0;
-}
-const taskSteps = n => { const at = taskStage(n), l = TASK_STAGES[n.kind].map(t => (t === 'Paid' && at === 2 && taskMoney(n).left > 0 ? 'Part paid' : t)); return `<ol class="stepper" style="grid-template-columns:repeat(${l.length},minmax(0,1fr))" aria-label="Where it stands">${l.map((t, i) => `<li class="${i <= at ? 'on' : ''}${i === at ? ' now' : ''}"${i === at ? ' aria-current="step"' : ''}><span aria-hidden="true"></span>${t}</li>`).join('')}</ol>`; };
-// the two papers every purchase must have, first and large: a tap opens it, or adds it
-function paperSlot(n, what) {
-  const l = taskPapers(n, what), f = l[l.length - 1], need = taskMissing(n).includes(what);
-  return `<div class="paper ${f ? 'has' : need ? 'need' : ''}">${f ? `<button type="button" class="paper-open" data-act="showFile" data-id="${esc(f.id)}"><span class="ntile in">${ico(what === 'quote' ? 'doc' : 'bank')}</span><b>${PAPER_NAME[what]}</b><small>${f.pending ? 'Not uploaded yet' : `Open · ${esc(dayMonth(String(f.createdAt).slice(0, 10)))}${l.length > 1 ? ` · ${l.length} papers` : ''}`}</small></button>${attachButton(n.id, 'Add another', 'attachment', undefined, what).replace('btn ghost', 'link')}`
-    : attachButton(n.id, `<span class="ntile ${need ? 'hot' : ''}">${ico(need ? 'warn' : 'clip')}</span><b>${PAPER_NAME[what]}</b><small>${need ? 'Still to add' : 'Photo or PDF'}</small>`, 'attachment', undefined, what).replace('btn ghost', 'paper-open')}</div>`;
-}
-// everything that happened, newest first
-function taskDiary(n) {
-  const day = d => `${d}T00:00:00`, out = [{ at: n.createdAt, by: n.by, icon: 'plus', t: n.whoN ? `Task made, given to ${n.whoN}` : 'Task made' }];
-  taskNow(n).list.forEach(h => out.push({ at: h.createdAt, by: h.by, icon: h.said ? SAID[h.said][1] : 'chat', t: h.said ? SAID[h.said][0] : '', x: h.text, next: [h.next && `Next: ${h.next}`, h.due && `by ${dayMonth(h.due)}`].filter(Boolean).join(', '), chat: h.src === 'chat', hot: h.said === 'stuck' }));
-  filesFor(n.id).filter(isKept).forEach(f => out.push({ at: f.createdAt, by: f.by, icon: 'clip', t: `${PAPER_NAME[f.paper] || 'Photo or paper'} added`, file: f.id }));
-  if (!n.stub) {
-    (n.quotes || []).forEach(q => out.push({ at: day(q.at || n.createdAt.slice(0, 10)), icon: 'tag', t: `Quote: ${cost(q.price, q.cur)} from ${(supOf(q.sup) || {}).name || 'a supplier'}` }));
-    if (n.order) out.push({ at: day(n.order.date), icon: 'factory', t: `Decided: ${(supOf(n.order.sup) || {}).name || 'a supplier'}, ${cost(needTotal(n), n.order.cur)}` });
-    taskPays(n.id).forEach(e => out.push({ at: `${e.at}:00`, by: e.by, icon: 'cash', t: `Paid ${money(e.amount, e.cur)} to ${e.paidTo}`, pay: e.id }));
-  }
-  [['inspected', 'search', 'Checked at the factory'], ['shipped', 'ship', 'On the way'], ['received', 'tick', n.kind === 'buy' ? 'Received' : 'Closed as finished'], ['dropped', 'no', 'Not doing it']].forEach(([s, icon, t]) => { if ((n.steps || {})[s]) out.push({ at: `${n.steps[s]}T23:59:00`, icon, t }); });
-  const when = at => (/T(00:00|23:59):00$/.test(at) ? fmtDate(at.slice(0, 10)) : fmtAbs(at.slice(0, 16)));
-  return out.filter(x => x.at).sort((a, b) => b.at.localeCompare(a.at)).map(x => `<li class="${x.hot ? 'hot' : ''}"><span class="ntile ${x.hot ? 'hot' : ''}">${ico(x.icon)}</span><div>${x.t ? `<b>${esc(x.t)}</b>` : ''}${x.x ? `<p class="pre">${esc(x.x)}</p>` : ''}${x.next ? `<p class="dy-next">${esc(x.next)}</p>` : ''}
-    <small>${esc([when(x.at), x.by].filter(Boolean).join(' · '))}${x.chat ? ' · from a chat with Claude' : ''}${x.file ? ` · <button class="link" data-act="showFile" data-id="${esc(x.file)}">Open</button>` : ''}${x.pay ? ` · <button class="link" data-act="open" data-kind="E" data-id="${esc(x.pay)}">Open</button>` : ''}</small></div></li>`).join('');
-}
-// "What happened?": the person it is given to says how it went; an admin may write on any task
-function reportForm(n) {
-  const mine = givenToMe(n), now = taskNow(n);
-  const pick = (v, t, on) => `<label><input type="radio" name="said" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`;
-  return `<section class="dcard tk-say"><h3>${mine ? 'What happened?' : 'Write in the diary'}</h3>
-    <form data-form="report" data-id="${esc(n.id)}">
-      <textarea class="plain" name="text" rows="2" maxlength="2000" aria-label="What happened" placeholder="${n.kind === 'buy' ? 'e.g. They answered: new price on Monday.' : 'e.g. Papers handed in, they call us on Friday.'}"></textarea>
-      <div class="chips">${mine ? pick('done', 'Finished') + pick('going', 'Not yet, working on it', true) + pick('stuck', 'Stuck') : pick('', 'Just a note', true) + pick('done', 'It is finished') + pick('stuck', 'Stuck')}</div>
-      <details class="more tk-more"><summary>${now.next || now.due ? 'Change the next step or its day' : 'Set the next step and its day'}</summary>
-        ${textField('next', 'Next step', 'e.g. Check the new quote', '', false)}
-        <label class="fld"><span>By <em>(you are reminded that day)</em></span><input type="date" name="due" min="${today()}"></label></details>
-      <p class="err"></p><button class="btn primary">${mine ? 'Send' : 'Add to the diary'}</button></form></section>`;
-}
-function taskDetail(id) {
-  const n = needOf(id);
-  if (!n) return false;
-  const admin = taskAdmin(), now = taskNow(n), st = taskState(n), open = taskOpen(n), m = admin && n.kind === 'buy' ? taskMoney(n) : null, sup = n.order && supOf(n.order.sup);
-  const b = (act, label, cls = 'ghost', x = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${esc(id)}" ${x}>${label}</button>`, link = (act, label, x = '') => `<button class="link" data-act="${act}" data-id="${esc(id)}" ${x}>${label}</button>`;
-  const usd = v => (v === null ? '' : money(v, 'USD')), other = filesFor(id).filter(f => !f.paper && isKept(f));
-  openSheet(`${head(n.t, '', [taskPlace(n), n.div].filter(Boolean).join(' › '))}
-    ${taskSteps(n)}
-    <section class="tk-top ${st.hot ? 'hot' : ''}"><span class="ava">${esc(initials(n.whoN || '?'))}</span><div><b>${esc(givenToMe(n) ? 'Yours to do' : n.whoN ? `Given to ${n.whoN}` : 'Given to nobody yet')}</b>
-      <span>${esc(!open ? st.label : now.said === 'done' && admin ? 'Look at it, then close it' : now.next || (n.kind === 'buy' && !n.order ? 'Get the quotes' : 'No next step written yet'))}</span></div>${st.label && open ? `<i class="tag ${st.hot ? 'warn' : ''}">${esc(st.label)}</i>` : ''}</section>
-    ${n.notes ? `<p class="pre tk-notes">${esc(n.notes)}</p>` : ''}
-    ${admin && open && now.said === 'done' ? `<section class="dcard tk-check"><h3>${esc(firstName(now.saidBy.by))} says it is finished</h3><p class="pre">${esc(now.saidBy.text)}</p><div class="two">${b('taskOk', `${ico('tick')} Yes, finished`, 'in')}${b('taskBack', 'Not finished yet')}</div></section>` : ''}
-    ${m ? `<section class="dcard"><h3>Papers</h3><div class="papers">${paperSlot(n, 'quote')}${paperSlot(n, 'slip')}</div></section>
-    <section class="dcard"><h3>${n.order ? 'Decided' : 'Quotes'} ${(n.quotes || []).length && !n.order ? `<span class="count">${n.quotes.length}</span>` : ''}${open && !n.order ? link('addQuote', '＋ Add a quote') : ''}</h3>
-      ${n.order ? `${facts([['Factory', sup ? sup.name : 'A deleted supplier'], ['Price', `${cost(needTotal(n), n.order.cur)}${n.order.cur !== 'USD' && m.total ? ` (${usd(m.total)})` : ''}`, 'nb'], ['Paid', usd(m.paid) || sumText(m.pays), 'nb'], ['Left to pay', m.left === null ? '' : usd(Math.max(0, m.left)), 'nb'], ['Delivery', n.status === 'received' ? '' : n.eta ? `${fmtDate(n.eta)}${daysTo(n.eta) < 0 ? ' (late)' : ''}` : 'No day set'], ['Shipment', n.ship]])}
-        ${open ? `${m.left === null || m.left > 0 ? b('payTask', `${ico('cash')} Record a payment`, 'primary') : ''}<p class="center">${n.status === 'shipped' ? '' : `${link('shipNeed', 'On the way')} · `}${link('needStep', 'It has arrived', 'data-to="received"')}</p>` : ''}`
-      : (n.quotes || []).length ? `<div class="card list inset">${n.quotes.slice().sort((x, y) => x.price - y.price).map(q => quoteRow(n, q)).join('')}</div>` : `<p class="muted">Each factory’s price goes here. Choose one, and what is paid and still owed shows by itself.</p>${open ? `<p class="center">${link('orderNeed', 'Already decided? Choose the factory')}</p>` : ''}`}</section>` : ''}
-    ${open && (admin || givenToMe(n)) ? reportForm(n) : ''}
-    <section class="dcard"><h3>Diary</h3><ol class="diary">${taskDiary(n)}</ol></section>
-    ${other.length ? filesList(other, 'Photos and other papers') : ''}
-    ${admin || givenToMe(n) ? `<div class="two" style="margin-top:14px">${attachButton(id, `${ico('camera')} Add a photo or paper`)}${admin ? b('editTask', `${ico('pen')} Edit`) : ''}</div>` : ''}
-    ${admin && n.whoN && !givenToMe(n) ? `<p class="muted center">${esc(firstName(n.whoN))} sees this task, its diary and plain photos. Not the prices, quotes or payment slips.</p>` : ''}
-    ${admin ? `<details class="more-actions"><summary>More</summary><div class="two">${n.kind === 'buy' ? b('needFull', 'Sizes, details, trip') : ''}${open ? b('needStep', 'Not doing it', 'ghost', 'data-to="dropped"') : b('needStep', 'Open it again', 'ghost', 'data-to="tobuy"')}${b('delNeed', `${ico('trash')} Delete`, 'danger')}</div></details>` : ''}`);
-  paintThumbs();
-  comeBack(() => taskDetail(id));
-}
-function sayOn(n, rec) {
-  const [[id], seq] = nextIds('H', 1, S.seq), by = myName() || S.lastBy || '';
-  update({ reports: [...S.reports, { id, task: n.id, ...rec, by, createdAt: stampSec() }], seq });
-}
-function saveReport(f) {
-  const n = needOf(f.dataset.id), v = Object.fromEntries(new FormData(f)), said = SAID[v.said] ? v.said : '', text = String(v.text || '').trim().slice(0, 2000) || (said === 'done' ? 'Finished.' : '');
-  if (!n) return closeSheet();
-  if (!text) return formErr(f, 'text', 'Write in a few words what happened');
-  sayOn(n, { text, ...(said ? { said } : {}), ...(clean(v.next) ? { next: clean(v.next) } : {}), ...(DATE_RE.test(v.due) ? { due: v.due } : {}) });
-  if (said === 'done' && taskAdmin()) return needStep(n.id, 'received'); // an admin's own word closes it
-  toast(said === 'done' ? 'Sent: an admin looks at it' : 'Saved in the diary ✓');
-  taskDetail(n.id);
-}
-async function taskBack(id) {
-  const n = needOf(id), why = n && clean(await askText('What is still to do? They read it on their phone.', '', 'Send it back'));
-  if (!why) return;
-  sayOn(n, { text: why, said: 'back' });
-  toast('Sent back');
-  taskDetail(id);
-}
-// a payment for it, filled in: from the bank, to the factory chosen, for what is left
-function payTask(id) {
-  const n = needOf(id), m = n && taskMoney(n), sup = n && n.order && supOf(n.order.sup);
-  if (n) expenseForm(null, { need: id, cur: 'USD', mode: 'Bank', paidTo: sup ? sup.name : '', reason: n.t, project: n.project || '', amount: m.left > 0 && m.pays.length ? m.left : '', location: '' });
+const newTask = rec => newNeed({ ...rec, dueAt: stampSec(), cat: guessCat(rec.t), status: 'tobuy', pri: 2, where: 'Anywhere' });
+// typed and entered: mine, for me alone; the rest (who, by when, where it belongs) is added on the task itself
+function quickTask(f) {
+  const t = clean(f.elements.t.value);
+  if (!t) return f.elements.t.focus();
+  newTask({ t, kind: /^(buy|order|purchase|get quotes?)\b/i.test(t) ? 'buy' : 'work', who: myUid(), whoN: myName() || 'Me', due: '', next: '', project: taskView.project, pn: taskView.project ? projName(taskView.project) : '', div: '', notes: '', priv: true });
+  f.reset();
+  toast('Task added ✓'); render();
+  $('.tk-quick [name=t]').focus(); // ready for the next one
 }
 
 /* ---------- a new task, or a change to one ---------- */
-async function taskForm(old, preset = {}) {
+async function taskForm(old) {
+  const typed = !old && $('.tk-quick [name=t]'), preset = typed && clean(typed.value) ? { t: clean(typed.value) } : {}; // what was begun in the box on the page
   if (!usersCache.length && can('logins') && signedIn() && S.link) { try { usersCache = (await callServer(S.link, { op: 'users' })).users || []; } catch (e) { /* offline: the people this phone has seen */ } }
-  const d = old || { t: '', kind: 'buy', who: myUid(), due: plusDays(today(), 7), next: '', project: taskView.project, div: '', notes: '', priv: true, ...preset }, now = old && isTask(old) ? taskNow(old) : d;
-  const people = [{ id: myUid(), name: 'Me' }, ...peopleSeen()], kind = d.kind || 'buy';
+  const d = old || { t: '', kind: 'buy', who: myUid(), due: plusDays(today(), 7), next: '', project: taskView.project, div: '', notes: '', priv: true, ...preset }, now = old ? taskNow(old) : d;
+  const people = [{ id: myUid(), name: 'Me' }, ...peopleSeen()], kind = isBuy(d) ? 'buy' : 'work';
   if (d.who && !people.some(p => p.id === d.who)) people.push({ id: d.who, name: d.whoN || 'Someone' });
-  openSheet(`${head(old && isTask(old) ? 'Edit the task' : 'New task')}
+  openSheet(`${head(old ? 'Edit the task' : 'New task')}
     <form data-form="task" data-id="${esc(old?.id || '')}">
       ${textField('t', 'What has to be done?', 'e.g. Buy the RO plant', d.t)}
       <div class="fld"><span>What kind?</span><div class="chips"><label><input type="radio" name="kind" value="buy" ${kind === 'buy' ? 'checked' : ''}><span>${ico('cart')} Buy something</span></label><label><input type="radio" name="kind" value="work" ${kind === 'work' ? 'checked' : ''}><span>${ico('list')} Other work</span></label></div></div>
@@ -7990,9 +7750,8 @@ async function taskForm(old, preset = {}) {
       <label class="fld eta-f" ${kind === 'buy' && old ? '' : 'hidden'}><span>Delivery expected</span><input type="date" name="eta" value="${esc(d.eta || '')}"></label>
       <label class="fld check"><input type="checkbox" name="priv" ${d.priv ? 'checked' : ''}> Private: in the app only I and whoever does it see it, not the other admins</label>
       <p class="err"></p>
-      <div class="foot"><button class="btn primary">${old && isTask(old) ? 'Save changes' : 'Give the task'}</button></div>
+      <div class="foot"><button class="btn primary">${old ? 'Save changes' : 'Give the task'}</button></div>
     </form>`);
-  comeBack(() => (old ? needDetail(old.id) : tasksSheet()));
 }
 function saveTask(f) {
   const v = Object.fromEntries(new FormData(f)), old = needOf(f.dataset.id), who = v.who || '', by = myName() || S.lastBy || '';
@@ -8000,11 +7759,11 @@ function saveTask(f) {
   if (v.due && !DATE_RE.test(v.due)) return formErr(f, 'due', 'Choose the day');
   const person = who === myUid() ? myName() || 'Me' : (peopleSeen().find(p => p.id === who) || old || {}).name || (old || {}).whoN || '';
   const rec = { t: clean(v.t), kind: v.kind === 'work' ? 'work' : 'buy', who, whoN: person, due: v.due || '', next: clean(v.next), project: v.project || '', pn: v.project ? projName(v.project) : '', div: clean(v.div), notes: String(v.notes || '').trim().slice(0, 2000), priv: !!v.priv, ...(old ? { eta: DATE_RE.test(v.eta) ? v.eta : '' } : {}) };
-  const now = old && isTask(old) ? taskNow(old) : { due: '', next: '' }, moved = rec.due !== now.due || rec.next !== now.next ? { dueAt: stampSec() } : {};
-  if (!old) { const n = newNeed({ ...rec, dueAt: stampSec(), cat: guessCat(rec.t), status: 'tobuy', pri: 2, where: 'Anywhere' }); toast(who === myUid() ? 'Task added ✓' : `Given to ${firstName(person)} ✓`); return taskDetail(n.id); }
+  const now = old ? taskNow(old) : { due: '', next: '' }, moved = rec.due !== now.due || rec.next !== now.next ? { dueAt: stampSec() } : {};
+  if (!old) { const n = newTask(rec); taskKept.quick = ''; toast(who === myUid() ? 'Task added ✓' : `Given to ${firstName(person)} ✓`); return goTask(n.id); }
   update({ needs: S.needs.map(n => (n.id === old.id ? { ...n, ...rec, ...moved, ...(n.status === 'idea' ? { status: 'tobuy' } : {}), editedAt: stampSec(), editedBy: by } : n)), log: rec.priv ? S.log : logWith([['Edited', old.id, `Task: ${rec.t}${rec.who !== old.who && person ? `, given to ${person}` : ''}`]], by) });
   toast('Saved ✓');
-  taskDetail(old.id);
+  goTask(old.id);
 }
 
 /* ---------- reminders: the 🔔, the home screen and the side bar ---------- */
@@ -8028,6 +7787,199 @@ function taskNotices(add, uid) {
   if (miss.length) add('taskpapers', 'clip', miss.length === 1 ? `${taskMissing(miss[0]).map(m => PAPER_NAME[m]).join(' and ')} to add` : `${miss.length} tasks miss a quote or a payment slip`, someNames(miss.map(n => n.t), 2), ...(miss.length === 1 ? ['openNeed', data(miss[0])] : ['tasks', {}]), { ...INFO, go: 'Add' });
 }
 
+/* ---------- one task: its steps to tick off, what happened, its diary ---------- */
+// A purchase is five steps from the top down, and everything about it stands under the step it belongs to: the quotes and their
+// papers, the factory chosen, what was paid with its slips, the shipment. A step ticks itself off when what it needs is there, and
+// the one to do now is open with its button. Other work has its next step only.
+const paperChip = f => `<button type="button" class="tk-paper" data-act="showFile" data-id="${esc(f.id)}">${ico(f.paper === 'quote' ? 'doc' : 'bank')}<span>${esc(f.note || PAPER_NAME[f.paper] || 'Payment slip')}<small>${f.pending ? 'Not uploaded yet' : esc(dayMonth(String(f.createdAt).slice(0, 10)))}</small></span></button>`;
+function paperRow(n, what) {
+  const l = taskPapers(n, what), need = taskMissing(n).includes(what);
+  return `<div class="tk-papers">${l.map(paperChip).join('')}${attachButton(n.id, `${ico('clip')}<span>${l.length ? 'Attach another' : what === 'quote' ? 'Attach the quote paper' : 'Attach the payment slip'}</span>`, 'attachment', undefined, what).replace('btn ghost', `tk-paper add ${need ? 'need' : ''}`)}</div>`;
+}
+function quoteLine(n, q) {
+  const u = supOf(q.sup), o = n.order, chosen = o && o.sup === q.sup && o.price === q.price && o.cur === q.cur, ends = q.till && !o && q.till >= today() ? daysTo(q.till) : null;
+  return `<li class="tk-quote ${chosen ? 'on' : ''}"><div><b>${esc(u ? u.name : 'A deleted supplier')}</b><span class="nb">${esc(cost(q.price, q.cur))}</span>
+    <small>${esc([q.at && dayMonth(q.at), q.moq && `minimum ${q.moq}`, q.lead && `ready in ${q.lead}`, q.note].filter(Boolean).join(' · '))}</small>${q.till && !o ? `<i class="tag ${ends !== null && ends <= 3 ? 'hot' : ''}">${ends === null ? `Price ended ${esc(dayMonth(q.till))}` : `Price holds until ${esc(dayMonth(q.till))}`}</i>` : ''}${chosen ? '<i class="tag in">Chosen</i>' : ''}</div>
+    ${o || !taskOpen(n) ? '' : `<div class="tk-qa">${u ? `<button class="btn small ghost" data-act="orderNeed" data-id="${esc(n.id)}" data-q="${esc(q.id)}">Choose</button>` : ''}<button class="link" data-act="delQuote" data-id="${esc(n.id)}" data-q="${esc(q.id)}">Remove</button></div>`}</li>`;
+}
+function taskSteps(n) {
+  const l = buySteps(n), at = stepNow(n, l), open = taskOpen(n), o = n.order, m = n.stub ? null : taskMoney(n), qs = (n.quotes || []).slice().sort((a, b) => a.price - b.price), sup = o && supOf(o.sup), usd = v => money(v, 'USD');
+  const now = k => at && at.k === k, btn = (act, t, k, x = '') => `<button class="btn small ${now(k) ? 'primary' : 'ghost'}" data-act="${act}" data-id="${esc(n.id)}" ${x}>${t}</button>`, acts = (...b) => (b.some(Boolean) ? `<div class="tk-acts">${b.filter(Boolean).join('')}</div>` : '');
+  const quotes = qs.length ? `<ul class="tk-lines">${qs.map(q => quoteLine(n, q)).join('')}</ul>` : '';
+  const side = { quotes: qs.length ? plural(qs.length, 'quote') : '', choose: o ? cost(needTotal(n), o.cur) : '', pay: m && m.pays.length ? (m.paid === null ? sumText(m.pays) : `${usd(m.paid)} paid`) : '', ship: n.ship && n.steps && n.steps.shipped ? dayMonth(n.steps.shipped) : '', got: n.steps && n.steps.received && n.status === 'received' ? dayMonth(n.steps.received) : '' };
+  const body = n.stub ? {} : {
+    quotes: `${o && quotes ? `<details class="tk-fold" data-k="quotes"><summary>See ${qs.length === 1 ? 'the quote' : 'the quotes'}</summary>${quotes}</details>` : quotes}${paperRow(n, 'quote')}${open && !o ? acts(btn('addQuote', `${ico('plus')} Write a quote`, 'quotes')) : ''}`,
+    choose: o ? `<p class="tk-big">${esc(sup ? sup.name : 'A deleted supplier')}</p><p class="muted">${esc([o.cur !== 'USD' && m.total !== null && `${cost(needTotal(n), o.cur)} is ${usd(m.total)}`, o.qty !== 1 && `${plain(o.qty)} ${n.unit || ''}`.trim(), `decided ${dayMonth(o.date)}`, o.note].filter(Boolean).join(' · ').replace(/^./, x => x.toUpperCase()))}</p>${acts(sup && `<button class="link" data-act="openSupplier" data-id="${esc(o.sup)}">Contacts</button>`, open && `<button class="link" data-act="orderNeed" data-id="${esc(n.id)}">Change</button>`)}`
+      : now('choose') ? `<p class="muted">Choose one of the quotes above, or:</p>${acts(btn('orderNeed', 'Write the factory and price', 'choose'))}` : '',
+    pay: o || m.pays.length ? `${m.total !== null && m.paid !== null ? `<div class="tk-meter" role="img" aria-label="${esc(`${usd(m.paid)} paid of ${usd(m.total)}`)}"><i style="transform:scaleX(${Math.min(1, m.total ? m.paid / m.total : 0).toFixed(3)})"></i></div><p class="tk-left"><span>Price <b>${usd(m.total)}</b></span><span>${m.left < 0 ? 'Paid over' : 'Left to pay'} <b>${usd(Math.abs(m.left))}</b></span></p>` : ''}
+      ${m.pays.length ? `<ul class="tk-lines">${m.pays.map(e => `<li class="tk-pay"><button type="button" data-act="open" data-kind="E" data-id="${esc(e.id)}"><b>${esc(e.paidTo)}</b><span class="nb">${esc(money(e.amount, e.cur))}</span><small>${esc([dayMonth(e.at.slice(0, 10)), accountOf(e.mode), e.reason].filter(Boolean).join(' · '))}</small></button><button class="link" data-act="unlinkTask" data-id="${esc(e.id)}">Unlink</button></li>`).join('')}</ul>${paperRow(n, 'slip')}` : ''}
+      ${acts((m.left === null || m.left > 0) && open && btn('payTask', `${ico('cash')} Record a payment`, 'pay'), `<button class="btn small ghost" data-act="linkTask" data-id="${esc(n.id)}">${ico('link')} Link one already in Accounts</button>`)}` : '',
+    ship: `${o && n.status !== 'received' ? `<p class="muted">${n.eta ? `Delivery expected <b>${esc(fmtDate(n.eta))}</b>${daysTo(n.eta) < 0 ? ', now late' : ''}` : 'No delivery day yet'}${open ? ` <button class="link" data-act="editTask" data-id="${esc(n.id)}">${n.eta ? 'Change' : 'Set it'}</button>` : ''}</p>` : ''}${n.ship ? `<p>${esc(n.ship)}</p>` : ''}${open && o && n.status !== 'shipped' ? acts(btn('shipNeed', `${ico('ship')} It is on the way`, 'ship'), sup && `<button class="link" data-act="inspect" data-id="${esc(o.sup)}">Check it at the factory</button>`) : ''}`,
+    got: open && o ? acts(btn('needStep', `${ico('tick')} It has arrived`, 'got', 'data-to="received"')) : '',
+  };
+  return `<ol class="tk-steps" aria-label="The steps">${l.map((s, i) => `<li class="${s.done ? 'on' : now(s.k) ? 'now' : ''}"${now(s.k) ? ' aria-current="step"' : ''}><span class="tk-dot">${s.done ? TICK : i + 1}</span><div class="tk-st"><h3>${esc(s.t)}${s.done ? '<span class="vh"> (done)</span>' : ''}${side[s.k] ? `<span class="nb">${esc(side[s.k])}</span>` : ''}</h3>${body[s.k] || ''}</div></li>`).join('')}</ol>`;
+}
+// everything that happened, newest first
+function taskDiary(n) {
+  const day = d => `${d}T00:00:00`, out = [{ at: n.createdAt, by: n.by, icon: 'plus', t: n.whoN ? `Task made, given to ${n.whoN}` : 'Task made' }];
+  taskNow(n).list.forEach(h => out.push({ at: h.createdAt, by: h.by, icon: h.said ? SAID[h.said][1] : 'chat', t: h.said ? SAID[h.said][0] : '', x: h.text, next: [h.next && `Next: ${h.next}`, h.due && `by ${dayMonth(h.due)}`].filter(Boolean).join(', '), chat: h.src === 'chat', hot: h.said === 'stuck' }));
+  filesFor(n.id).filter(isKept).forEach(f => out.push({ at: f.createdAt, by: f.by, icon: 'clip', t: `${PAPER_NAME[f.paper] || 'Photo or paper'} added`, file: f.id }));
+  if (!n.stub) {
+    (n.quotes || []).forEach(q => out.push({ at: day(q.at || n.createdAt.slice(0, 10)), icon: 'tag', t: `Quote: ${cost(q.price, q.cur)} from ${(supOf(q.sup) || {}).name || 'a supplier'}` }));
+    if (n.order) out.push({ at: day(n.order.date), icon: 'factory', t: `Decided: ${(supOf(n.order.sup) || {}).name || 'a supplier'}, ${cost(needTotal(n), n.order.cur)}` });
+    taskPays(n.id).forEach(e => out.push({ at: `${e.at}:00`, by: e.by, icon: 'cash', t: `Paid ${money(e.amount, e.cur)} to ${e.paidTo}`, pay: e.id }));
+  }
+  [['inspected', 'search', 'Checked at the factory'], ['shipped', 'ship', 'On the way'], ['received', 'tick', isBuy(n) ? 'Received' : 'Closed as finished'], ['dropped', 'no', 'Not doing it']].forEach(([s, icon, t]) => { if ((n.steps || {})[s]) out.push({ at: `${n.steps[s]}T23:59:00`, icon, t }); });
+  const when = at => (/T(00:00|23:59):00$/.test(at) ? fmtDate(at.slice(0, 10)) : fmtAbs(at.slice(0, 16)));
+  return out.filter(x => x.at).sort((a, b) => b.at.localeCompare(a.at)).map(x => `<li class="${x.hot ? 'hot' : ''}"><span class="ntile ${x.hot ? 'hot' : ''}">${ico(x.icon)}</span><div>${x.t ? `<b>${esc(x.t)}</b>` : ''}${x.x ? `<p class="pre">${esc(x.x)}</p>` : ''}${x.next ? `<p class="dy-next">${esc(x.next)}</p>` : ''}
+    <small>${esc([when(x.at), x.by].filter(Boolean).join(' · '))}${x.chat ? ' · from a chat with Claude' : ''}${x.file ? ` · <button class="link" data-act="showFile" data-id="${esc(x.file)}">Open</button>` : ''}${x.pay ? ` · <button class="link" data-act="open" data-kind="E" data-id="${esc(x.pay)}">Open</button>` : ''}</small></div></li>`).join('');
+}
+// "What happened?": the person it is given to says how it went; an admin may write on any task
+function reportForm(n) {
+  const mine = givenToMe(n), now = taskNow(n);
+  const pick = (v, t, on) => `<label><input type="radio" name="said" value="${v}" ${on ? 'checked' : ''}><span>${t}</span></label>`;
+  return `<section class="tk-part tk-say"><h3>${mine ? 'What happened?' : 'Write in the diary'}</h3>
+    <form data-form="report" data-id="${esc(n.id)}">
+      <textarea class="plain" name="text" rows="2" maxlength="2000" aria-label="What happened" placeholder="${isBuy(n) ? 'e.g. They answered: new price on Monday.' : 'e.g. Papers handed in, they call us on Friday.'}"></textarea>
+      <div class="chips">${mine ? pick('done', 'Finished') + pick('going', 'Not yet, working on it', true) + pick('stuck', 'Stuck') : pick('', 'Just a note', true) + pick('done', 'It is finished') + pick('stuck', 'Stuck')}</div>
+      <details class="more tk-more"><summary>${now.next || now.due ? 'Change the next step or its day' : 'Set the next step and its day'}</summary>
+        ${textField('next', 'Next step', 'e.g. Check the new quote', '', false)}
+        <label class="fld"><span>By <em>(you are reminded that day)</em></span><input type="date" name="due" min="${today()}"></label></details>
+      <p class="err"></p><button class="btn small primary">${mine ? 'Send' : 'Add to the diary'}</button></form></section>`;
+}
+function taskPage(n) {
+  const id = n.id, admin = taskAdmin(), mine = givenToMe(n), now = taskNow(n), st = taskState(n), open = taskOpen(n), other = filesFor(id).filter(f => !f.paper && isKept(f)), pics = other.filter(isPic), rest = other.filter(f => !isPic(f));
+  const link = (act, label, x = '') => `<button class="link" data-act="${act}" data-id="${esc(id)}" ${x}>${label}</button>`, checks = admin && open && now.said === 'done', place = [taskPlace(n), n.div].filter(Boolean).join(' › ');
+  return `<article class="tk-one ${open ? '' : 'done'}" data-id="${esc(id)}">
+    <header class="tk-head">${taskCircle(n, 'big')}<div><h2 data-raw>${esc(n.t)}</h2><p>${esc([place, mine ? 'Yours to do' : n.whoN ? `Given to ${n.whoN}` : 'Given to nobody yet'].filter(Boolean).join(' · '))}</p></div>${admin ? `<button class="tk-edit" data-act="editTask" data-id="${esc(id)}" aria-label="Edit the task" title="Edit">${ico('pen')}</button>` : ''}</header>
+    ${checks ? `<section class="tk-now check"><b>${esc(firstName(now.saidBy.by))} says it is finished</b><p class="pre">${esc(now.saidBy.text)}</p><div class="tk-acts"><button class="btn small in" data-act="needStep" data-to="received" data-id="${esc(id)}">${ico('tick')} Yes, finished</button><button class="btn small ghost" data-act="taskBack" data-id="${esc(id)}">Not finished yet</button></div></section>`
+      : open ? `<section class="tk-now ${st.hot ? 'hot' : ''}"><div><small>Next step</small>${st.label ? `<i class="tag ${st.hot ? 'hot' : ''}">${esc(st.label)}</i>` : ''}</div><p>${now.next ? esc(now.next) : admin ? link('editTask', 'Write the next step and its day') : 'Not written yet'}</p></section>`
+      : `<section class="tk-now over"><p>${n.status === 'dropped' ? 'Not doing it' : 'Finished'}${(n.steps || {})[n.status] ? `, ${esc(fmtDate(n.steps[n.status]))}` : ''}</p>${admin ? link('needStep', 'Open it again', 'data-to="tobuy"') : ''}</section>`}
+    ${n.notes ? `<p class="pre tk-notes">${esc(n.notes)}</p>` : ''}
+    ${isBuy(n) ? taskSteps(n) : ''}
+    ${open && (admin || mine) ? reportForm(n) : ''}
+    <section class="tk-part"><h3>Diary</h3><ol class="diary">${taskDiary(n)}</ol></section>
+    ${other.length || admin || mine ? `<section class="tk-part"><h3>Photos and other papers</h3>${pics.length ? `<div class="thumbs">${pics.map(f => `<button type="button" data-act="showFile" data-id="${esc(f.id)}" aria-label="Open the photo"><img alt="" data-thumb="${esc(f.id)}"></button>`).join('')}</div>` : ''}<div class="tk-papers">${rest.map(f => paperChip({ ...f, note: f.name })).join('')}${admin || mine ? attachButton(id, `${ico('camera')}<span>Add a photo or paper</span>`).replace('btn ghost', 'tk-paper add') : ''}</div></section>` : ''}
+    ${admin && isBuy(n) ? `<details class="tk-fold tk-part" data-k="specs"><summary>Sizes and details${(n.specs || []).length ? ` (${n.specs.length})` : ''}</summary>${(n.specs || []).length ? `<dl class="facts">${n.specs.map(([k, v, fid]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}${fid ? `<button type="button" class="spec-thumb" data-act="showFile" data-id="${esc(fid)}" aria-label="Open the photo of ${esc(k)}"><img alt="" data-thumb="${esc(fid)}"></button>` : ''}</dd></div>`).join('')}</dl>` : '<p class="muted">Colour, sizes, material. Each becomes a line to check at the factory.</p>'}${link('editNeed', (n.specs || []).length ? 'Change them' : 'Add them')}</details>` : ''}
+    ${admin && n.whoN && !mine ? `<p class="muted tk-foot">${esc(firstName(n.whoN))} sees this task, its diary and plain photos. Not the prices, quotes or payment slips.</p>` : ''}
+    ${admin ? `<div class="tk-end">${open ? link('needStep', 'Not doing it', 'data-to="dropped"') : ''}${link('delNeed', 'Delete the task')}</div>` : ''}</article>`;
+}
+
+/* ---------- ticking off ---------- */
+// The circle: ticked by an admin the task is closed (and Undo puts it back as it was); ticked by whoever does it, an admin is asked to look
+async function tickTask(b) {
+  const n = needOf(b.dataset.id);
+  if (!n) return render();
+  if (!taskAdmin()) {
+    if (!givenToMe(n) || !taskOpen(n) || !await sure(`Is it finished?\n\n${n.t}\n\nAn admin is asked to look at it.`, 'Yes, finished')) return;
+    sayOn(n, { text: 'Finished.', said: 'done' }); toast('Sent: an admin looks at it');
+    return render();
+  }
+  const open = taskOpen(n), row = b.closest('.tk-row');
+  if (!open || !row) return needStep(n.id, open ? 'received' : 'tobuy');
+  row.classList.add('done'); b.classList.add('on'); // seen ticked, then it goes to the done ones
+  setTimeout(() => needStep(n.id, 'received'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+}
+function needStep(id, to) {
+  const n = needOf(id), by = myName() || S.lastBy || '';
+  if (!n || !BUY_STATES.includes(to) || n.status === to) return render();
+  const again = to === 'tobuy' && !taskOpen(n), { received, dropped, ...was } = n.steps || {}, next = again ? (was.shipped ? 'shipped' : n.order ? 'ordered' : 'tobuy') : to;
+  const steps = again ? was : { ...(n.steps || {}), [next]: today() };
+  const set = (rec, what) => update({ needs: S.needs.map(x => (x.id === id ? { ...x, ...rec, editedAt: stampSec(), editedBy: by } : x)), log: logWith([['Edited', id, `${n.t}: ${what}`]], by) });
+  set({ status: next, steps }, `${BUY_STATE[n.status][1]} → ${BUY_STATE[next][1]}`);
+  if (again && taskNow(n).said === 'done') sayOn(n, { text: 'Opened again.', said: 'back' });
+  render();
+  if (again) return toast('Opened again ✓');
+  toast(to === 'received' ? 'Done ✓' : to === 'dropped' ? 'Not doing it' : `${BUY_STATE[to][1]} ✓`, ['Undo', () => { const x = needOf(id); if (x && x.status === next) { set({ status: n.status, steps: n.steps || {} }, 'ticked by mistake, put back'); render(); toast('Put back ✓'); } }]);
+}
+function sayOn(n, rec) {
+  const [[id], seq] = nextIds('H', 1, S.seq), by = myName() || S.lastBy || '';
+  update({ reports: [...S.reports, { id, task: n.id, ...rec, by, createdAt: stampSec() }], seq });
+}
+function saveReport(f) {
+  const n = needOf(f.dataset.id), v = Object.fromEntries(new FormData(f)), said = SAID[v.said] ? v.said : '', text = String(v.text || '').trim().slice(0, 2000) || (said === 'done' ? 'Finished.' : '');
+  if (!n) return render();
+  if (!text) return formErr(f, 'text', 'Write in a few words what happened');
+  sayOn(n, { text, ...(said ? { said } : {}), ...(clean(v.next) ? { next: clean(v.next) } : {}), ...(DATE_RE.test(v.due) ? { due: v.due } : {}) });
+  f.reset(); taskDrafts.delete(n.id);
+  if (said === 'done' && taskAdmin()) return needStep(n.id, 'received'); // an admin's own word closes it
+  toast(said === 'done' ? 'Sent: an admin looks at it' : 'Saved in the diary ✓');
+  render();
+}
+async function taskBack(id) {
+  const n = needOf(id), why = n && clean(await askText('What is still to do? They read it on their phone.', '', 'Send it back'));
+  if (!why) return;
+  sayOn(n, { text: why, said: 'back' });
+  toast('Sent back'); render();
+}
+// a payment for it, filled in: from the bank, to the factory chosen, for what is left
+function payTask(id) {
+  const n = needOf(id), m = n && taskMoney(n), sup = n && n.order && supOf(n.order.sup);
+  if (n) expenseForm(null, { need: id, cur: 'USD', mode: 'Bank', paidTo: sup ? sup.name : '', reason: n.t, project: n.project || '', amount: m.left > 0 && m.pays.length ? m.left : '', location: '' });
+}
+
+/* ---------- a payment already in Accounts, linked to the task it was for (owner, 27 Dec 2026: "yes, build it") ---------- */
+// A payment names its task (need): what is recorded from a task has it from the start, any other is linked here, from the task
+// ("Link one already in Accounts") or from the payment's own page. One payment, one task; unlinking changes nothing in the money.
+const taskLinkable = e => !e.worker && !e.deleted;
+const sameName = (a, b) => { const w = t => new Set(clean(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x => x.length > 3 && !/^(company|limited|trading|machinery|factory|industry|supplies)$/.test(x))), x = w(a); return [...w(b)].some(y => x.has(y)); };
+function linkTaskSheet(id) {
+  const n = needOf(id), o = n && n.order, m = n && taskMoney(n);
+  if (!n || !taskAdmin()) return;
+  openSheet(`${head('Link a payment', '', n.t)}
+    <p class="muted">${o && m.left > 0 ? `${esc(money(m.left, 'USD'))} is still to pay. ` : ''}Tap the payment that was for this task. The likely ones come first.</p>
+    <form data-form="taskPayFind" data-id="${esc(id)}">${searchBox('q', 'Amount, name, reason or date')}</form>
+    <div id="taskPays">${taskPayRows(id, '')}</div>`);
+}
+function taskPayRows(id, q) {
+  const n = needOf(id), words = q.toLowerCase().split(/\s+/).filter(Boolean), names = n ? [n.order, ...(n.quotes || [])].map(x => x && (supOf(x.sup) || {}).name).filter(Boolean).join(' ') : '';
+  const likely = e => sameName(names, `${e.paidTo} ${e.reason}`) || sameName(n.t, e.reason), hay = e => [e.paidTo, e.reason, e.location, String(e.amount), plain(e.amount), e.cur, e.at.slice(0, 10), fmtDate(e.at.slice(0, 10)), accountOf(e.mode)].join(' ').toLowerCase();
+  const list = !n ? [] : S.expenses.filter(e => taskLinkable(e) && e.need !== id && words.every(w => hay(e).includes(w))).map(e => ({ e, r: words.length ? 0 : (likely(e) ? 0 : 1) + (e.need ? 2 : 0) })).sort((a, b) => a.r - b.r || byAt(b.e, a.e)).slice(0, 60);
+  if (!list.length) return empty('No payment matches', 'Try fewer words, or only the amount.');
+  return `<div class="card list inset">${list.map(({ e, r }) => { const t = e.need && needOf(e.need);
+    return `<button class="row" data-act="pickTaskPay" data-id="${esc(e.id)}" data-task="${esc(id)}"><span class="ntile ${!r && !words.length ? 'in' : 'quiet'}">${ico('cash')}</span><span class="main"><span class="t"><span class="tt">${esc(e.paidTo)}</span>${e.need ? `<i class="tag warn">${t ? `For: ${esc(t.t)}` : 'For another task'}</i>` : ''}</span><span class="s">${esc([e.reason, fmtDate(e.at.slice(0, 10)), accountOf(e.mode)].filter(Boolean).join(' · '))}</span></span><span class="amt">${esc(money(e.amount, e.cur))}</span></button>`; }).join('')}</div>`;
+}
+// it is looked at again after the question: another phone may have changed the payment or the task meanwhile
+async function linkTask(eid, id) {
+  const look = () => S.expenses.find(e => e.id === eid && taskLinkable(e)), e = look(), n = needOf(id);
+  if (!taskAdmin()) return;
+  if (e && n && e.need && e.need !== id) {
+    const t = needOf(e.need);
+    if (!await sure(`This payment is already linked to ${t ? `\u201c${t.t}\u201d` : 'another task'}. Move it to \u201c${n.t}\u201d?`, 'Move it')) return;
+  }
+  const now = look();
+  if (!now || !needOf(id) || now.need !== (e || {}).need) return say('This payment or the task was changed on another device meanwhile. Look at it again.');
+  setTask(eid, id);
+  goTask(id); toast('Linked ✓');
+}
+function setTask(eid, id) {
+  const by = myName() || S.lastBy || '', e = S.expenses.find(x => x.id === eid), at = { editedAt: stampSec(), editedBy: by }, was = e.need;
+  update({ expenses: S.expenses.map(x => { if (x.id !== eid) return x; const { need, ...rest } = x; return { ...rest, ...(id ? { need: id } : {}), ...at }; }),
+    log: logWith([[id ? 'Linked' : 'Unlinked', id || was, `Payment ${money(e.amount, e.cur)} to ${e.paidTo} (${eid}) ${id ? 'to' : 'from'} the task ${(needOf(id || was) || {}).t || ''}`]], by) });
+}
+function unlinkTask(eid) {
+  const e = S.expenses.find(x => x.id === eid && !x.deleted), id = e && e.need;
+  if (!id || !taskAdmin()) return render();
+  setTask(eid, '');
+  closeAll(); render();
+  toast('Unlinked. It stays in Accounts', ['Undo', () => { const x = S.expenses.find(y => y.id === eid && !y.deleted); if (x && !x.need && needOf(id)) { setTask(eid, id); render(); } }]);
+}
+// on a payment's own page: the task it was for, or a way to say so
+function taskLinks(r) {
+  if (!taskAdmin() || !taskLinkable(r)) return '';
+  const n = r.need && needOf(r.need), line = (act, id, icon, t, s, more = '') => `<div class="card list inset ent-list"><button class="row go" data-act="${act}" data-id="${esc(id)}"><span class="ntile quiet">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${esc(t)}</span></span>${s ? `<span class="s">${s}</span>` : ''}</span></button>${more}</div>`;
+  if (n) return `${line('openNeed', n.id, 'list', n.t, 'The task it was for')}<p class="center tk-unlink"><button class="link" data-act="unlinkTask" data-id="${esc(r.id)}">Unlink it from this task</button></p>`;
+  return r.need || !tasks().some(isBuy) ? '' : line('taskOfPay', r.id, 'link', 'Link to a task', '');
+}
+function taskOfPay(eid) {
+  const e = S.expenses.find(x => x.id === eid && taskLinkable(x));
+  if (!e) return;
+  const like = n => sameName([n.order, ...(n.quotes || [])].map(x => x && (supOf(x.sup) || {}).name).filter(Boolean).join(' '), `${e.paidTo} ${e.reason}`) || sameName(n.t, e.reason);
+  const l = tasks().filter(n => isBuy(n) && n.status !== 'dropped').map(n => ({ n, r: like(n) ? 0 : taskOpen(n) ? 1 : 2 })).sort((a, b) => a.r - b.r || a.n.t.localeCompare(b.n.t));
+  openSheet(`${head('Which task was it for?', '', `${money(e.amount, e.cur)} to ${e.paidTo}`)}
+    <div class="card list inset">${l.map(({ n, r }) => `<button class="row" data-act="pickTaskPay" data-id="${esc(eid)}" data-task="${esc(n.id)}"><span class="ntile ${r ? 'quiet' : 'in'}">${ico(taskOpen(n) ? 'list' : 'tick')}</span><span class="main"><span class="t"><span class="tt">${esc(n.t)}</span></span><span class="s">${esc([taskPlace(n), n.div, n.order && (supOf(n.order.sup) || {}).name, !taskOpen(n) && 'Done'].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>`);
+}
+
 /* ---------- suppliers and factories, and inspecting what was ordered from each (admins only) ---------- */
 // A supplier (kind U) is a factory, trader or shop: where it is, who to talk to and how. Its page lists what it quoted and
 // what was ordered there. Inspection happens per supplier (owner, 16 Oct 2026: "factory 1 and 2 separately"): every item
@@ -8041,10 +7993,10 @@ const supItems = id => live(S.needs).filter(n => n.order && n.order.sup === id);
 const supQuoted = id => live(S.needs).filter(n => (n.quotes || []).some(q => q.sup === id) && !(n.order && n.order.sup === id));
 const toInspect = id => supItems(id).filter(n => ['ordered', 'inspected'].includes(n.status)).sort((a, b) => a.order.date.localeCompare(b.order.date) || a.t.localeCompare(b.t));
 
+const needLines = l => `<div class="card list inset">${l.map(n => `<button class="row" data-act="openNeed" data-id="${esc(n.id)}"><span class="ntile ${taskOpen(n) ? 'quiet' : 'in'}">${ico(taskOpen(n) ? 'list' : 'tick')}</span><span class="main"><span class="t"><span class="tt">${esc(n.t)}</span></span><span class="s">${esc([n.div, n.order && cost(needTotal(n), n.order.cur), taskOpen(n) ? (stepNow(n) || {}).t : 'Done'].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>`;
 function suppliersSheet() {
   const us = live(S.suppliers).sort((a, b) => a.name.localeCompare(b.name));
   openSheet(`${head('Suppliers and factories', 'out')}
-    ${buyNav('suppliers')}
     <button class="btn out" data-act="addSupplier">＋ Add a supplier</button>
     ${us.length ? `<div class="card list inset" style="margin-top:14px">${us.map(u => { const o = supItems(u.id).length, w = toInspect(u.id).length; return `<button class="row" data-act="openSupplier" data-id="${esc(u.id)}"><span class="dot">🏭</span>
       <span class="main"><span class="t"><span class="tt">${esc(u.name)}</span>${w ? `<i class="tag warn">${w} to inspect</i>` : ''}</span><span class="s">${esc([SUP_KINDS[u.kind], u.city, u.country, o && `${o} ordered`].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`
@@ -8063,14 +8015,14 @@ function supplierDetail(id) {
     ${photoStrip(id)}
     <div class="two" style="margin-top:10px">${attachButton(id, '📷 Card or showroom photo', 'attachment', 'image/*')}${attachButton(id, '📎 Price list (PDF)', 'attachment', 'application/pdf')}</div>
     ${filesList(filesFor(id).filter(f => !isPic(f)), 'Files')}
-    <h3 class="subh">Ordered here (${ordered.length})</h3>${ordered.length ? `${ckList(ordered)}` : '<p class="muted">Nothing yet.</p>'}
-    ${quoted.length ? `<h3 class="subh">Quoted, not ordered (${quoted.length})</h3>${ckList(quoted)}` : ''}
+    <h3 class="subh">Ordered here (${ordered.length})</h3>${ordered.length ? `${needLines(ordered)}` : '<p class="muted">Nothing yet.</p>'}
+    ${quoted.length ? `<h3 class="subh">Quoted, not ordered (${quoted.length})</h3>${needLines(quoted)}` : ''}
     <div class="two" style="margin-top:18px"><button class="btn ghost" data-act="editSupplier" data-id="${esc(id)}">✏️ Edit</button>${ordered.length || quoted.length ? '' : `<button class="btn danger" data-act="delSupplier" data-id="${esc(id)}">🗑 Delete 🔒</button>`}</div>`);
   paintThumbs();
   comeBack(() => supplierDetail(id));
 }
 function supplierForm(old) {
-  const d = old || { kind: 'factory', country: (currentTrip() || {}).country || '' };
+  const d = old || { kind: 'factory', country: '' };
   openSheet(`${head(old ? 'Edit supplier' : 'New supplier', 'out', old?.id)}
     <form data-form="supplier" data-id="${esc(old?.id || '')}">
       ${textField('name', 'Name', 'e.g. Factory One — sofas', d.name)}
@@ -8197,231 +8149,18 @@ function saveInspection(f) {
   toast(fails ? `Saved — ${fails} item${fails === 1 ? '' : 's'} NOT OK` : open ? `Saved — ${open} not fully checked yet` : 'Saved ✓ — all OK');
   inspectSheet(f.dataset.id);
 }
-
-/* ---------- buying trips: who went where and when, its list, what it cost (admins only) ---------- */
-// A trip (kind J) is who travelled, where, the day they left and came back, and why. Items go on its list from the buying
-// list (those to buy where it goes are offered first); its list goes as a PDF or a WhatsApp message. Payments name it (trip)
-// — flights, visas, hotels, local transport, and what was paid for the goods — so its report shows what was ordered, the
-// quotes collected, what is still to buy and what the trip cost (buypdf.js). Owner, 16 Oct 2026.
-const tripName = j => `${j.to} · ${fmtDate(j.out)}`;
-const tripItems = id => live(S.needs).filter(n => n.trip === id || (n.order && n.order.trip === id));
-const tripCosts = id => live(S.expenses).filter(e => e.trip === id).sort(byAt);
-const tripDays = j => (j.back ? `${fmtDate(j.out)} – ${fmtDate(j.back)}` : `from ${fmtDate(j.out)}`);
-// on a payment's form (admins, once there are trips): the buying trip it was for
-function tripSelect(cur) {
-  if (!can('settings')) return '';
-  const js = live(S.trips).sort((a, b) => b.out.localeCompare(a.out)).slice(0, 12);
-  if (cur && tripOf(cur) && !js.some(j => j.id === cur)) js.push(tripOf(cur));
-  return js.length ? `<label class="fld"><span>Trip <em>(optional — a buying trip it was for)</em></span><select name="trip"><option value="">— no trip —</option>${js.map(j => `<option value="${esc(j.id)}" ${j.id === cur ? 'selected' : ''}>${esc(tripName(j))}</option>`).join('')}</select></label>` : '';
-}
-function tripsSheet() {
-  const js = live(S.trips).sort((a, b) => b.out.localeCompare(a.out)), now = today();
-  const row = j => { const items = tripItems(j.id), open = items.filter(n => ['idea', 'tobuy'].includes(n.status)).length, on = j.out <= now && (!j.back || j.back >= now);
-    return `<button class="row" data-act="openTrip" data-id="${esc(j.id)}"><span class="dot">✈️</span><span class="main"><span class="t"><span class="tt">${esc(j.to)}</span>${on ? '<i class="tag warn">Travelling</i>' : j.out > now ? '<i class="tag">Coming</i>' : ''}</span>
-      <span class="s">${esc([tripDays(j), j.who.join(', '), items.length && `${items.length} items${open ? `, ${open} to buy` : ''}`].filter(Boolean).join(' · '))}</span></span></button>`; };
-  openSheet(`${head('Trips', 'out')}
-    ${buyNav('trips')}
-    <button class="btn out" data-act="addTrip">＋ Plan a trip</button>
-    ${js.length ? `<div class="card list inset" style="margin-top:14px">${js.map(row).join('')}</div>` : `<div style="height:14px"></div>${empty('No trips yet', 'Plan one: who goes, where and when. Then put the items to buy on its list.')}`}`);
-  comeBack(tripsSheet);
-}
-function tripForm(old) {
-  const d = old || { who: [myName()].filter(Boolean), out: today(), country: '' };
-  const names = [...new Set([...live(S.trips).flatMap(j => j.who), myName()].filter(Boolean))];
-  openSheet(`${head(old ? 'Edit trip' : 'Plan a trip', 'out', old?.id)}
-    <form data-form="trip" data-id="${esc(old?.id || '')}">
-      ${textField('to', 'Where to', 'e.g. Guangzhou & Foshan', d.to)}
-      <label class="fld"><span>Country</span><input name="country" value="${esc(d.country)}" list="dl-where" maxlength="40" autocomplete="off" placeholder="e.g. China"></label>${listFrom('dl-where', [...WHERES, ...live(S.trips).map(j => j.country)])}
-      <label class="fld"><span>Who travels <em>(names, with commas)</em></span><input name="who" value="${esc(d.who.join(', '))}" list="dl-who" maxlength="200" autocomplete="off" required></label>${listFrom('dl-who', names)}
-      <div class="two"><label class="fld"><span>Leaves on</span><input type="date" name="out" value="${esc(d.out)}" required></label><label class="fld"><span>Back on <em>(optional)</em></span><input type="date" name="back" value="${esc(d.back || '')}"></label></div>
-      ${textField('purpose', 'Why', 'e.g. Furniture and lights for the villa; Canton Fair', d.purpose, false)}
-      <label class="fld"><span>Budget for buying on it, in US dollars <em>(optional)</em></span><input name="budget" inputmode="decimal" value="${esc(d.budget ?? '')}" autocomplete="off"></label>
-      <label class="fld"><span>Notes <em>(optional — flights, hotel, agent, meetings)</em></span><textarea class="plain" name="note" rows="3" maxlength="1000">${esc(d.note)}</textarea></label>
-      <p class="err"></p>
-      <button class="btn out">${old ? 'Save changes' : 'Save the trip'}</button>
-    </form>`);
-}
-const TRIP_LABELS = { to: 'Where to', country: 'Country', who: 'Who', out: 'Leaves on', back: 'Back on', purpose: 'Why', note: 'Notes', budget: 'Budget' };
-function saveTrip(f) {
-  const v = Object.fromEntries(new FormData(f)), old = tripOf(f.dataset.id);
-  const budget = v.budget.trim() ? parseAmount(v.budget) : undefined;
-  if (budget === null) return formErr(f, 'budget', 'Type the budget in dollars, like 50000 — or leave it empty');
-  const rec = { to: clean(v.to), country: clean(v.country), who: tagsFrom(v.who), out: v.out, back: v.back || '', purpose: clean(v.purpose), note: String(v.note || '').trim().slice(0, 1000), budget };
-  if (!rec.to) return formErr(f, 'to', 'Where to?');
-  if (!rec.who.length) return formErr(f, 'who', 'Who travels?');
-  if (!DATE_RE.test(rec.out)) return formErr(f, 'out', 'Choose the day they leave');
-  if (rec.back && rec.back < rec.out) return formErr(f, 'back', 'They come back after they leave');
-  const by = myName() || S.lastBy || '';
-  if (!old) {
-    const [[id], seq] = nextIds('J', 1, S.seq);
-    update({ trips: [...S.trips, { id, ...rec, by, createdAt: stampSec() }], seq, log: logWith([['Added', id, `Trip: ${rec.to}, ${tripDays(rec)} (${rec.who.join(', ')})`]], by) });
-    toast('Trip saved ✓');
-    return tripDetail(id);
-  }
-  const changes = changedOf(old, rec, TRIP_LABELS);
-  if (!changes.length) { closeSheet(); return toast('Nothing changed'); }
-  update({ trips: S.trips.map(j => (j.id === old.id ? { ...j, ...rec, editedAt: stampSec(), editedBy: by } : j)), log: logWith([['Edited', old.id, `Trip ${rec.to}: ${changes.join(', ')} changed`]], by) });
-  toast('Changes saved ✓');
-  tripDetail(old.id);
-}
-// what a trip spends: the goods ordered on it (in dollars, at each order's rate) and its other payments (flights, visas…),
-// split by project with the extra apart, against its budget
-function tripSpend(j) {
-  const goods = tripItems(j.id).filter(n => n.order && n.status !== 'dropped'), by = spendByProject(goods);
-  const other = tripCosts(j.id).filter(e => !e.need), otherUsd = Math.round(other.filter(e => e.cur === 'USD').reduce((t, e) => t + e.amount, 0) * 100) / 100;
-  const goodsUsd = Math.round(Object.values(by).reduce((t, x) => t + x.usd, 0) * 100) / 100, unrated = Object.values(by).some(x => Object.keys(x.unrated).length);
-  return { by, goodsUsd, otherUsd, otherSsp: other.filter(e => e.cur === 'SSP'), total: Math.round((goodsUsd + otherUsd) * 100) / 100, unrated };
-}
-function tripMoneyNote(j) {
-  const sp = tripSpend(j), left = j.budget ? Math.round((j.budget - sp.total) * 100) / 100 : null;
-  if (!sp.total && !j.budget) return '';
-  const rows = Object.entries(sp.by).sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1)).map(([p, t]) => `${esc(p ? projName(p) : EXTRA)}: <b>${esc(usdText(t))}</b>`);
-  return `<div class="note">💰 ${j.budget ? `Budget <b>${esc(money(j.budget, 'USD'))}</b> · ` : ''}spent <b>${esc(money(sp.total, 'USD'))}</b>${left === null ? '' : ` · <b class="${left < 0 ? 'out-c' : ''}">${left < 0 ? `${esc(money(-left, 'USD'))} over` : `${esc(money(left, 'USD'))} left`}</b>`}
-    ${rows.length ? `<br>${rows.join('<br>')}` : ''}${sp.otherUsd ? `<br>Travel and other trip payments: <b>${esc(money(sp.otherUsd, 'USD'))}</b>` : ''}${sp.otherSsp.length ? ` + ${esc(sumText(sp.otherSsp))}` : ''}
-    ${sp.unrated ? '<br><b class="out-c">Some orders have no dollar rate: they are not in the total.</b>' : ''}</div>`;
-}
-function tripDetail(id) {
-  const j = tripOf(id);
-  if (!j) return false;
-  const items = tripItems(id), open = items.filter(n => ['idea', 'tobuy'].includes(n.status)), done = items.filter(n => !open.includes(n)), costs = tripCosts(id);
-  const sups = [...new Set(items.filter(n => n.order).map(n => n.order.sup))].map(supOf).filter(Boolean);
-  openSheet(`${head(j.to, 'out', tripDays(j))}
-    ${facts([['Who', j.who.join(', ')], ['Country', j.country], ['Why', j.purpose]])}
-    ${tripMoneyNote(j)}
-    ${j.note ? `<p class="pre">${esc(j.note)}</p>` : ''}
-    <div class="two"><button class="btn ghost" data-act="tripPdf" data-id="${esc(id)}">📄 Buying list PDF</button><button class="btn ghost" data-act="tripText" data-id="${esc(id)}">💬 List on WhatsApp</button></div>
-    <h3 class="subh">To buy on this trip (${open.length})</h3>
-    ${open.length ? ckSections(open) : '<p class="muted">Nothing yet.</p>'}
-    <button class="btn ghost" data-act="pickForTrip" data-id="${esc(id)}" style="margin-top:10px">＋ Put items from the buying list on it</button>
-    ${done.length ? `<h3 class="subh">Ordered on this trip (${done.length})</h3>${ckList(done)}` : ''}
-    ${sups.length ? `<h3 class="subh">Factories to inspect</h3><div class="card list inset">${sups.map(u => `<button class="row" data-act="inspect" data-id="${esc(u.id)}"><span class="dot">🔍</span><span class="main"><span class="t"><span class="tt">${esc(u.name)}</span></span><span class="s">${toInspect(u.id).length} items</span></span></button>`).join('')}</div>` : ''}
-    <h3 class="subh">What the trip cost (${costs.length})</h3>
-    ${costs.length ? `<p class="note">${sumText(costs)}</p><div class="card list inset">${costs.map(x => itemRow(x, 'E', true)).join('')}</div>` : '<p class="muted">Flights, visas, hotels, transport: link them here, or choose this trip when you add a payment.</p>'}
-    <button class="btn ghost" data-act="linkTripCosts" data-id="${esc(id)}" style="margin-top:10px">🔗 Link payments to this trip</button>
-    <button class="btn out" data-act="tripReport" data-id="${esc(id)}" style="margin-top:16px">📄 Trip report (PDF)</button>
-    ${photoStrip(id)}${filesList(filesFor(id).filter(f => !isPic(f)), 'Files')}
-    <div class="two" style="margin-top:10px">${attachButton(id, '📷 Add a photo', 'attachment', 'image/*')}${attachButton(id, '📎 Tickets, visa (PDF)', 'attachment', 'application/pdf')}</div>
-    <div class="two" style="margin-top:18px"><button class="btn ghost" data-act="editTrip" data-id="${esc(id)}">✏️ Edit</button>${items.length || costs.length ? '' : `<button class="btn danger" data-act="delTrip" data-id="${esc(id)}">🗑 Delete 🔒</button>`}</div>`);
-  paintThumbs();
-  comeBack(() => tripDetail(id));
-}
-async function deleteTrip(id) {
-  const j = tripOf(id);
-  if (!j || tripItems(id).length || tripCosts(id).length || !await unlock('Enter the password to delete this trip.')) return;
-  const by = await confirmBy(`Delete the trip to ${j.to} (${tripDays(j)})?`);
-  if (!by) return;
-  if (tripItems(id).length || tripCosts(id).length) return say(`The trip to ${j.to} has items or payments now, so it stays.`);
-  update({ trips: S.trips.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `Trip: ${j.to}`]], by) });
-  toast('Deleted ✓'); closeAll(); tripsSheet();
-}
-// a picker: open items not on another trip; those to buy where the trip goes are ticked
-function pickForTrip(id) {
-  const j = tripOf(id);
-  if (!j) return;
-  const here = [j.country, j.to].filter(Boolean).map(s => s.toLowerCase()), match = n => !n.where || n.where === 'Anywhere' || here.some(h => h.includes(n.where.toLowerCase()) || n.where.toLowerCase().includes(h));
-  const list = live(S.needs).filter(n => ['idea', 'tobuy'].includes(n.status) && n.trip !== id && !(n.trip && tripOf(n.trip) && (tripOf(n.trip).back || tripOf(n.trip).out) >= today()));
-  openSheet(`${head('Put items on the trip', 'out', j.to)}
-    ${list.length ? `<form data-form="tripPick" data-id="${esc(id)}">
-      <p class="hint">Ticked: to buy in ${esc(j.country || j.to)} or anywhere. Tick or untick, then save.</p>
-      ${needGroups(list).map(([c, l]) => `<h3 class="subh">${esc(c)}</h3><div class="card pad">${l.map(n => `<label class="fld check"><input type="checkbox" name="n" value="${esc(n.id)}" ${match(n) ? 'checked' : ''}><span>${esc(n.t)}<small class="muted">${esc(needLine(n))}</small></span></label>`).join('')}</div>`).join('')}
-      <p class="err"></p><button class="btn out">Put them on the list</button></form>` : empty('Nothing to add', 'Every open item is already on a trip. Add new ones on the shopping list.')}`);
-}
-function saveTripPick(f) {
-  const id = f.dataset.id, ids = new Set($$('input[name=n]:checked', f).map(i => i.value)), by = myName() || S.lastBy || '';
-  if (!ids.size) return formErr(f, null, 'Tick at least one item.');
-  update({ needs: S.needs.map(n => (ids.has(n.id) ? { ...n, trip: id, editedAt: stampSec(), editedBy: by } : n)), log: logWith([['Edited', id, `Trip ${tripOf(id).to}: ${ids.size} items put on its list`]], by) });
-  toast(`${ids.size} on the list ✓`);
-  tripDetail(id);
-}
-// payments around the trip's days (a week either side) that name no trip yet: tick the ones it cost
-function linkTripCosts(id) {
-  const j = tripOf(id);
-  if (!j) return;
-  const from = plusDays(j.out, -21), to = plusDays(j.back || j.out, 14);
-  const list = live(S.expenses).filter(e => !e.trip && !e.worker && e.at.slice(0, 10) >= from && e.at.slice(0, 10) <= to).sort((a, b) => byAt(b, a));
-  // a payment for goods names the item it paid for: the goods are counted once, at their order price
-  const goods = tripItems(id).filter(n => n.order), what = e => `<select name="n|${esc(e.id)}" aria-label="What it paid for" class="paid-for"><option value="">Travel or other (tickets, visa, hotel, transport)</option>${goods.map(n => `<option value="${esc(n.id)}" ${e.need === n.id ? 'selected' : ''}>For: ${esc(n.t)}</option>`).join('')}</select>`;
-  openSheet(`${head('Link payments to the trip', 'out', j.to)}
-    ${list.length ? `<form data-form="tripCosts" data-id="${esc(id)}">
-      <p class="hint">Payments from three weeks before it left to two weeks after it came back. Tick what the trip cost, and say what each was for: a payment for goods is counted once, in the goods.</p>
-      <div class="card pad">${list.map(e => `<div class="link-pay"><label class="fld check"><input type="checkbox" name="e" value="${esc(e.id)}"><span>${esc(money(e.amount, e.cur))} · ${esc(e.reason)}<small class="muted">${esc([fmtDate(e.at.slice(0, 10)), e.paidTo].join(' · '))}</small></span></label>${goods.length ? what(e) : ''}</div>`).join('')}</div>
-      <p class="err"></p><button class="btn out">Link them</button></form>` : empty('No payments around those days', 'Add them in Accounts and choose this trip.')}`);
-}
-function saveTripCosts(f) {
-  const id = f.dataset.id, ids = new Set($$('input[name=e]:checked', f).map(i => i.value)), by = myName() || S.lastBy || '';
-  if (!ids.size) return formErr(f, null, 'Tick at least one payment.');
-  const need = e => { const v = f.elements[`n|${e}`] ? f.elements[`n|${e}`].value : ''; return needOf(v) ? v : undefined; };
-  update({ expenses: S.expenses.map(e => (ids.has(e.id) ? { ...e, trip: id, ...(need(e.id) ? { need: need(e.id) } : {}), editedAt: stampSec(), editedBy: by } : e)),
-    log: logWith([...ids].map(e => ['Edited', e, `Trip: ${tripOf(id).to}${need(e) ? `, for ${needOf(need(e)).t}` : ''}`]), by), lastBy: by });
-  toast(`${ids.size} linked ✓`);
-  tripDetail(id);
-}
-// the trip's list as a message: grouped by category, every detail under each item
-function tripText(id) {
-  const j = tripOf(id), open = j ? tripItems(id).filter(n => ['idea', 'tobuy'].includes(n.status)) : [];
-  if (!j) return '';
-  return `✈️ Buying list — ${j.to}, ${tripDays(j)}\n${needGroups(open).map(([c, l]) => `\n${c.toUpperCase()}\n${l.map(n => `☐ ${n.t}${n.qty ? ` — ${qtyText(n)}` : ''}${[n.project && projName(n.project), n.area].filter(Boolean).length ? ` (${[n.project && projName(n.project), n.area].filter(Boolean).join(', ')})` : ''}${(n.specs || []).length ? `\n   ${n.specs.map(([k, v]) => `${k}: ${v}`).join(' · ')}` : ''}${n.target ? `\n   Target ${cost(n.target, n.cur || 'USD')} each` : ''}`).join('\n')}`).join('\n')}`;
-}
-function tripTextSheet(id) {
-  const text = tripText(id);
-  if (!text) return;
-  openSheet(`${head('The list as a message', 'out')}
-    <textarea class="plain" rows="14" readonly>${esc(text)}</textarea>
-    ${shareButtons(text, 'copyText', '')}`);
-  $$('#sheet [data-act=copyText]').forEach(b => { b.dataset.text = text; });
-}
+// a WeChat ID, an invite, a message: into the clipboard, or shared
 async function copyText(btn) {
   const text = btn.dataset.text || '';
   if (btn.dataset.share) return navigator.share({ text }).catch(() => {});
   try { await navigator.clipboard.writeText(text); toast('Copied ✓'); } catch { askText('Copy it', text, 'Done'); }
 }
 
-/* ---------- buying PDFs: the list, a factory's inspection checklist and report, a trip's report ---------- */
-// All drawn by renderStatement (files.js) on the letterhead: a section per category or per item. The inspection checklist
+/* ---------- a factory's inspection checklist and report, as a PDF ---------- */
+// All drawn by renderStatement (files.js) on the letterhead: a section per item. The inspection checklist
 // has every detail of each item and the usual checks as lines with an OK and a Not OK box — empty to print and tick at the
 // factory, or ticked from what was saved on the phone — with the item's photos to compare against.
-const BUY_COLS = [{ h: 'Item', w: 300, wrap: true }, { h: 'Details', w: 340, wrap: true }, { h: 'Qty', w: 110, right: true }, { h: 'For', w: 170, wrap: true }, { h: 'Status', w: 140, wrap: true }];
-const buyRow = n => [`${n.under && needOf(n.under) ? `↳ ` : ''}${n.sub ? `${n.t} (${n.sub})` : n.t}${n.under && needOf(n.under) ? ` — for: ${needOf(n.under).t}` : ''}`, [...(n.specs || []).map(([k, v]) => `${k}: ${v}`), n.notes].filter(Boolean).join('; '), qtyText(n), [n.project && projName(n.project), n.area].filter(Boolean).join(' · '), BUY_STATE[n.status][1]];
 const pdfName = (title, words) => `${title} ${fileSafe(words)} ${today()}.pdf`;
-async function buyListPdf() {
-  const list = live(S.needs).filter(buyMatches);
-  await shareStatement({ title: 'BUYING LIST', no: statementNo(), date: fmtDate(today()), ref: '',
-    info: [['List', (BUY_TABS[buyView.view] || BUY_TABS.open)[0]], ['Project', buyView.project ? projName(buyView.project) : 'All'], ['Items', String(list.length)], ['Search', buyView.q || '—']],
-    sections: needGroups(list).map(([c, l]) => ({ title: c, cols: BUY_COLS, rows: l.map(buyRow) })), summary: [['Items', String(list.length), true]], verdict: null }, pdfName('Buying list', (BUY_TABS[buyView.view] || BUY_TABS.open)[0]));
-}
-async function tripPdf(id) {
-  const j = tripOf(id), open = j ? tripItems(id).filter(n => ['idea', 'tobuy'].includes(n.status)) : [];
-  if (!j) return;
-  await shareStatement({ title: 'TRIP BUYING LIST', no: statementNo(), date: fmtDate(today()), ref: id, info: tripInfo(j),
-    sections: needGroups(open).map(([c, l]) => ({ title: c, cols: [...BUY_COLS.slice(0, 4), { h: 'Target', w: 140, right: true }], rows: l.map(n => [...buyRow(n).slice(0, 4), n.target ? cost(n.target, n.cur || 'USD') : '']) })),
-    summary: [['Items to buy', String(open.length), true]], verdict: null }, pdfName('Trip list', j.to));
-}
-const tripInfo = j => [['Where to', j.to], ['When', tripDays(j)], ['Who', j.who.join(', ')], ['Why', j.purpose || '—']];
-// totals per currency, for prices in any currency
-const costSum = rows => Object.entries(rows.reduce((t, [cur, n]) => ({ ...t, [cur]: (t[cur] || 0) + Math.round(n * 100) }), {})).map(([cur, c]) => cost(c / 100, cur));
-async function tripReport(id) {
-  const j = tripOf(id);
-  if (!j) return;
-  const items = tripItems(id), ordered = items.filter(n => n.order && n.status !== 'dropped'), open = items.filter(n => ['idea', 'tobuy'].includes(n.status)), costs = tripCosts(id);
-  const seen = new Set(), quotes = items.flatMap(n => (n.quotes || []).filter(q => (q.trip === id || !q.trip) && !seen.has(q.id) && seen.add(q.id)).map(q => [n, q])); // the rest of a part-ordered item carries the same quotes
-  const goods = costSum(ordered.map(n => [n.order.cur, needTotal(n)])), sp = tripSpend(j);
-  await shareStatement({ title: 'TRIP REPORT', no: statementNo(), date: fmtDate(today()), ref: id, info: tripInfo(j),
-    sections: [
-      { title: `Ordered (${ordered.length})`, cols: [{ h: 'Item', w: 330, wrap: true }, { h: 'From', w: 220, wrap: true }, { h: 'Qty', w: 110, right: true }, { h: 'Unit price', w: 180, right: true }, { h: 'Total', w: 220, right: true }],
-        rows: ordered.map(n => [n.t, (supOf(n.order.sup) || {}).name || '', `${plain(n.order.qty)} ${n.unit || ''}`.trim(), cost(n.order.price, n.order.cur), cost(needTotal(n), n.order.cur)]) },
-      ...(quotes.length ? [{ title: `Quotes collected (${quotes.length})`, cols: [{ h: 'Item', w: 330, wrap: true }, { h: 'Supplier', w: 240, wrap: true }, { h: 'Price', w: 170, right: true }, { h: 'Minimum', w: 140 }, { h: 'Ready in', w: 180 }],
-        rows: quotes.map(([n, q]) => [n.t, (supOf(q.sup) || {}).name || '', cost(q.price, q.cur), q.moq || '', q.lead || '']) }] : []),
-      ...(open.length ? [{ title: `Still to buy (${open.length})`, cols: [{ h: 'Item', w: 420, wrap: true }, { h: 'Qty', w: 140, right: true }, { h: 'Details', w: 500, wrap: true }], rows: open.map(n => [n.t, qtyText(n), (n.specs || []).map(([k, v]) => `${k}: ${v}`).join('; ')]) }] : []),
-      { title: 'By project', cols: [{ h: 'For', w: 360, wrap: true }, { h: 'Order lines', w: 200, right: true }, { h: 'Cost in dollars', w: 500, right: true }],
-        rows: Object.entries(sp.by).sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1)).map(([p, t]) => [p ? projName(p) : EXTRA, String(t.items), usdText(t)]) },
-      { title: `What the trip cost (${costs.length})`, cols: [{ h: 'Date', w: 160 }, { h: 'Paid to', w: 260, wrap: true }, { h: 'For', w: 400, wrap: true }, { h: 'Amount', w: 240, right: true }],
-        rows: costs.map(e => [fmtDate(e.at.slice(0, 10)), e.paidTo, e.reason, slipMoney(e.amount, e.cur)]) }],
-    summary: [...goods.map(g => ['Goods ordered', g]), ['Goods in dollars', money(sp.goodsUsd, 'USD')], ['Travel and other payments', money(sp.otherUsd, 'USD')], ...(sp.otherSsp.length ? [['Travel and other, in SSP', sumText(sp.otherSsp)]] : []),
-      ['Spent on the trip', money(sp.total, 'USD'), true], ...(j.budget ? [['Budget', money(j.budget, 'USD')], [sp.total > j.budget ? 'Over budget' : 'Left', money(Math.abs(Math.round((j.budget - sp.total) * 100) / 100), 'USD'), true]] : [])],
-    // a verdict only when every order is in dollars: one with no rate would make "within budget" a guess
-    verdict: j.budget ? (sp.unrated ? { text: 'SOME ORDERS HAVE NO DOLLAR RATE', good: false } : { text: sp.total > j.budget ? 'OVER BUDGET' : 'WITHIN BUDGET', good: sp.total <= j.budget }) : null,
-    notes: j.note ? [['Notes', j.note.split('\n')]] : null }, pdfName('Trip report', j.to));
-}
 // A factory's inspection: blank (to print and tick) or with the results ticked on the phone (saved, or still on the screen)
 async function inspPdf(supId, blank) {
   const u = supOf(supId), items = toInspect(supId).filter(n => blank || inspTouched(inspOf(n)));
@@ -10898,7 +10637,7 @@ function sideItems() {
   const staff = can('staff'), waits = can('edit') ? waiting().length + priceWaits().length : 0;
   return [
     staff && ['Overview', 'tab', 'menu', 'menu'],
-    (can('settings') || tasks().length > 0) && ['Tasks', 'tasks', '', 'tasks', taskCount()],
+    seesTasks() && ['Tasks', 'tasks', 'tasks', 'tasks', taskCount()],
     'Accounts',
     ['Accounts', 'tab', 'home', 'home'], ['History', 'tab', 'hist', 'hist'], can('projects') && ['Projects', 'tab', 'proj', 'proj'],
     staff && 'Company',
@@ -11404,7 +11143,7 @@ const FIND_EACH = 6;
 const PAGES = () => [['Add expense', 'addExpense', 'minus', 'pay payment'], ['Daily wages', 'wages', 'worker', 'day work labour'], can('money') && ['Money received', 'addCredit', 'plus', 'income'], can('money') && ['Move money', 'addMove', 'swap', 'cash bank transfer'], can('money') && ['Change USD to SSP', 'addExchange', 'loop', 'exchange rate dollars pounds'],
   ['Add many payments', 'addBulk', 'list', 'bulk'], ['Notifications', 'bell', 'bell', ''], ['Notification settings', 'notifySettings', 'gear', 'sound lock screen'], signedIn() && ['Change my password', 'changePw', 'key', 'password'], signedIn() && ['Linked devices', 'devices', 'computer', 'qr scan computer sign in'], signedIn() && ['My account', 'account', 'person', 'password code face id'],
   can('staff') && ['Employees', 'tab', 'people', 'staff salary', { tab: 'staff' }], can('staff') && ['Invoices and quotations', 'sales', 'receipt', 'sales'], can('staff') && ['Warehouse', 'stock', 'box', 'stock items'], can('staff') && ['Documents', 'docs', 'doc', 'licence'], can('staff') && ['Regular payments', 'regulars', 'loop', 'rent'],
-  ['History', 'tab', 'clock', 'all payments', { tab: 'hist' }], can('projects') && ['Projects', 'tab', 'tower', '', { tab: 'proj' }], ['Company bank details', 'banks', 'bank', 'account number'], (can('settings') || tasks().length > 0) && ['Tasks', 'tasks', 'list', 'to do reminder buying'], can('settings') && ['New task', 'newTask', 'plus', 'give assign'], can('settings') && ['Shopping list', 'buying', 'cart', 'buying list'], can('edit') && ['Approvals', 'approvals', 'tick', 'changes'], can('edit') && ['What everyone did', 'activity', 'clock', 'log', { days: 7 }],
+  ['History', 'tab', 'clock', 'all payments', { tab: 'hist' }], can('projects') && ['Projects', 'tab', 'tower', '', { tab: 'proj' }], ['Company bank details', 'banks', 'bank', 'account number'], seesTasks() && ['Tasks', 'tasks', 'list', 'to do reminder buying'], can('settings') && ['New task', 'newTask', 'plus', 'give assign'], can('settings') && ['Suppliers', 'suppliers', 'factory', 'factories contacts'], can('edit') && ['Approvals', 'approvals', 'tick', 'changes'], can('edit') && ['What everyone did', 'activity', 'clock', 'log', { days: 7 }],
   can('money') && ['SSP', 'ssp', 'swap', 'dollars changed pounds'], can('logins') && signedIn() && ['Logins', 'users', 'people', 'who may sign in username'], can('phones') && S.link && ['Add a phone', 'invite', 'phone', 'invite link'], (can('staff') || can('settings')) && ['Check a paper', 'checkPaperSheet', 'search', 'genuine voucher receipt code'],
   !isInstalled() && [`Install on this ${thisDevice()}`, 'installApp', 'get', 'desktop app home screen dock'], ['Text size', 'textSize', 'text', 'font bigger larger letters'], ['Check for an update', 'updateApp', 'loop', 'new version'], ['Settings', 'tab', 'gear', 'google sheet backup sync', { tab: 'sheet' }]].filter(p => p && ACTIONS[p[1]]);
 function findAll(q) {
@@ -11425,7 +11164,7 @@ function findAll(q) {
     can('staff') && ['Warehouse', some(of('stock'), m => [m.name, m.cat], m => ({ t: m.name, s: m.cat || '', ic: 'box', act: 'openItem', data: { id: m.id } }))],
     can('staff') && ['Clients', some(of('clients'), c => [c.name, c.phone, c.email], c => ({ t: c.name, s: c.phone || '', ic: 'people', act: 'openClient', data: { id: c.id } }))],
     can('staff') && ['Documents', some(of('docs').filter(v => docKinds().includes(v.kind)), v => [v.title, v.docNo, v.owner], v => ({ t: v.title, s: v.expires ? `Expires ${fmtDate(v.expires)}` : '', ic: 'doc', act: 'openDoc', data: { id: v.id } }))],
-    ['Tasks', some(of('needs').filter(isTask), n => [n.t, n.div, n.whoN, taskPlace(n), n.notes], n => ({ t: n.t, s: [taskPlace(n), n.div, taskState(n).label].filter(Boolean).join(' · '), ic: 'list', act: 'openNeed', data: { id: n.id } }))],
+    ['Tasks', some(of('needs'), n => [n.t, n.div, n.whoN, taskPlace(n), n.notes], n => ({ t: n.t, s: [taskPlace(n), n.div, taskState(n).label].filter(Boolean).join(' · '), ic: 'list', act: 'openNeed', data: { id: n.id } }))],
     can('settings') && ['Suppliers', some(of('suppliers'), s => [s.name, s.city, s.phone], s => ({ t: s.name, s: s.city || '', ic: 'shop', act: 'openSupplier', data: { id: s.id } }))],
   ].filter(g => g && g[1].length);
 }
@@ -11485,7 +11224,7 @@ function viewMenu() {
       <button class="find-btn" data-act="find">${ico('search')}<span>Find anything</span></button>
       <div class="apps">
         ${tile('home', 'Accounts', 'cash', 'tab')}
-        ${can('settings') || tasks().length ? tile('tasks', 'Tasks', 'list', 'tasks') : ''}
+        ${seesTasks() ? tile('tasks', 'Tasks', 'list', 'tasks') : ''}
         ${tile('staff', 'Employees', 'people', 'tab')}
         ${tile('docs', 'Documents', 'doc', 'docs')}
         ${can('staff') ? tile('sales', 'Invoices', 'receipt', 'sales') + tile('stock', 'Warehouse', 'box', 'stock') : ''}
@@ -11770,8 +11509,7 @@ const ACTIONS = {
   remakeInvoice: b => remakeInvoice(b.dataset.id),
   addLine: () => { $('.ilines').insertAdjacentHTML('beforeend', lineRow()); $('.iline:last-child input').focus(); },
   advances: () => advancesSheet(),
-  buying: () => buyingSheet(), textSize: () => textSizeSheet(), tasks: () => tasksSheet(), newTask: () => taskForm(), editTask: b => taskForm(needOf(b.dataset.id)), payTask: b => payTask(b.dataset.id), taskBack: b => taskBack(b.dataset.id), taskOk: b => needStep(b.dataset.id, 'received'), needFull: b => needDetail(b.dataset.id, true),
-  pasteList: () => pasteListSheet(),
+  textSize: () => textSizeSheet(), tasks: () => goTasks(), tickTask: b => tickTask(b), linkTask: b => linkTaskSheet(b.dataset.id), pickTaskPay: b => linkTask(b.dataset.id, b.dataset.task), unlinkTask: b => unlinkTask(b.dataset.id), taskOfPay: b => taskOfPay(b.dataset.id), slipTask: b => slipTask(b), newTask: () => taskForm(), editTask: b => taskForm(needOf(b.dataset.id)), payTask: b => payTask(b.dataset.id), taskBack: b => taskBack(b.dataset.id),
   budgets: () => budgetsSheet(),
   ssp: () => sspSheet(),
   doubles: () => doublesSheet(),
@@ -11789,14 +11527,10 @@ const ACTIONS = {
     const e = S.expenses.find(x => x.id === b.dataset.id && !x.deleted); if (e && await unlock('Enter the password to turn this payment into a change.')) exchangeForm(null, e);
   },
   paySsp: () => expenseForm(null, { cur: 'SSP' }),
-  tickNeed: b => tickNeed(b.dataset.id),
-  buyTab: b => { buyView = { ...buyView, view: b.dataset.tab }; buyingSheet(); },
   addAlloc: () => { $('#sheet .allocs').insertAdjacentHTML('beforeend', allocRow()); refreshOrder($('#sheet form')); },
   delAlloc: b => { const f = b.closest('form'); b.closest('.alloc-row').remove(); refreshOrder(f); },
-  addNeed: () => needForm(),
   openNeed: b => needDetail(b.dataset.id),
   editNeed: b => needForm(needOf(b.dataset.id)),
-  copyNeed: b => copyNeed(b.dataset.id),
   delNeed: b => deleteNeed(b.dataset.id),
   needStep: b => needStep(b.dataset.id, b.dataset.to),
   addQuote: b => quoteForm(b.dataset.id),
@@ -11809,7 +11543,6 @@ const ACTIONS = {
     const row = b.dataset.k && free ? free : rows.lastElementChild; $(b.dataset.k ? '[name=sv]' : '[name=sk]', row).focus();
   },
   delSpec: b => b.closest('.spec-row').remove(),
-  buyListPdf: () => buyListPdf(),
   suppliers: () => suppliersSheet(),
   addSupplier: () => supplierForm(),
   openSupplier: b => supplierDetail(b.dataset.id),
@@ -11817,16 +11550,6 @@ const ACTIONS = {
   delSupplier: b => deleteSupplier(b.dataset.id),
   inspect: b => inspectSheet(b.dataset.id),
   inspPdf: b => inspPdf(b.dataset.id, !!b.dataset.blank),
-  trips: () => tripsSheet(),
-  addTrip: () => tripForm(),
-  openTrip: b => tripDetail(b.dataset.id),
-  editTrip: b => tripForm(tripOf(b.dataset.id)),
-  delTrip: b => deleteTrip(b.dataset.id),
-  pickForTrip: b => pickForTrip(b.dataset.id),
-  linkTripCosts: b => linkTripCosts(b.dataset.id),
-  tripPdf: b => tripPdf(b.dataset.id),
-  tripText: b => tripTextSheet(b.dataset.id),
-  tripReport: b => tripReport(b.dataset.id),
   copyText: b => copyText(b),
   makeAdvance: b => makeAdvance(b.dataset.id),
   undoAdvance: b => undoAdvance(b.dataset.id),
@@ -11839,8 +11562,8 @@ const ACTIONS = {
 };
 const FORMS = { wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
   signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
-  stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
-  idea: saveIdea, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, trip: saveTrip, tripPick: saveTripPick, tripCosts: saveTripCosts, buyFilter: filterBuying, pasteList: savePasteList, subIdea: saveSubIdea, budgets: saveBudgets, exchange: saveExchange };
+  stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, taskPayFind: f => { $('#taskPays').innerHTML = taskPayRows(f.dataset.id, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
+  taskQuick: quickTask, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, budgets: saveBudgets, exchange: saveExchange };
 
 function refreshAmount(input) {
   const n = parseAmount(input.value);
@@ -11889,17 +11612,16 @@ document.addEventListener('input', e => {
   if (t.name === 'invite' && t.form) { inviteHint(t.form); if (parseInvite(t.value)) qrStart(); }
   if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
-  if (t.form && t.form.dataset.form === 'buyFilter' && t.name === 'q') filterBuying(t.form);
   if (t.form && t.form.dataset.form === 'taskFilter' && t.name === 'q') filterTasks(t.form);
   if (t.form && t.form.dataset.form === 'exchange') refreshExchange(t.form, t);
   // a new item's category follows its name until one is chosen by hand
   if (t.name === 't' && t.form && t.form.dataset.form === 'need' && !t.form.dataset.catSet) { const c = guessCat(t.value), sel = t.form.elements.cat; if ([...sel.options].some(o => o.value === c) && sel.value !== c) { sel.value = c; $('.spec-sugg', t.form).outerHTML = specChips(c); } }
   if (t.form && t.form.dataset.form === 'inspect') keepInspDraft(t.form, t);
-  if (t.name === 'list' && t.form && t.form.dataset.form === 'pasteList') countPasted(t.form);
   if (t.form && t.form.dataset.form === 'order') refreshOrder(t.form, t);
   // the warehouse
   if (t.form && t.form.dataset.form === 'receive') refreshReceive(t.form);
   if (t.form && t.form.dataset.form === 'stockFilter') filterStock(t.form);
+  if (t.form && t.form.dataset.form === 'taskPayFind') $('#taskPays').innerHTML = taskPayRows(t.form.dataset.id, t.value);
   if (t.form && t.form.dataset.form === 'payFind') $('#payList').innerHTML = payRows(t.form.dataset.id, t.form.dataset.w, t.value);
   if (t.form && t.form.dataset.form === 'shopFind') showShop(t.value, '');
   if (t.dataset.cart !== undefined) cartSet(t.dataset.cart, parseNum(t.value) || 0);
@@ -11942,7 +11664,6 @@ document.addEventListener('change', e => {
   if (t.name === 'periods' && t.form && t.form.dataset.form === 'expense') refreshPeriods(t.form);
   if (t.form && t.form.dataset.form === 'invoice') refreshInvoice(t.form);
   if (t.name === 'pick' && t.form) updatePick(t.form);
-  if (t.form && t.form.dataset.form === 'buyFilter' && t.name !== 'q') filterBuying(t.form);
   if (t.form && t.form.dataset.form === 'taskFilter' && t.name !== 'q') filterTasks(t.form);
   if (t.form && t.form.dataset.form === 'inspect') keepInspDraft(t.form, t);
   if (t.name === 'cat' && t.form && t.form.dataset.form === 'need') { t.form.dataset.catSet = '1'; $('.newcat', t.form).hidden = t.value !== '__new'; $('.spec-sugg', t.form).outerHTML = specChips(t.value); }
@@ -11960,8 +11681,6 @@ document.addEventListener('paste', e => {
   // a picture pasted on a detail line (only a picture: text copied from Excel or Word comes with a picture too, and stays text)
   const pic = e.clipboardData && [...e.clipboardData.items].find(i => i.kind === 'file' && i.type.startsWith('image/'));
   if (pic && t.closest && t.closest('.spec-row') && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); return specPicked(t.closest('.spec-row'), pic.getAsFile()); }
-  // several lines pasted into the idea box: they become a list, one idea per line
-  if (t.name === 't' && t.form && t.form.dataset.form === 'idea' && e.clipboardData && /\n\s*\S/.test(e.clipboardData.getData('text').trim())) { e.preventDefault(); return pasteListSheet(e.clipboardData.getData('text')); }
   if (t.name !== 'invite' || !e.clipboardData) return;
   e.preventDefault();
   t.value = e.clipboardData.getData('text').trim();

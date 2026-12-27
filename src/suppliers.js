@@ -11,10 +11,10 @@ const supItems = id => live(S.needs).filter(n => n.order && n.order.sup === id);
 const supQuoted = id => live(S.needs).filter(n => (n.quotes || []).some(q => q.sup === id) && !(n.order && n.order.sup === id));
 const toInspect = id => supItems(id).filter(n => ['ordered', 'inspected'].includes(n.status)).sort((a, b) => a.order.date.localeCompare(b.order.date) || a.t.localeCompare(b.t));
 
+const needLines = l => `<div class="card list inset">${l.map(n => `<button class="row" data-act="openNeed" data-id="${esc(n.id)}"><span class="ntile ${taskOpen(n) ? 'quiet' : 'in'}">${ico(taskOpen(n) ? 'list' : 'tick')}</span><span class="main"><span class="t"><span class="tt">${esc(n.t)}</span></span><span class="s">${esc([n.div, n.order && cost(needTotal(n), n.order.cur), taskOpen(n) ? (stepNow(n) || {}).t : 'Done'].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>`;
 function suppliersSheet() {
   const us = live(S.suppliers).sort((a, b) => a.name.localeCompare(b.name));
   openSheet(`${head('Suppliers and factories', 'out')}
-    ${buyNav('suppliers')}
     <button class="btn out" data-act="addSupplier">＋ Add a supplier</button>
     ${us.length ? `<div class="card list inset" style="margin-top:14px">${us.map(u => { const o = supItems(u.id).length, w = toInspect(u.id).length; return `<button class="row" data-act="openSupplier" data-id="${esc(u.id)}"><span class="dot">🏭</span>
       <span class="main"><span class="t"><span class="tt">${esc(u.name)}</span>${w ? `<i class="tag warn">${w} to inspect</i>` : ''}</span><span class="s">${esc([SUP_KINDS[u.kind], u.city, u.country, o && `${o} ordered`].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>`
@@ -33,14 +33,14 @@ function supplierDetail(id) {
     ${photoStrip(id)}
     <div class="two" style="margin-top:10px">${attachButton(id, '📷 Card or showroom photo', 'attachment', 'image/*')}${attachButton(id, '📎 Price list (PDF)', 'attachment', 'application/pdf')}</div>
     ${filesList(filesFor(id).filter(f => !isPic(f)), 'Files')}
-    <h3 class="subh">Ordered here (${ordered.length})</h3>${ordered.length ? `${ckList(ordered)}` : '<p class="muted">Nothing yet.</p>'}
-    ${quoted.length ? `<h3 class="subh">Quoted, not ordered (${quoted.length})</h3>${ckList(quoted)}` : ''}
+    <h3 class="subh">Ordered here (${ordered.length})</h3>${ordered.length ? `${needLines(ordered)}` : '<p class="muted">Nothing yet.</p>'}
+    ${quoted.length ? `<h3 class="subh">Quoted, not ordered (${quoted.length})</h3>${needLines(quoted)}` : ''}
     <div class="two" style="margin-top:18px"><button class="btn ghost" data-act="editSupplier" data-id="${esc(id)}">✏️ Edit</button>${ordered.length || quoted.length ? '' : `<button class="btn danger" data-act="delSupplier" data-id="${esc(id)}">🗑 Delete 🔒</button>`}</div>`);
   paintThumbs();
   comeBack(() => supplierDetail(id));
 }
 function supplierForm(old) {
-  const d = old || { kind: 'factory', country: (currentTrip() || {}).country || '' };
+  const d = old || { kind: 'factory', country: '' };
   openSheet(`${head(old ? 'Edit supplier' : 'New supplier', 'out', old?.id)}
     <form data-form="supplier" data-id="${esc(old?.id || '')}">
       ${textField('name', 'Name', 'e.g. Factory One — sofas', d.name)}
@@ -166,4 +166,10 @@ function saveInspection(f) {
   const fails = [...done.values()].filter(i => i.result === 'fail').length, open = [...done.values()].filter(i => i.result === 'open').length;
   toast(fails ? `Saved — ${fails} item${fails === 1 ? '' : 's'} NOT OK` : open ? `Saved — ${open} not fully checked yet` : 'Saved ✓ — all OK');
   inspectSheet(f.dataset.id);
+}
+// a WeChat ID, an invite, a message: into the clipboard, or shared
+async function copyText(btn) {
+  const text = btn.dataset.text || '';
+  if (btn.dataset.share) return navigator.share({ text }).catch(() => {});
+  try { await navigator.clipboard.writeText(text); toast('Copied ✓'); } catch { askText('Copy it', text, 'Done'); }
 }

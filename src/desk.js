@@ -31,7 +31,7 @@ function sideItems() {
   const staff = can('staff'), waits = can('edit') ? waiting().length + priceWaits().length : 0;
   return [
     staff && ['Overview', 'tab', 'menu', 'menu'],
-    (can('settings') || tasks().length > 0) && ['Tasks', 'tasks', '', 'tasks', taskCount()],
+    seesTasks() && ['Tasks', 'tasks', 'tasks', 'tasks', taskCount()],
     'Accounts',
     ['Accounts', 'tab', 'home', 'home'], ['History', 'tab', 'hist', 'hist'], can('projects') && ['Projects', 'tab', 'proj', 'proj'],
     staff && 'Company',

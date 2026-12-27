@@ -38,7 +38,7 @@ function viewMenu() {
       <button class="find-btn" data-act="find">${ico('search')}<span>Find anything</span></button>
       <div class="apps">
         ${tile('home', 'Accounts', 'cash', 'tab')}
-        ${can('settings') || tasks().length ? tile('tasks', 'Tasks', 'list', 'tasks') : ''}
+        ${seesTasks() ? tile('tasks', 'Tasks', 'list', 'tasks') : ''}
         ${tile('staff', 'Employees', 'people', 'tab')}
         ${tile('docs', 'Documents', 'doc', 'docs')}
         ${can('staff') ? tile('sales', 'Invoices', 'receipt', 'sales') + tile('stock', 'Warehouse', 'box', 'stock') : ''}

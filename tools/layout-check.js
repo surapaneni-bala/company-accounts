@@ -79,28 +79,31 @@ const SETUP = () => {
       reports: [{ id: 'H-1', task: 'N-51', text: 'They agreed to the smaller pump and took $300 off.', next: 'Pay the deposit', src: 'chat', uid: 'U-0', by, createdAt: '2026-10-22T12:00:00' }, { id: 'H-2', task: 'N-52', text: 'Handed in, the receipt is in the photo.', said: 'done', uid: 'U-1', by: 'Rita Office-Manager', createdAt: '2026-10-27T12:00:00' }],
       files: [P('F-51', 'N-51', { paper: 'quote' }), P('F-52', 'N-52', { name: 'receipt.jpg', mime: 'image/jpeg' })] };
   };
+  const FRESH = { view: 'me', project: '', q: '', id: '', y: 0 };
+  // the office manager's own tasks, as the sheet gives them: without the prices
+  const asManager = draw => { const was = S.needs; S = { ...S, needs: was.filter(n => n.who === 'U-1').map(({ quotes, order, ...n }) => ({ ...n, stub: true })) }; asRole('manager', draw); S = { ...S, needs: was }; };
   const screens = [
     ['menu', main('menu')], ['accounts', main('home')], ['history', main('hist')], ['projects', main('proj')], ['employees', main('staff')], ['sheet tab', main('sheet')],
     ['add expense', () => expenseForm()], ['pay from a slip', () => { expenseForm(); const f = $('form[data-form=expense]'), s = { kind: 'mobile', amount: 1481000, cur: 'UGX', charge: 1000, at: '2026-10-05T09:07', to: 'Sample Building Materials Manufacturing Company Ltd', why: '', ref: 'APCUG0001', state: 'waiting', odd: true }, p = { name: 'Screenshot 2026-10-05 at 09.07.33 from the phone.jpg' }; f._slip = { p, s }; fillSlip(f, s, { paidTo: '', reason: '', amount: '', location: f.elements.location.value }); $('.slip-in', f).innerHTML = slipSaid(f, p, s); f.elements.fx.value = '3700'; refreshFx(f); }],
     ['slip already there', () => { expenseForm(); const f = $('form[data-form=expense]'), e = S.expenses.find(x => x.id === 'E-1'), s = { kind: 'bank', amount: e.amount, cur: e.cur, at: e.at, to: e.paidTo, why: 'x', ref: 'TB1', charge: 0, state: 'done' }; $('.slip-in', f).innerHTML = slipSaid(f, { name: 'Single-Payment-View-Advice (7) (1).pdf' }, s); }], ['expense', () => detail('E', 'E-1')], ['money received', () => creditForm()], ['settings', () => settingsForm()],
     ['regular payments', () => regularsSheet()], ['bank details', () => banksSheet()], ['bank form', () => bankForm()], ['documents', () => docsSheet()], ['documents company', () => docGroup('co:sample')], ['document', () => docDetail('V-2')], ['document form', () => docForm(null, 'co:sample')],
     ['invoices', () => salesSheet()], ['invoice form', () => invoiceForm('invoice')], ['advances', () => advancesSheet()], ['employee', () => workerDetail('W-2')], ['employee form', () => workerForm(workerOf('W-1'))], ['new employee', () => workerForm()], ['profile photo', () => profileSheet('W-1')],
-    ['buying', () => { buyView = { view: 'open', project: '', q: '' }; buyingSheet(); }], ['buying bought', () => { buyView = { view: 'bought', project: '', q: '' }; buyingSheet(); }],
-    ['tasks', () => { withTasks(); taskView = { view: 'me', project: '', q: '' }; tasksSheet(); }], ['tasks everyone', () => { withTasks(); taskView = { view: 'all', project: '', q: '' }; tasksSheet(); }], ['tasks done', () => { withTasks(); taskView = { view: 'done', project: '', q: '' }; tasksSheet(); }],
-    ['task decided', () => { withTasks(); taskDetail('N-51'); }], ['task to check', () => { withTasks(); taskDetail('N-52'); }], ['task quotes', () => { withTasks(); taskDetail('N-53'); }], ['new task', () => { withTasks(); taskForm(); }], ['edit task', () => { withTasks(); taskForm(needOf('N-51')); }], ['task payment', () => { withTasks(); payTask('N-51'); }],
-    ['tasks menu', () => { withTasks(); main('menu')(); }], ['tasks bell', () => { withTasks(); bellSheet(); }], ['tasks manager', () => { withTasks(); asRole('manager', () => { taskView = { view: 'me', project: '', q: '' }; tasksSheet(); }); }], ['task manager', () => { withTasks(); asRole('manager', () => taskDetail('N-54')); }],
+    ['tasks', () => { withTasks(); taskView = { ...FRESH }; goTasks(); }], ['tasks everyone', () => { withTasks(); taskView = { ...FRESH, view: 'all' }; goTasks(); }], ['tasks done open', () => { withTasks(); taskView = { ...FRESH, view: 'all' }; goTasks(); document.querySelectorAll('#main details').forEach(d => { d.open = true; }); }],
+    ['tasks none', () => empties(() => { taskView = { ...FRESH }; goTasks(); })], ['tasks search', () => { withTasks(); taskView = { ...FRESH, view: 'all', q: 'zzz' }; goTasks(); }],
+    ['task decided', () => { withTasks(); goTask('N-51'); }], ['task to check', () => { withTasks(); goTask('N-52'); }], ['task quotes', () => { withTasks(); goTask('N-53'); }], ['task done', () => { withTasks(); goTask('N-55'); }], ['new task', () => { withTasks(); taskForm(); }], ['edit task', () => { withTasks(); taskForm(needOf('N-51')); }], ['task payment', () => { withTasks(); payTask('N-51'); }],
+    ['task link a payment', () => { withTasks(); linkTaskSheet('N-51'); }], ['payment of a task', () => { withTasks(); detail('E', 'E-90'); }], ['payment to which task', () => { withTasks(); taskOfPay('E-1'); }],
+    ['tasks menu', () => { withTasks(); main('menu')(); }], ['tasks bell', () => { withTasks(); bellSheet(); }], ['tasks manager', () => { withTasks(); asManager(() => { taskView = { ...FRESH }; goTasks(); }); }], ['task manager', () => { withTasks(); asManager(() => goTask('N-54')); }],
     ['text size', () => { noTasks(); textSizeSheet(); }],
-    ['item', () => needDetail('N-1')], ['item form', () => needForm(needOf('N-1'))], ['new item', () => needForm()], ['quote', () => quoteForm('N-1')], ['order', () => orderForm('N-2')],
+    ['item', () => goTask('N-1')], ['item form', () => needForm(needOf('N-1'))], ['quote', () => quoteForm('N-1')], ['order', () => orderForm('N-2')],
     ['suppliers', () => suppliersSheet()], ['supplier', () => supplierDetail('U-1')], ['supplier form', () => supplierForm()], ['inspection', () => inspectSheet('U-1')],
-    ['trips', () => tripsSheet()], ['trip', () => tripDetail('J-1')], ['trip form', () => tripForm(tripOf('J-1'))], ['link payments', () => linkTripCosts('J-1')],
-    ['budgets', () => budgetsSheet()], ['paste list', () => pasteListSheet('one\ntwo')], ['SSP', () => sspSheet()], ['change form', () => exchangeForm()], ['change', () => exchangeDetail('X-1')],
+    ['budgets', () => budgetsSheet()], ['SSP', () => sspSheet()], ['change form', () => exchangeForm()], ['change', () => exchangeDetail('X-1')],
     ['doubles', () => doublesSheet()],
     ['pay salary', () => payForm('W-1', 'salary')], ['pay advance', () => payForm('W-1', 'advance')], ['days not worked', () => absenceForm('W-1')], ['has left', () => leftForm('W-1')],
     ['employee advance', () => empAdvanceSheet('W-1')], ['voucher', () => slipSheet('E', 'E-1')], ['take from advance', () => takeForm('E-5')], ['move money', () => moveForm()], ['bulk', () => bulkForm()],
     ['project', () => projectDetail('P-1')], ['project form', () => projectForm()], ['assign', () => assignSheet('P-1')], ['regular', () => regularDetail('G-1')], ['regular form', () => regularForm()],
     ['bank', () => bankDetail('B-1')], ['document', () => docDetail('V-1')], ['document form', () => docForm(null, 'company')], ['renew', () => renewForm('V-1')],
     ['clients', () => clientsSheet()], ['client', () => clientDetail('K-1')], ['client form', () => clientForm()], ['invoice', () => invoiceDetail('I-1')],
-    ['ship', () => shipForm('N-1')], ['trip text', () => tripTextSheet('J-1')], ['account', () => { session = { user: { id: 'u1', name: 'Amina', role: 'admin', username: 'amina' } }; accountSheet(); }], ['alerts', () => alertsSheet()], ['approvals', () => approvalsSheet()],
+    ['ship', () => shipForm('N-1')], ['account', () => { session = { user: { id: 'u1', name: 'Amina', role: 'admin', username: 'amina' } }; accountSheet(); }], ['alerts', () => alertsSheet()], ['approvals', () => approvalsSheet()],
     ['alerts (connected)', () => { const was = S.link; S = { ...S, link: { u: 'https://example.invalid/x', v: 22, since: 1, logins: true } }; callServer = async () => ({ ok: true, email: 'office@example.com', running: true }); alertsSheet().finally(() => { S = { ...S, link: was }; }); }],
     ['logins (connected)', () => { S = { ...S, link: { u: 'https://example.invalid/x', v: 22, since: 1, logins: true } }; session = { token: 't', user: { id: 'U-0', name: 'Amina', username: 'amina', role: 'admin' } };
       callServer = async () => ({ ok: true, required: false, users: [{ id: 'U-0', name: 'Amina', username: 'amina', role: 'admin', active: true, lastLogin: Date.now() }, { id: 'U-1', name: 'Rita', username: 'rita', role: 'manager', active: true, sees: { all: false, p: ['P-1'], l: ['juba'], u: [] } }, { id: 'U-2', name: 'Tomas', username: 'tomas', role: 'store', active: false }] });
@@ -174,7 +177,7 @@ const CHECK = () => {
   const text = el => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const shown = el => el.getClientRects().length && !el.closest('[hidden]');
   // wider than the screen: the outermost such element only, skipping what scrolls sideways on purpose
-  const wide = [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.subnav, .thumbs, .quick, .cat-row, .mini') && el.getBoundingClientRect().right > W + 0.5);
+  const wide = [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.thumbs, .quick, .cat-row, .mini') && el.getBoundingClientRect().right > W + 0.5);
   wide.filter(el => !wide.includes(el.parentElement)).slice(0, 3).forEach(el => out.push(`${name(el)} is ${Math.round(el.getBoundingClientRect().right - W)}px wider than the screen ("${text(el)}")`));
   // text boxes an iPhone zooms into
   [...root.querySelectorAll('input, select, textarea')].filter(el => !['radio', 'checkbox', 'hidden', 'file', 'range'].includes(el.type) && shown(el) && parseFloat(getComputedStyle(el).fontSize) < 16)
@@ -200,7 +203,7 @@ const CHECK = () => {
   // crowded: a card, note or button right against the next one; two boxes side by side at different heights
   const boxed = el => { const c = getComputedStyle(el), p = getComputedStyle(el.parentElement); return c.display !== 'inline' && c.position !== 'absolute' && c.position !== 'fixed' && ((c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== p.backgroundColor) || c.boxShadow !== 'none' || (parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0)) && el.offsetHeight > 24 && el.offsetWidth > 60; };
   const tight = [];
-  [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.list, .group, .seg, .curseg, .subnav, nav, table, svg, .askbox') && boxed(el)).forEach(el => {
+  [...root.querySelectorAll('*')].filter(el => shown(el) && !el.closest('.list, .group, .seg, .curseg, nav, table, svg, .askbox') && boxed(el)).forEach(el => {
     let n = el.nextElementSibling; while (n && !shown(n)) n = n.nextElementSibling;
     if (!n) return;
     if (getComputedStyle(n).position === 'sticky' && sheet && sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop > 2) return; // the form passes under its button bar: where it is cut depends on the screen's height

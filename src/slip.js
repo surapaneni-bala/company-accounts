@@ -81,7 +81,7 @@ function slipSaid(f, p, s, why) {
   if (not.length) add(`Not found on it: ${not.join(', ')}.`);
   return `<div class="slip-got">${top('Filled in from the slip', 'in', 'tick')}
     ${dup ? `<div class="slip-dup"><p><b>${dup.sure ? 'This slip is already on a payment' : 'This may be in the accounts already'}</b>${esc(money(dup.e.amount, dup.e.cur))} to ${esc(dup.e.paidTo)}, ${fmtDate(dup.e.at.slice(0, 10))}</p>
-      <div class="slip-btns">${dup.sure ? '' : `<button type="button" class="btn small primary" data-act="slipThere" data-id="${esc(dup.e.id)}">Add the slip</button>`}<button type="button" class="btn small ghost" data-act="slipSee" data-id="${esc(dup.e.id)}">Open it</button></div></div>` : ''}
+      <div class="slip-btns">${dup.sure ? '' : `<button type="button" class="btn small primary" data-act="slipThere" data-id="${esc(dup.e.id)}">Add the slip</button>`}${f.elements.need && dup.e.need !== f.elements.need.value ? `<button type="button" class="btn small ${dup.sure ? 'primary' : 'ghost'}" data-act="slipTask" data-id="${esc(dup.e.id)}">Link that payment to this task</button>` : ''}<button type="button" class="btn small ghost" data-act="slipSee" data-id="${esc(dup.e.id)}">Open it</button></div></div>` : ''}
     ${foreign ? `<label class="fld"><span>${esc(paidInText(s.amount, s.cur))} was paid. How many ${esc(s.cur)} make 1 US dollar?</span><input name="fx" inputmode="decimal" autocomplete="off" required placeholder="The rate you got" value="${esc((slipFiles().map(x => x.paidIn).find(x => x && x.cur === s.cur && x.rate) || {}).rate || '')}"><small class="amt-preview"></small></label>` : ''}
     ${l.length ? `<ul>${l.join('')}</ul>` : ''}<p>Check it, then save. The slip stays with the payment.</p></div>`;
 }
@@ -112,6 +112,12 @@ async function slipThere(b) {
   const f = b.closest('form');
   await keepSlip(f, b.dataset.id);
   closeAll(); render(); detail('E', b.dataset.id); toast('The slip is on this payment ✓');
+}
+// recorded in Accounts before its task was thought of: that payment is the task's, and nothing is counted twice
+async function slipTask(b) {
+  const f = b.closest('form'), id = f.elements.need.value, s = (f._slip || {}).s, d = s && slipAlready(s);
+  if (d && !d.sure) await keepSlip(f, b.dataset.id);
+  return linkTask(b.dataset.id, id);
 }
 async function slipSee(b) { if (await mayLeave()) { closeAll(); detail('E', b.dataset.id); } }
 // the same slip saved a second time: asked, never done quietly
