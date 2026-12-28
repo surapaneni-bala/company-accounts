@@ -26,7 +26,7 @@ const VIEW_TABS = ['Summary', 'Expenses', 'Money Received', 'Cash & Bank moves',
 // reGular payment (rent, internet, licence fees: due every 1, 3, 6 or 12 months), Bank account (the company's, to be paid into),
 // Vault document (a licence, a vehicle's papers, a passport…: its file is an F record of type 'document'),
 // Klient (who invoices and quotations go to) and Invoice (an invoice or a quotation: its PDF is an F record) — admins only
-const KINDS = ['E', 'R', 'P', 'L', 'S', 'T', 'C', 'W', 'F', 'A', 'G', 'B', 'V', 'K', 'I', 'N', 'U', 'J', 'X', 'M', 'Y', 'O', 'D', 'Q', 'H'];
+const KINDS = ['E', 'R', 'P', 'L', 'S', 'T', 'C', 'W', 'F', 'A', 'G', 'B', 'V', 'K', 'I', 'N', 'U', 'J', 'X', 'M', 'Y', 'O', 'D', 'Q', 'H', 'Z'];
 // the warehouse (owner, 2 Nov 2026): stock items (M), goods received — an import with every cost (Y), goods out (O), and the
 // delivery note (D) every load leaves with: who takes it, the vehicle, and once there who received what, signed, with a photo
 const STOCK_KINDS = ['M', 'Y', 'O', 'D'];
@@ -134,6 +134,11 @@ const SHAPES = {
     && ['out', 'done'].indexOf(d.status) >= 0 && (d.status === 'out' ? d.recv === undefined : isObj_(d.recv) && str_(d.recv.name) && d.recv.name.length > 0 && AT_RE.test(d.recv.at)
       && strs_(d.recv, ['phone', 'note', 'how']) && Array.isArray(d.recv.lines) && d.recv.lines.every(l => isObj_(l) && SAFE_ID.test(l.m) && num_(l.qty) && l.qty >= 0)
       && (d.recv.geo === undefined || (isObj_(d.recv.geo) && num_(d.recv.geo.lat) && num_(d.recv.geo.lng) && num_(d.recv.geo.acc)))),
+  // what is printed on a person's visiting card and ID card (owner, 28 Dec 2026): worker = the employee it is for, frame = the photo's
+  // zoom and place, made = the day each card was last made. For admins and the logins an admin allows (cards), nobody else
+  Z: d => str_(d.name) && d.name.trim().length > 0 && strs_(d, ['name', 'job', 'phone', 'whatsapp', 'email', 'no', 'blood', 'sos', 'by']) && ['name', 'job', 'phone', 'whatsapp', 'email', 'no', 'blood', 'sos'].every(k => String(d[k] || '').length <= 80)
+    && dayOr_(d.issued) && dayOr_(d.valid) && (d.worker === undefined || SAFE_ID.test(d.worker)) && (d.frame === undefined || (Array.isArray(d.frame) && d.frame.length === 3 && d.frame.every(num_)))
+    && (d.made === undefined || (isObj_(d.made) && dayOr_(d.made.visit) && dayOr_(d.made.id))),
   J: d => str_(d.to) && d.to.length > 0 && DATE_RE.test(d.out) && (!d.back || DATE_RE.test(d.back)) && Array.isArray(d.who) && d.who.length <= 20 && d.who.every(str_) && strs_(d, ['country', 'purpose', 'note'])
     && (d.budget === undefined || (num_(d.budget) && d.budget >= 0)),
   // a question or an alert (owner, 3 Nov 2026): to whom (a login's id, or 'admins') and what about (an entry: its kind, id and a
@@ -174,7 +179,7 @@ const FIX_KINDS_ = ['date', 'amount', 'project', 'payee', 'receipt', 'twice', 'c
 const FIX_TEXT_ = { date: 'wrong date', amount: 'wrong amount', project: 'wrong project or place', payee: 'wrong person paid or reason', receipt: 'receipt missing', twice: 'entered twice', check: 'please check' };
 const MAX_BIG_RECORD = 40000; // a stock count, an invoice or a delivery note may list many items (review, 2 Nov 2026)
 const LOCK_WAIT_MS = 25000;
-const VERSION = 31; // shown when the web app link is opened in a browser
+const VERSION = 32; // shown when the web app link is opened in a browser
 const FMT = {
   USD: '"$"#,##0.00;[Red]-"$"#,##0.00',
   SSP: '"SSP "#,##0.00;[Red]-"SSP "#,##0.00',
@@ -283,7 +288,7 @@ function sync_(req) {
   result.pull.forEach(r => { got[r.id] = true; if (r.k === 'N' && user) tasks[r.id] = true; });
   // a task given to somebody else arrives with what was said and added on it before
   const older = Object.keys(tasks).length && Number(req.since) > 0 ? result.rows.filter(r => (r[1] === 'H' || r[1] === 'F') && !got[r[0]]).map(toRec_).filter(r => tasks[taskId_(r)]) : [];
-  const pull = result.pull.concat(older).map(r => view_(viewer, r, hidden, threads)).filter(r => r && !(codeOnly && (['W', 'F', 'V', 'H'].indexOf(r.k) >= 0 || r.d.priv)));
+  const pull = result.pull.concat(older).map(r => view_(viewer, r, hidden, threads)).filter(r => r && !(codeOnly && (['W', 'F', 'V', 'H', 'Z'].indexOf(r.k) >= 0 || r.d.priv)));
   // an entry an office manager had that changed and is no longer hers to see (moved to another project or place, no longer an
   // employee's pay): only its id, so her phone forgets its old copy
   // likewise a task given to somebody else, or made private
@@ -308,11 +313,15 @@ function who_(req) {
   return { user: null };
 }
 
+// the visiting and ID cards, and a photo kept with one: admins, and the logins an admin allows
+const isCard_ = rec => rec.k === 'Z' || (rec.k === 'F' && /^Z-/.test(String(rec.d.for)));
+const mayCards_ = user => user.role === 'admin' || (user.cards === true && user.role !== 'claude');
 // What each login receives. Store keepers get only their own entries; only admins get the company password.
 // hidden = what the office manager may not have (hiddenFor_): personal documents, other people's expenses, and their files
 // and change requests
 function view_(user, rec, hidden, threads) {
   if (!user) return rec;
+  if (isCard_(rec)) return mayCards_(user) ? rec : null;
   const task = taskId_(rec);
   if (task && !(threads && threads[task])) return null;
   if ((user.role === 'admin' || user.role === 'claude') && rec.k === 'L' && /^N-/.test(String(rec.d.id)) && !(threads && threads[rec.d.id])) return null; // the Change Log's line on another admin's private task
@@ -431,6 +440,8 @@ function allowed_(user, p, before) {
   if (user.role === 'admin') return true;
   // Claude writes tasks, reports, suppliers and tasks' papers; it deletes nothing and touches no payment
   if (user.role === 'claude') return !p.d.deleted && !(before && before.deleted) && (p.k === 'N' ? !!before || p.d.uid === user.id : !before && p.d.uid === user.id && (p.k === 'H' || p.k === 'U' || (p.k === 'F' && /^N-/.test(String(p.d.for)))));
+  // a card is changed by anyone who may make cards, whoever made it; deleted by an admin only
+  if (p.k === 'Z') return mayCards_(user) && !p.d.deleted && !(before && before.deleted) && p.d.uid === (before ? before.uid : user.id);
   if (before) return false; // only admins change what is already there (an office manager's edit is a change request)
   if (p.d.uid !== user.id || p.d.deleted) return false; // a new record carries its sender's login and isn't born deleted
   if (p.k === 'F' && BRAND_FILES.indexOf(p.d.type) >= 0) return false; // the company letterhead and stamp: admins only
@@ -589,7 +600,7 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     // see the entry or not, so nothing is learnt about entries it may not see; the same copy sent again is skipped. One
     // exception: the office manager who made a delivery note adds its receipt to it — nothing else on it changes.
     const receipt = limited && i !== undefined && p.k === 'D' && user.role === 'manager' && receiptOnly_(JSON.parse(out[i][4]), d, user, now);
-    if (limited && i !== undefined && !receipt && !claudeEdit) { if (out[i][4] !== JSON.stringify(d)) refused.push(p.id); return; }
+    if (limited && i !== undefined && !receipt && !claudeEdit && !(p.k === 'Z' && mayCards_(user))) { if (out[i][4] !== JSON.stringify(d)) refused.push(p.id); return; }
     // an edit made from an older copy than the sheet's (b: the copy it started from): the entry changed on another phone
     // meanwhile, so this one would undo that change — not stored; the sheet's copy goes back and that phone says so
     if (i !== undefined && ((typeof p.b === 'number' && sane > p.b) || late[p.id]) && out[i][4] !== JSON.stringify(d)) { behind.push(i); return; }
@@ -597,7 +608,7 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     if (i !== undefined && sane === u) { if (out[i][4] === JSON.stringify(d)) return; u = sane + 1; } // a different copy at the same instant is the later one
     const before = i === undefined ? null : JSON.parse(out[i][4]);
     if (!receipt && !allowed_(user || null, p, before)) { refused.push(p.id); return; }
-    if (codeOnly && (p.k === 'W' || p.k === 'F' || p.k === 'V' || p.k === 'H' || (before && before.priv))) { refused.push(p.id); return; }
+    if (codeOnly && (p.k === 'W' || p.k === 'F' || p.k === 'V' || p.k === 'H' || p.k === 'Z' || (before && before.priv))) { refused.push(p.id); return; }
     const t = p.k === 'C' ? index[p.d.target] : 0;
     if (t === undefined || (p.k === 'C' && out[t][1] !== p.d.kind)) { refused.push(p.id); return; } // a change request needs its entry
     // an edit must leave its entry valid: approving it can never produce a record the sheet would refuse
@@ -629,7 +640,7 @@ function merge_(rows, push, since, user, uploads, codeOnly, roles) {
     if (p.k === 'F' && limited) { // a file belongs to a record the sender may see (a store keeper: their own)
       const f = index[p.d.for];
       const o = f === undefined ? null : JSON.parse(out[f][4]);
-      if (!o || (out[f][1] === 'N' ? o.deleted || !mayTask_(user, o) : user.role === 'store' && o.uid !== user.id) || (out[f][1] === 'V' && o.kind === 'personal') || (out[f][1] === 'I' && o.uid !== user.id)) { refused.push(p.id); return; }
+      if (!o || (out[f][1] === 'Z' ? o.deleted || p.d.type !== 'profile' || !mayCards_(user) : out[f][1] === 'N' ? o.deleted || !mayTask_(user, o) : user.role === 'store' && o.uid !== user.id) || (out[f][1] === 'V' && o.kind === 'personal') || (out[f][1] === 'I' && o.uid !== user.id)) { refused.push(p.id); return; }
     }
     seq += 1;
     changed = true;
@@ -900,7 +911,7 @@ function eveningOn_() { try { if (!hasEvening_()) ScriptApp.newTrigger('eveningP
 /* ---------- logins ---------- */
 const USERS_TAB = '_users';
 const SESSIONS_TAB = '_sessions';
-const USER_COLS = ['id', 'username', 'name', 'role', 'salt', 'hash', 'active', 'fails', 'lockUntil', 'createdAt', 'createdBy', 'lastLogin', 'sees', 'off'];
+const USER_COLS = ['id', 'username', 'name', 'role', 'salt', 'hash', 'active', 'fails', 'lockUntil', 'createdAt', 'createdBy', 'lastLogin', 'sees', 'off', 'cards'];
 const MAX_OFF = 50; // the most below the list price an admin can allow an office manager, %
 const SESSION_COLS = ['token', 'uid', 'createdAt', 'seen', 'device', 'via']; // via: 'qr' = a computer a phone said yes to; empty = signed in with the password (and every row from before this column)
 const ROLES = ['admin', 'manager', 'store']; // admin = everything · manager = staff, her own payments (and what she is given), asks for edits · store = own entries
@@ -1118,6 +1129,7 @@ function fileHome_(f, byId, files) {
   const name = (f.for === 'settings' || owner && owner.k === 'W') && kind && kind !== 'STATEMENTS' ? `${kind} ${String(f.createdAt || '').slice(0, 10)}${ext}`.replace(' ' + ext, ext) : '';
   const changes = old ? [FOLDER.changes] : [];
   if (f.for === 'settings') return { path: [FOLDER.company].concat(changes, [kind || FOLDER.other]), name: name, status: status };
+  if (owner && owner.k === 'Z') return { path: (gone ? [FOLDER.gone] : []).concat([FOLDER.company], changes, ['CARDS', idSeg_(upper_(o.name), owner.id)]), name: name, status: status }; // a photo for a card
   const day = String(o.at || f.createdAt || '').slice(0, 10);
   if (w) {
     const sub = owner.k === 'W' ? [kind || FOLDER.other] : [FOLDER.slips, day.slice(0, 4) || 'NO DATE', idSeg_(`${day} ${slipLabel_(o)}`, owner.id)];
@@ -1287,6 +1299,8 @@ function saveUser_(me, input) {
   if (input.active !== undefined) u.active = !!input.active;
   if (input.sees !== undefined) u.sees = cleanSees_(input.sees);
   if (input.off !== undefined) u.off = num_(input.off) && input.off > 0 ? Math.min(MAX_OFF, Math.round(input.off * 100) / 100) : 0;
+  if (input.cards !== undefined) u.cards = input.cards === true;
+  if (u.role === 'admin') u.cards = false; // an admin may always make cards
   if (u.role !== 'manager') { u.sees = null; u.off = 0; } // only an office manager is given more to see, or a discount to give
   const pw = input.password === undefined || input.password === '' ? null : String(input.password);
   if (!old && pw === null) return { ok: false, error: 'Give the new login a password.' };
@@ -1301,7 +1315,7 @@ function saveUser_(me, input) {
   saveUsers_(old ? list.map(x => (x.id === u.id ? u : x)) : list.concat([u]));
   // a new password, a new role, a change in what she may see or a disabled login: signed out everywhere, so the phone drops what it
   // held and reloads what it may see
-  if (old && (pw !== null || !u.active || u.role !== old.role || JSON.stringify(u.sees || null) !== JSON.stringify(old.sees || null) || (u.off || 0) !== (old.off || 0))) endSessions_(u.id, '', false);
+  if (old && (pw !== null || !u.active || u.role !== old.role || JSON.stringify(u.sees || null) !== JSON.stringify(old.sees || null) || (u.off || 0) !== (old.off || 0) || !!u.cards !== !!old.cards)) endSessions_(u.id, '', false);
   return { ok: true, users: users_().map(public_) };
 }
 
@@ -1437,10 +1451,11 @@ function users_() {
     active: String(u.active) === 'true', fails: Number(u.fails) || 0, lockUntil: Number(u.lockUntil) || 0, lastLogin: Number(u.lastLogin) || 0,
     sees: String(u.role) === 'manager' ? seesOf_(u.sees) : null,
     off: String(u.role) === 'manager' && Number(u.off) > 0 ? Math.min(MAX_OFF, Number(u.off)) : 0,
+    cards: String(u.cards) === 'true' && String(u.role) !== 'admin',
   }));
 }
-const saveUsers_ = list => saveRows_(USERS_TAB, USER_COLS, list.map(u => Object.assign({}, u, { active: u.active ? 'true' : 'false', sees: u.sees ? JSON.stringify(u.sees) : '' })));
-const public_ = u => ({ id: u.id, username: u.username, name: u.name, role: u.role, active: u.active, lastLogin: u.lastLogin || 0, sees: u.sees || null, off: u.off || 0 });
+const saveUsers_ = list => saveRows_(USERS_TAB, USER_COLS, list.map(u => Object.assign({}, u, { active: u.active ? 'true' : 'false', sees: u.sees ? JSON.stringify(u.sees) : '', cards: u.cards ? 'true' : '' })));
+const public_ = u => ({ id: u.id, username: u.username, name: u.name, role: u.role, active: u.active, lastLogin: u.lastLogin || 0, sees: u.sees || null, off: u.off || 0, cards: !!u.cards });
 const cleanUsername_ = s => String(s || '').trim().toLowerCase();
 
 // small hidden tables: a header row, then one object per row; stored as plain text so nothing is reformatted

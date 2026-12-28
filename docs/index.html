@@ -1161,6 +1161,19 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .doc-cos { margin: -8px 0 18px; } .doc-cos button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 99px; background: var(--fill); color: var(--brand); font: inherit; font-size: calc(14.5px * var(--fs, 1)); font-weight: 500; cursor: pointer; } .doc-cos[hidden] { display: none; }
 @media (hover: hover) { .doc-tile:hover { box-shadow: 0 0 0 1px var(--edge), var(--lift, var(--shadow)); } }
 
+/* ---------- visiting cards and ID cards (cardpage.js) ---------- */
+.card-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+.card-see { min-height: 220px; display: grid; align-content: center; justify-items: center; margin: 0 0 16px; padding: 20px 16px 10px; border-radius: var(--r-md); background: linear-gradient(180deg, var(--fill), var(--field)); }
+.card-see > .muted { margin: 10px 0 0; font-size: var(--t-foot); } .card-see .note { justify-self: stretch; margin: 10px 0 6px; }
+.card-pair { display: grid; gap: 16px; width: 100%; justify-content: center; } .card-pair figure { margin: 0; min-width: 0; }
+.card-pair svg { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px rgba(28,31,80,.14), 0 16px 34px -16px rgba(28,31,80,.42); }
+.card-pair.id { grid-template-columns: repeat(2, minmax(0, 210px)); } .card-pair.id svg { border-radius: 5.9% / 3.7%; }
+.card-pair.visit { grid-template-columns: minmax(0, 400px); } .card-pair.visit svg { border-radius: 2px; }
+.card-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; } .card-out .btn { margin: 0; } .card-out + .err { margin: 8px 0 0; } .card-out + .err:empty { display: none; }
+.card-frame { padding: 4px 0 2px; } .card-frame input[type=range] { width: 100%; height: 34px; margin: 0; padding: 0; accent-color: var(--brand); }
+.card-del { color: var(--out); }
+.note .link[data-act=letterhead] { display: inline; padding: 0; }
+
 /* ---------- tasks (tasks.js, taskpage.js): the page to tick off, and one task with its steps ---------- */
 .file-in { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); } label:has(> .file-in) { position: relative; cursor: pointer; } label:has(> .file-in:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -1383,7 +1396,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = '5bb6db12c9'; // filled in by tools/build.js
+const APP_VERSION = 'eb9aeb9d78'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -1417,7 +1430,7 @@ function save() {
 }
 // Every change goes through here. Changed records get a fresh time stamp (u); when this device
 // is connected to the Google Sheet they are also queued (dirty) for the next sync.
-const SYNC_KEYS = { expenses: 'E', credits: 'R', projects: 'P', log: 'L', transfers: 'T', changes: 'C', workers: 'W', absences: 'A', files: 'F', regulars: 'G', banks: 'B', docs: 'V', clients: 'K', invoices: 'I', needs: 'N', reports: 'H', suppliers: 'U', trips: 'J', exchanges: 'X', stock: 'M', receipts: 'Y', stockOut: 'O', deliveries: 'D', questions: 'Q' };
+const SYNC_KEYS = { expenses: 'E', credits: 'R', projects: 'P', log: 'L', transfers: 'T', changes: 'C', workers: 'W', absences: 'A', files: 'F', regulars: 'G', banks: 'B', docs: 'V', clients: 'K', invoices: 'I', needs: 'N', reports: 'H', suppliers: 'U', trips: 'J', exchanges: 'X', stock: 'M', receipts: 'Y', stockOut: 'O', deliveries: 'D', questions: 'Q', cards: 'Z' };
 const recId = (key, r) => key === 'log' ? r.lid : r.id;
 // an empty list of every kind of record (a new company, a new phone, a sign-in that starts again)
 const noRecords = () => Object.fromEntries(Object.keys(SYNC_KEYS).map(k => [k, []]));
@@ -1862,6 +1875,7 @@ function viewSheet() {
       admin && ['bank', 'Bank details', banks ? `${plural(banks, 'account')} for clients to pay into` : notYet('None yet. Add each account once'), 'banks'],
       admin && [brandTile('stamp', 'tick'), 'Company stamp', latestFile('settings', 'stamp') ? 'On every slip, with its date' : notYet('Not set. Papers print without it'), 'stamp'],
       admin && [brandTile('letterhead', 'doc'), 'Letterhead', latestFile('settings', 'letterhead') ? 'On vouchers and slips' : notYet('Not set. Papers get a plain heading'), 'letterhead'],
+      mayCards() && ['id', 'ID and visiting cards', 'Make, print or share them', 'cards'],
       admin && signedIn() && ['sign', 'My signature', `For “Approved by”, on this ${thisDevice()} only`, 'mySig']])}
       ${setGroup('Alerts', [
         admin && S.link && signedIn() && ['bell', 'Phone notifications', push ? 'On. Questions, approvals and alerts reach phones' : notYet('Not set up. They only show inside the app'), 'pushSheet'],
@@ -3787,8 +3801,8 @@ function drawStamp(g, img, x, y, size, dateText, place) {
 
 // The company's contacts (Settings → Letterhead), kept on the letterhead's record: the sheet sends that to every login,
 // so every phone's PDFs carry them, and the numbers stay out of the app's (public) code.
-const CONTACT_FIELDS = [['whatsapp', 'WhatsApp', 'e.g. @yourcompany', 'text'], ['phone', 'Phone', 'e.g. +211 900 000 000', 'tel'], ['web', 'Website', 'e.g. yourcompany.com', 'url'], ['email', 'Email', 'e.g. info@yourcompany.com', 'email']];
-const companyContacts = () => { const c = (latestFile('settings', 'letterhead') || {}).contact || {}; return CONTACT_FIELDS.filter(([k]) => c[k]).map(([k, label]) => [label, String(c[k])]); };
+const CONTACT_FIELDS = [['whatsapp', 'WhatsApp', 'e.g. @yourcompany', 'text'], ['phone', 'Phone', 'e.g. +211 900 000 000', 'tel'], ['web', 'Website', 'e.g. yourcompany.com', 'url'], ['email', 'Email', 'e.g. info@yourcompany.com', 'email'], ['address', 'Address <em>(on ID and visiting cards only)</em>', 'e.g. Street, Area, Juba, South Sudan', 'text']];
+const companyContacts = () => { const c = (latestFile('settings', 'letterhead') || {}).contact || {}; return CONTACT_FIELDS.filter(([k]) => c[k] && k !== 'address').map(([k, label]) => [label, String(c[k])]); };
 // top right of every page, level with the logo: a thin accent line, then label and value on each row
 function drawContacts(p, rows) {
   if (!rows.length) return;
@@ -4492,10 +4506,10 @@ const SYNC_TIMEOUT_MS = 45000, SLOWEST_BPS = 4000; // a request gets 45 s plus t
 const APP_URL = 'https://app.b-e-p-l.com/';
 // the order is the order records are sent in: an employee before a change request about them, files last
 // (the sheet only takes a file record whose entry it already has)
-const KIND_KEY = { Q: 'questions', E: 'expenses', R: 'credits', P: 'projects', G: 'regulars', B: 'banks', V: 'docs', K: 'clients', M: 'stock', Y: 'receipts', O: 'stockOut', I: 'invoices', D: 'deliveries', U: 'suppliers', J: 'trips', N: 'needs', H: 'reports', X: 'exchanges', L: 'log', T: 'transfers', W: 'workers', A: 'absences', C: 'changes', F: 'files' };
+const KIND_KEY = { Q: 'questions', E: 'expenses', R: 'credits', P: 'projects', G: 'regulars', B: 'banks', V: 'docs', K: 'clients', M: 'stock', Y: 'receipts', O: 'stockOut', I: 'invoices', D: 'deliveries', U: 'suppliers', J: 'trips', N: 'needs', H: 'reports', X: 'exchanges', L: 'log', T: 'transfers', W: 'workers', A: 'absences', C: 'changes', Z: 'cards', F: 'files' };
 // Raised whenever the app learns a new kind of record. A phone that was on an older version skipped those
 // records (it didn't know them) but moved on past them, so after updating it downloads everything once.
-const KINDS_SEEN = 10; // 10 = reports on tasks (H) · 9 = questions and their answers (Q) · 8 = the warehouse: stock items (M), goods received (Y), goods out (O), delivery notes (D) · 2 = change requests (C), 3 = employees (W) and files (F), 4 = days not worked (A), 5 = regular payments (G), bank accounts (B), documents (V), clients (K), invoices and quotations (I), 6 = the buying list (N), suppliers (U), trips (J), 7 = dollars changed into SSP (X)
+const KINDS_SEEN = 11; // 11 = visiting and ID cards (Z) · 10 = reports on tasks (H) · 9 = questions and their answers (Q) · 8 = the warehouse: stock items (M), goods received (Y), goods out (O), delivery notes (D) · 2 = change requests (C), 3 = employees (W) and files (F), 4 = days not worked (A), 5 = regular payments (G), bank accounts (B), documents (V), clients (K), invoices and quotations (I), 6 = the buying list (N), suppliers (U), trips (J), 7 = dollars changed into SSP (X)
 const VALID = {
   E: d => typeof d.id === 'string' && Number.isFinite(d.amount) && AT_RE.test(d.at) && CURS.includes(d.cur) && typeof d.paidTo === 'string' && typeof d.reason === 'string' && okRate(d),
   R: d => typeof d.id === 'string' && Number.isFinite(d.amount) && AT_RE.test(d.at) && CURS.includes(d.cur) && okRate(d),
@@ -4526,6 +4540,7 @@ const VALID = {
   H: d => typeof d.id === 'string' && SAFE_ID.test(d.task) && typeof d.text === 'string' && typeof d.createdAt === 'string' && (d.said === undefined || !!SAID[d.said]),
   U: d => typeof d.id === 'string' && typeof d.name === 'string',
   X: d => typeof d.id === 'string' && AT_RE.test(d.at) && Number.isFinite(d.usd) && d.usd > 0 && Number.isFinite(d.ssp) && d.ssp > 0 && ACCOUNTS.includes(d.from) && ACCOUNTS.includes(d.to),
+  Z: d => typeof d.id === 'string' && typeof d.name === 'string' && (d.frame === undefined || (Array.isArray(d.frame) && d.frame.length === 3 && d.frame.every(Number.isFinite))),
   J: d => typeof d.id === 'string' && typeof d.to === 'string' && DATE_RE.test(d.out) && Array.isArray(d.who) && d.who.every(w => typeof w === 'string'),
   F: d => typeof d.id === 'string' && /^[\w-]{10,100}$/.test(d.fileId) && typeof d.name === 'string' && FILE_MIMES.includes(d.mime) && SAFE_ID.test(d.for) && typeof d.type === 'string',
 };
@@ -4536,11 +4551,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 // what a Google Sheet script from before cash/bank moves can store
 const OLD_SERVER_KINDS = ['E', 'R', 'P', 'L', 'S'];
 const OUTDATED_MSG = 'The Google Sheet script needs updating before some new records (employees, files, days not worked …) can reach the sheet. Everything else is syncing; those are kept safe on this device.';
-const NEWEST_SCRIPT = 31; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
+const NEWEST_SCRIPT = 32; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
 // What an older script still keeps on the phones: the version that first stores it. From NEEDED_SCRIPT on, everything goes
 // up and a newer script only improves things — said quietly, never as a warning (owner, 23 Oct 2026: the message showed
 // "needed" while everything worked).
-const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip']];
+const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them']];
 const NEEDED_SCRIPT = 23, SCRIPT_GAINS = [[16, 'regular payments, bank details, documents and invoices'], [19, 'the buying list, suppliers and trips'], [20, 'SSP changes and photos on detail lines'], [22, 'what you let an office manager see'], [23, 'the warehouse — stock, goods received, goods out and delivery notes']];
 // what a record is, in a few words: messages about changes the sheet did not take say which ones
 function recordLabel(id) {
@@ -5129,7 +5144,7 @@ const lastSeen = u => (u.lastLogin ? ` · signed in ${fmtAbs(stamp(new Date(u.la
 const userRow = u => `<button class="row" data-act="userForm" data-id="${esc(u.id)}">
   <span class="dot">${u.active ? '👤' : '⛔'}</span>
   <span class="main"><span class="t"><span class="tt">${esc(u.name)}</span>${u.active ? '' : '<i class="tag warn">Blocked</i>'}${session.user.id === u.id ? '<i class="tag">You</i>' : ''}</span>
-  <span class="s">${esc(u.username)} · ${ROLES[u.role]}${u.sees ? ` · also sees ${esc(seesText(u.sees))}` : ''}${u.off ? ` · may sell up to ${plain(u.off)} % below the list` : ''}${lastSeen(u)}</span></span></button>`;
+  <span class="s">${esc(u.username)} · ${ROLES[u.role]}${u.sees ? ` · also sees ${esc(seesText(u.sees))}` : ''}${u.off ? ` · may sell up to ${plain(u.off)} % below the list` : ''}${u.cards ? ' · makes ID and visiting cards' : ''}${lastSeen(u)}</span></span></button>`;
 // how far below the list price this phone's login may sell from stock without an admin (admins: any price)
 const myOff = () => (can('edit') ? Infinity : signedIn() && session.user.off > 0 ? session.user.off : 0);
 // the discount an admin allows an office manager (owner, 3 Nov 2026): none unless given; the sheet holds her to it
@@ -5171,6 +5186,7 @@ function userForm(id) {
       <div class="fld"><span>What may they do?</span><div class="curseg roles">${Object.keys(ROLES).map(r => `<label><input type="radio" name="role" value="${esc(r)}" ${r === role ? 'checked' : ''}><span><b>${ROLES[r]}</b><small>${ROLE_HELP[r]}</small></span></label>`).join('')}</div></div>
       ${seesField(u)}
       ${offField(u)}
+      <label class="fld check cards-fld" ${role === 'admin' ? 'hidden' : ''}><input type="checkbox" name="cards" ${u && u.cards ? 'checked' : ''} ${(S.link && S.link.v || 0) < CARDS_SCRIPT ? 'disabled' : ''}><span>May make ID cards and visiting cards${(S.link && S.link.v || 0) < CARDS_SCRIPT ? ` <em>(needs the Google Sheet script version ${CARDS_SCRIPT})</em>` : ''}</span></label>
       <label class="fld"><span>${u ? 'New password <em>(leave empty to keep theirs)</em>' : 'Password'}</span><input name="password" ${u ? '' : 'required'} minlength="8" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="At least 8 characters"></label>
       ${u ? `<label class="fld check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Login is open <em>(untick to block this person)</em></label>` : ''}
       <p class="err"></p>
@@ -5188,6 +5204,8 @@ async function saveUserForm(f) {
   const off = v.role === 'manager' && String(v.off || '').trim() ? parseNum(v.off) : 0;
   if (off === null || off > 50) return formErr(f, 'off', 'Type the most below the list price as a %, from 0 to 50 — or leave it empty');
   if ((S.link.v || 0) >= 23) user.off = off;
+  if ((S.link.v || 0) >= CARDS_SCRIPT) user.cards = v.role !== 'admin' && !!v.cards;
+  const cardsChanged = 'cards' in user && !!was && !!was.cards !== user.cards;
   const seesChanged = ((S.link.v || 0) >= 22 && was && JSON.stringify(was.sees || null) !== JSON.stringify(none ? null : sees)) || ((S.link.v || 0) >= 23 && was && (was.off || 0) !== off);
   $('.err', f).textContent = 'Saving…';
   try { usersCache = (await callServer(S.link, { op: 'saveUser', user })).users; }
@@ -5195,9 +5213,10 @@ async function saveUserForm(f) {
   const now = usersCache.find(x => x.username === user.username);
   const what = [id ? 'Login changed' : 'Login given', `${user.name} (${user.username}) · ${ROLES[user.role]}`, id && !user.active && 'blocked', id && v.password && 'new password',
     (seesChanged || (!id && now && now.sees)) && (now && now.sees ? `also sees ${seesText(now.sees)}` : 'sees only their own payments'),
-    seesChanged && now && now.role === 'manager' && (now.off ? `may sell up to ${plain(now.off)} % below the list` : 'sells at the list price only')].filter(Boolean).join(' · ');
+    seesChanged && now && now.role === 'manager' && (now.off ? `may sell up to ${plain(now.off)} % below the list` : 'sells at the list price only'),
+    (cardsChanged || (!id && user.cards)) && (user.cards ? 'may make ID and visiting cards' : 'may no longer make cards')].filter(Boolean).join(' · ');
   update({ log: logWith([['Logins', id || '—', what]]) });
-  toast(!id ? `Login created ✓ Tell ${user.name}: username "${user.username}" and the password` : seesChanged ? `Saved ✓ ${user.name} signs in again to see the change` : 'Saved ✓');
+  toast(!id ? `Login created ✓ Tell ${user.name}: username "${user.username}" and the password` : seesChanged || cardsChanged ? `Saved ✓ ${user.name} signs in again to see the change` : 'Saved ✓');
   if (id === session.user.id && (user.role !== session.user.role || v.password)) return syncNow(); // own role or password changed: sign in again
   usersSheet();
 }
@@ -5283,7 +5302,7 @@ const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
   N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
-  M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}` };
+  M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}`, Z: r => `Cards: ${r.name}` };
 const whatIs = (kind, r) => (kind === 'P' ? `Project "${r.name}"` : kind === 'W' ? `Employee ${r.name}`
   : kind === 'A' ? `Day not worked: ${(workerOf(r.worker) || {}).name || r.worker}, ${fmtDate(r.date)}${r.note ? ` (${r.note})` : ''}` : NAMED[kind] ? NAMED[kind](r) : describe(kind, r));
 // what approving would really change, worked out from the entry itself — never from the text sent with the request
@@ -5626,6 +5645,7 @@ function workerDetail(id) {
     ${filesBlock(id)}
     <div class="sec-head"><h3 class="subh">Photo, ID and leaving</h3></div>
     <div class="w-more"><button type="button" class="btn ghost" data-act="profilePhoto" data-id="${esc(id)}">🙂 ${photo ? 'Adjust photo' : 'Add a photo'}</button>${idPhoto ? `<button class="btn ghost" data-act="showFile" data-id="${esc(idPhoto.id)}">🪪 ID photo</button>` : attachButton(id, '🪪 Add ID photo', 'idphoto')}
+    ${mayCards() ? `<button class="btn ghost" data-act="card" data-w="${esc(id)}">💳 ID and visiting card</button>` : ''}
     ${left || !canChange() ? '' : `<button class="btn ghost" data-act="markLeft" data-id="${esc(id)}">🚪 Has left 🔒</button>`}
     ${can('delete') ? `<button class="btn danger" data-act="del" data-kind="W" data-id="${esc(id)}">🗑 Delete 🔒</button>`
       : can('suggest') && !waitingFor(id).length ? `<button class="btn danger" data-act="askDelete" data-kind="W" data-id="${esc(id)}">🗑 Ask to delete 🔒</button>` : ''}</div>`);
@@ -6652,6 +6672,199 @@ async function saveAlerts(f, test = false) {
     $('.err', f).textContent = '';
     toast(test ? (res.sent || 'Sent ✓') : res.email ? `Saved ✓ — it goes to ${res.email}` : 'Saved ✓ — no morning email');
   } catch (e) { formErr(f, 'email', e.offline ? 'No internet. Try again when it is on.' : e.message); }
+}
+
+/* ---------- visiting cards and ID cards (owner, 28 Dec 2026) ---------- */
+// Made on demand for employees and anyone else, by admins and the logins an admin allows (Settings → Logins). The cards
+// themselves are drawn by src/cards/*, a file of its own that is fetched the first time and kept for use without internet.
+const CARDS_SCRIPT = 32, CARDS_FILE = 'cards.js?v=3de9539be1';
+const mayCards = () => !signedIn() || session.user.role === 'admin' || session.user.cards === true;
+const CARD_KIND = { id: { t: 'ID card', size: '54 × 85.6 mm, like a bank card', file: 'ID-card' }, visit: { t: 'Visiting card', size: '85 × 55 mm', file: 'visiting-card' } };
+const BLOODS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], CARD_ENDS_SOON = 30;
+const cardOf = id => live(S.cards).find(c => c.id === id);
+const cardScriptNote = () => (S.link && (S.link.v || 2) < CARDS_SCRIPT ? `<p class="note">Cards stay on this ${thisDevice()} until the Google Sheet script is version ${CARDS_SCRIPT} (it runs ${S.link.v || 2}).${can('settings') ? ' See Settings.' : ''}</p>` : '');
+
+let cardKitAsked = null;
+function cardKit() {
+  cardKitAsked = cardKitAsked || new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = CARDS_FILE; s.onload = () => ok(window.CardKit); s.onerror = () => { s.remove(); cardKitAsked = null; no(new Error('The card designs need internet the first time. Connect, then try again.')); };
+    document.head.append(s);
+  });
+  return cardKitAsked;
+}
+// the company as the cards print it (Settings → Letterhead): "Street, Area, City, Country" is set on two lines
+function cardCompany() {
+  const c = (latestFile('settings', 'letterhead') || {}).contact || {}, a = String(c.address || '').split(',').map(clean).filter(Boolean);
+  return { phone: c.phone || '', web: String(c.web || '').replace(/^https?:\/\/|\/$/g, ''), where: a.length > 2 ? [a.slice(0, -2).join(', '), a.slice(-2).join(', ')] : a.length ? [a.join(', ')] : [] };
+}
+
+/* everyone a card can be made for */
+function cardPeople() {
+  const staff = can('staff') ? live(S.workers).filter(w => w.status !== 'left').map(w => ({ w, c: live(S.cards).find(c => c.worker === w.id) })) : [];
+  const done = new Set(staff.map(p => p.c));
+  return [...staff, ...live(S.cards).filter(c => !done.has(c)).map(c => ({ c, w: c.worker && workerOf(c.worker) }))].map(p => ({ ...p, name: (p.c || p.w).name, job: (p.c || p.w).job || '' })).sort((a, b) => a.name.localeCompare(b.name));
+}
+const cardPhotoFile = (c, w) => (c && latestFile(c.id, 'profile')) || (w && latestFile(w.id, 'profile')) || null;
+function cardState(c) {
+  const m = (c && c.made) || {}, left = c && c.valid && m.id ? daysTo(c.valid) : 999;
+  return left < 0 ? ['bad', 'ID expired'] : left <= CARD_ENDS_SOON ? ['warn', 'ID ends soon'] : null;
+}
+function cardRow({ c, w, name, job }) {
+  const photo = cardPhotoFile(c, w), m = (c && c.made) || {}, st = cardState(c), made = [m.id && `ID ${fmtDate(m.id)}`, m.visit && `visiting card ${fmtDate(m.visit)}`].filter(Boolean).join(', ');
+  return `<button class="row who" data-act="card" data-id="${esc(c ? c.id : '')}" data-w="${esc(w ? w.id : '')}">
+    <span class="dot avatar" ${photo ? `data-photo="${esc(photo.id)}"` : ''}>${photo && thumbs.has(photo.id) ? avatarImg(photo, thumbs.get(photo.id)) : esc(initials(name))}</span>
+    <span class="main"><span class="t"><span class="tt">${esc(name)}</span>${st ? `<i class="tag ${st[0]}">${st[1]}</i>` : ''}</span><span class="s">${esc(job)}</span><span class="s">${esc(made ? 'Made: ' + made : 'No card made yet')}</span></span></button>`;
+}
+function cardRows(q = '') {
+  const words = clean(q).toLowerCase().split(' ').filter(Boolean), all = cardPeople(), hit = all.filter(p => words.every(x => `${p.name} ${p.job} ${(p.c || {}).no || ''}`.toLowerCase().includes(x)));
+  return hit.length ? `<div class="card list inset">${hit.map(cardRow).join('')}</div>` : all.length ? '<p class="muted pad">Nobody by that name.</p>' : empty('No cards yet', 'Add a person to make the first one.');
+}
+function cardsSheet() {
+  if (!mayCards()) return false;
+  openSheet(`${head('ID and visiting cards', '', 'For the printer, or to share')}
+    ${cardScriptNote()}
+    ${cardPeople().length > 6 ? `<label class="fld"><input id="cardQ" name="q" type="search" placeholder="Find a person" aria-label="Find a person" autocomplete="off"></label>` : ''}
+    <div id="cardRes">${cardRows()}</div>
+    <button class="btn ghost" data-act="card" style="margin-top:16px">${ico('plus')} Someone who is not in the list</button>`);
+  comeBack(cardsSheet); loadThumbs();
+}
+
+/* one person's cards: the picture, what is printed on it, and the two ways to take it away */
+let cardPic = null; // the photo on the card being made: { src, w, h, file (picked now) }
+const nextCardNo = () => `BE-${pad4(Math.max(0, ...live(S.cards).map(c => +(/^BE-(\d+)$/.exec(c.no || '') || [])[1] || 0)) + 1)}`;
+const pad4 = n => String(n).padStart(4, '0');
+function cardSheet(id, workerId, view = 'id') {
+  if (!mayCards()) return false;
+  const c = cardOf(id) || live(S.cards).find(x => workerId && x.worker === workerId), w = workerOf((c && c.worker) || workerId), from = back;
+  const d = { name: w ? w.name : '', job: w ? w.job : '', phone: w ? w.phone : '', no: nextCardNo(), issued: today(), valid: `${+today().slice(0, 4) + 1}-12-31`, ...c }, co = cardCompany(), missing = [!co.where.length && 'address', !co.phone && 'phone number', !co.web && 'website'].filter(Boolean);
+  const box = (name, label, type = 'text', extra = '') => `<label class="fld"><span>${label}</span><input name="${name}" type="${type}" value="${esc(d[name] || '')}" autocomplete="off" ${extra}></label>`;
+  const range = (name, label, min, max) => `<label class="fld"><span>${label}</span><input type="range" name="${name}" min="${min}" max="${max}" step="0.01"></label>`;
+  openSheet(`${head(d.name || 'New card', '', d.job || '')}
+    <form data-form="card" data-id="${esc(c ? c.id : '')}" data-w="${esc(w ? w.id : '')}" data-view="${view}" ${c ? `data-was="${esc(c.editedAt || '')}"` : ''}>
+      <div class="seg card-seg" role="group" aria-label="Which card">${Object.entries(CARD_KIND).map(([k, x]) => `<button type="button" data-act="cardView" data-k="${k}" class="${k === view ? 'on' : ''}" aria-pressed="${k === view}">${x.t}</button>`).join('')}</div>
+      <div id="cardSee" class="card-see" aria-live="polite"><p class="muted">Drawing the card…</p></div>
+      ${missing.length ? `<p class="note">The company’s ${joinAnd(missing)} ${missing.length > 1 ? 'are' : 'is'} not printed, because ${missing.length > 1 ? 'they are' : 'it is'} not in Settings → Letterhead.${can('settings') ? ' <button type="button" class="link" data-act="letterhead">Add it</button>' : ' Ask an admin.'}</p>` : ''}
+      <div class="card-out"><button type="button" class="btn primary" data-act="cardOut" data-out="press">${ico('print')} PDF for the printer</button><button type="button" class="btn ghost" data-act="cardOut" data-out="share">${ico('send')} Picture to share</button></div>
+      <p class="err" role="alert"></p>
+      <h3 class="subh">What it says</h3>
+      ${box('name', 'Full name', 'text', 'maxlength="60" required')}${box('job', 'Job', 'text', 'maxlength="60"')}
+      <div data-for="id">
+        <div class="fld"><span>Photo</span><label class="btn ghost">${ico('camera')} <span class="pic-w">Choose a photo</span><input type="file" name="cardPhoto" accept="image/*" hidden></label></div>
+        <div class="card-frame" hidden>${range('fz', 'Larger or smaller', 1, 3)}<div class="two">${range('fx', 'Left or right', 0, 1)}${range('fy', 'Up or down', 0, 1)}</div></div>
+        <div class="two">${box('no', 'Employee number', 'text', 'maxlength="14"')}<label class="fld"><span>Blood group</span><select name="blood"><option value="">Not printed</option>${BLOODS.map(b => `<option ${b === d.blood ? 'selected' : ''}>${b}</option>`).join('')}</select></label></div>
+        ${box('sos', 'Phone in an emergency', 'tel', 'maxlength="30"')}
+        <div class="two">${box('issued', 'Issued', 'date')}${box('valid', 'Valid until', 'date')}</div>
+      </div>
+      <div data-for="visit">
+        ${box('phone', 'Phone <em>(two: put a comma between)</em>', 'tel', 'maxlength="60"')}${box('whatsapp', 'WhatsApp <em>(optional)</em>', 'tel', 'maxlength="30"')}${box('email', 'Email <em>(optional)</em>', 'email', 'maxlength="80" autocapitalize="off" spellcheck="false"')}
+      </div>
+      <button class="btn ghost">Save without printing</button>
+      ${c && can('delete') ? `<p class="center"><button type="button" class="link card-del" data-act="cardDel" data-id="${esc(c.id)}">Delete these cards</button></p>` : ''}
+    </form>`);
+  back = from || cardsSheet;
+  const f = $('#sheet form');
+  showCardView(f, view);
+  cardPic = null;
+  drawCards(f);
+  usePhoto(f, cardPhotoFile(c, w), c && c.frame);
+}
+// the photo they already have; where its circle was put says where the face is
+async function usePhoto(f, file, frame) {
+  if (!file) return;
+  try {
+    const pic = await cardPicture(await fileBlob(file.id)), crop = cropOf(file);
+    if (!f.isConnected || cardPic) return;
+    setCardPic(f, pic, frame || (crop ? [44 / (crop[2] * pic.w * Math.max(60 / pic.w, 50 / pic.h)), crop[0] + crop[2] / 2, (crop[1] + crop[2] / 2) * pic.w / pic.h] : [1, .5, .44]));
+  } catch { if (f.isConnected && !cardPic) formErr(f, null, `The photo is not on this ${thisDevice()} yet. Choose one, or try again with internet.`); }
+}
+async function cardPicture(blob) {
+  const src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('The photo could not be read.')); r.readAsDataURL(blob); });
+  const i = await (await cardKit()).loadImg(src);
+  return { src, w: i.naturalWidth, h: i.naturalHeight };
+}
+function setCardPic(f, pic, [z, x, y]) {
+  cardPic = pic;
+  const within = (v, a, b) => Math.min(b, Math.max(a, v));
+  f.elements.fz.value = within(z, 1, 3); f.elements.fx.value = within(x, 0, 1); f.elements.fy.value = within(y, 0, 1);
+  $('.card-frame', f).hidden = false; $('.pic-w', f).textContent = 'Choose another photo';
+  drawCards(f);
+}
+async function cardPicked(input) { // a photo chosen for the card alone: their picture in the staff list stays
+  const f = input.form, file = input.files[0];
+  if (!file) return;
+  $('.err', f).textContent = '';
+  try {
+    const p = await prepareFile(file), pic = await cardPicture(new Blob([p.data], { type: p.mime }));
+    if (f.isConnected) setCardPic(f, { ...pic, file: p }, [1, .5, .44]);
+  } catch (e) { formErr(f, null, e.message); }
+  input.value = '';
+}
+function showCardView(f, view) {
+  f.dataset.view = view;
+  $$('[data-for]', f).forEach(x => { x.hidden = x.dataset.for !== view; });
+  $$('.card-seg button', f).forEach(b => { const on = b.dataset.k === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+// what is typed now, as the drawing wants it
+const cardFields = f => Object.fromEntries(['name', 'job', 'phone', 'whatsapp', 'email', 'no', 'blood', 'sos', 'issued', 'valid'].map(k => [k, clean(f.elements[k].value)]));
+const cardFrame = f => ['fz', 'fx', 'fy'].map(k => Math.round(f.elements[k].value * 100) / 100);
+function cardPair(K, f) {
+  const v = cardFields(f), [zoom, x, y] = cardFrame(f);
+  return K.draw(f.dataset.view, { ...v, idNo: v.no, photo: cardPic && { ...cardPic, zoom, x, y } }, cardCompany());
+}
+async function drawCards(f) {
+  const see = $('#cardSee');
+  try {
+    const K = await cardKit();
+    if (!f.isConnected) return;
+    const v = cardFields(f), k = f.dataset.view, lost = [...new Set(Object.values(v).flatMap(K.cannot))], soft = k === 'id' && cardPic && Math.min(cardPic.w / 60, cardPic.h / 50) / f.elements.fz.value * 25.4 < 200;
+    see.innerHTML = `<div class="card-pair ${k}">${cardPair(K, f).map((c, i) => `<figure>${K.svg({ ...c, say: `${CARD_KIND[k].t}, ${i ? 'back' : 'front'}` })}</figure>`).join('')}</div><p class="muted center">${CARD_KIND[k].size}</p>
+      ${lost.length ? `<p class="note">These letters cannot be printed and are left out: ${esc(lost.join(' '))}</p>` : ''}${k === 'id' && !cardPic ? '<p class="note">Add a photo before you print the ID card.</p>' : soft ? '<p class="note">This photo is small and may print soft. Use a larger one if you have it.</p>' : ''}`;
+  } catch (e) { if (f.isConnected) see.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
+}
+const cardTyped = f => { clearTimeout(cardTyped.t); cardTyped.t = setTimeout(() => f.isConnected && drawCards(f), 80); };
+
+// kept for the next time, with the day each card was made; false when something typed is not right
+async function keepCard(f, made) {
+  const v = cardFields(f), old = cardOf(f.dataset.id), twin = v.no && live(S.cards).find(c => c !== old && (c.no || '').toLowerCase() === v.no.toLowerCase()), wrong = (name, msg) => { showCardView(f, name === 'phone' || name === 'email' ? 'visit' : ['name', 'job'].includes(name) ? f.dataset.view : 'id'); formErr(f, name, msg); return false; };
+  $$('.bad', f).forEach(x => x.classList.remove('bad')); $('.err', f).textContent = '';
+  if (!v.name) return wrong('name', 'Type their name');
+  if (made === 'id' && !cardPic) return wrong('', 'Add a photo first: every ID card has one.');
+  if (twin) return wrong('no', `${v.no} is ${twin.name}'s number already`);
+  if (v.issued && v.valid && v.valid <= v.issued) return wrong('valid', 'It must end after the day it is issued');
+  if (old && f.dataset.was !== (old.editedAt || '')) return wrong('', 'These cards were changed on another phone while you were typing. Close this and open it again.');
+  const by = myName() || S.lastBy || '', pic = cardPic && cardPic.file, [[id], seq] = old ? [[old.id], S.seq] : nextIds('Z', 1, S.seq);
+  const rec = { ...old, id, ...(f.dataset.w ? { worker: f.dataset.w } : {}), ...v, ...(cardPic ? { frame: cardFrame(f) } : {}), made: { ...(old || {}).made, ...(made ? { [made]: today() } : {}) }, ...(old ? {} : { by, createdAt: stampSec() }) };
+  const same = old && JSON.stringify(rec) === JSON.stringify(old) && !pic;
+  if (!same) {
+    const next = { ...rec, editedAt: stampSec(), editedBy: by };
+    update({ cards: old ? S.cards.map(c => (c.id === id ? next : c)) : [...S.cards, next], seq, log: logWith([['Cards', id, `${made ? `${CARD_KIND[made].t} made` : 'Card details saved'} for ${v.name}`]], by) });
+    f.dataset.id = id; f.dataset.was = next.editedAt;
+  }
+  if (pic) { delete cardPic.file; await keepFile({ for: id, type: 'profile', name: pic.name, mime: pic.mime }, pic.data); }
+  sheetTyped = false;
+  return true;
+}
+async function saveCard(f) { if (await keepCard(f)) { closeSheet(); toast('Saved ✓'); } }
+async function cardOut(b) {
+  const f = b.closest('form'), k = f.dataset.view, press = b.dataset.out === 'press', all = $$('.card-out .btn', f);
+  if (all.some(x => x.disabled)) return;
+  all.forEach(x => { x.disabled = true; });
+  try {
+    const K = await cardKit();
+    if (!await keepCard(f, k)) return;
+    const pair = cardPair(K, f), name = `${clean(f.elements.name.value).replace(/[^\p{L}\p{N}]+/gu, '-')}-${CARD_KIND[k].file}`;
+    await download(press ? await K.pressPdf(pair, name) : await K.sharePicture(pair), name + (press ? '-print-CMYK.pdf' : '.jpg'));
+    toast(press ? 'The PDF is ready ✓' : 'The picture is ready ✓');
+  } catch (e) { formErr(f, null, e.message); }
+  finally { all.forEach(x => { x.disabled = false; }); }
+}
+async function cardDelete(id) {
+  const c = cardOf(id);
+  if (!c || !await sure(`Delete ${c.name}'s cards?\n\nWhat was typed for them goes. Printed cards are not affected.`, 'Delete', true)) return;
+  const by = myName() || S.lastBy || '';
+  update({ cards: S.cards.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `${c.name}'s ID and visiting cards`]], by) });
+  sheetTyped = false; closeSheet(); toast('Deleted ✓');
 }
 
 /* ---------- invoices and quotations (admins; office managers sell from stock, 2 Nov 2026) ---------- */
@@ -10614,7 +10827,7 @@ function deeds(days, max = 150) {
 const DESK = matchMedia('(min-width: 1024px), (min-width: 720px) and (min-height: 560px)'), WIDE = matchMedia('(min-width: 1024px)');
 const isDesk = () => DESK.matches, isRail = () => isDesk() && !WIDE.matches;
 [DESK, WIDE].forEach(m => m.addEventListener('change', () => render())); // turned, or the window was made wide or narrow: drawn again for it
-const RAIL_WORD = { 'Regular payments': 'Regular', 'What everyone did': 'Activity' }; // a short word under its icon
+const RAIL_WORD = { 'Regular payments': 'Regular', 'What everyone did': 'Activity', 'ID and visiting cards': 'Cards' }; // a short word under its icon
 const SIDE_ICON = {
   menu: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',
   home: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
@@ -10630,6 +10843,7 @@ const SIDE_ICON = {
   buying: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
   approvals: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/>',
   activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  cards: '<rect x="3" y="5" width="18" height="14" rx="2.4"/><circle cx="8.6" cy="10.6" r="1.9"/><path d="M5.6 15.8a3 3 0 0 1 6 0M14.5 10h3.5M14.5 14h3.5"/>',
   sheet: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
 };
 // [label, action, tab (for a tab) or '', icon, badge]; a string is a heading
@@ -10643,6 +10857,7 @@ function sideItems() {
     staff && 'Company',
     staff && ['Employees', 'tab', 'staff', 'staff'], staff && ['Invoices', 'sales', '', 'sales'], staff && ['Warehouse', 'stock', 'stock', 'stock'],
     staff && ['Documents', 'docs', '', 'docs'], staff && ['Regular payments', 'regulars', '', 'regulars'],
+    !staff && mayCards() && 'Company', mayCards() && ['ID and visiting cards', 'cards', '', 'cards'],
     can('money') && ['SSP', 'ssp', '', 'ssp'],
     can('edit') && 'Checking',
     can('edit') && ['Approvals', 'approvals', '', 'approvals', waits], can('edit') && ['What everyone did', 'activity', '', 'activity'],
@@ -11143,7 +11358,7 @@ const FIND_EACH = 6;
 const PAGES = () => [['Add expense', 'addExpense', 'minus', 'pay payment'], ['Daily wages', 'wages', 'worker', 'day work labour'], can('money') && ['Money received', 'addCredit', 'plus', 'income'], can('money') && ['Move money', 'addMove', 'swap', 'cash bank transfer'], can('money') && ['Change USD to SSP', 'addExchange', 'loop', 'exchange rate dollars pounds'],
   ['Add many payments', 'addBulk', 'list', 'bulk'], ['Notifications', 'bell', 'bell', ''], ['Notification settings', 'notifySettings', 'gear', 'sound lock screen'], signedIn() && ['Change my password', 'changePw', 'key', 'password'], signedIn() && ['Linked devices', 'devices', 'computer', 'qr scan computer sign in'], signedIn() && ['My account', 'account', 'person', 'password code face id'],
   can('staff') && ['Employees', 'tab', 'people', 'staff salary', { tab: 'staff' }], can('staff') && ['Invoices and quotations', 'sales', 'receipt', 'sales'], can('staff') && ['Warehouse', 'stock', 'box', 'stock items'], can('staff') && ['Documents', 'docs', 'doc', 'licence'], can('staff') && ['Regular payments', 'regulars', 'loop', 'rent'],
-  ['History', 'tab', 'clock', 'all payments', { tab: 'hist' }], can('projects') && ['Projects', 'tab', 'tower', '', { tab: 'proj' }], ['Company bank details', 'banks', 'bank', 'account number'], seesTasks() && ['Tasks', 'tasks', 'list', 'to do reminder buying'], can('settings') && ['New task', 'newTask', 'plus', 'give assign'], can('settings') && ['Suppliers', 'suppliers', 'factory', 'factories contacts'], can('edit') && ['Approvals', 'approvals', 'tick', 'changes'], can('edit') && ['What everyone did', 'activity', 'clock', 'log', { days: 7 }],
+  ['History', 'tab', 'clock', 'all payments', { tab: 'hist' }], can('projects') && ['Projects', 'tab', 'tower', '', { tab: 'proj' }], ['Company bank details', 'banks', 'bank', 'account number'], mayCards() && ['ID and visiting cards', 'cards', 'id', 'business card staff badge print'], seesTasks() && ['Tasks', 'tasks', 'list', 'to do reminder buying'], can('settings') && ['New task', 'newTask', 'plus', 'give assign'], can('settings') && ['Suppliers', 'suppliers', 'factory', 'factories contacts'], can('edit') && ['Approvals', 'approvals', 'tick', 'changes'], can('edit') && ['What everyone did', 'activity', 'clock', 'log', { days: 7 }],
   can('money') && ['SSP', 'ssp', 'swap', 'dollars changed pounds'], can('logins') && signedIn() && ['Logins', 'users', 'people', 'who may sign in username'], can('phones') && S.link && ['Add a phone', 'invite', 'phone', 'invite link'], (can('staff') || can('settings')) && ['Check a paper', 'checkPaperSheet', 'search', 'genuine voucher receipt code'],
   !isInstalled() && [`Install on this ${thisDevice()}`, 'installApp', 'get', 'desktop app home screen dock'], ['Text size', 'textSize', 'text', 'font bigger larger letters'], ['Check for an update', 'updateApp', 'loop', 'new version'], ['Settings', 'tab', 'gear', 'google sheet backup sync', { tab: 'sheet' }]].filter(p => p && ACTIONS[p[1]]);
 function findAll(q) {
@@ -11211,6 +11426,7 @@ function tileLines() {
     sales: first(asks(prices), over && [`${over} overdue`, true], due.length && [`${sumText(due)} owed to you`], month && [`${month} this month`], ['Quotations and invoices']),
     stock: first(stock && [stock, true], items && [`${plural(items, 'item')} in stock`], ['Nothing in stock yet']),
     ssp: first(!(signedIn() && !showMoney) && [`${money(balances().SSP.Total, 'SSP')} left`, balances().SSP.Total < 0], rateNow() && [`${plain(rateNow())} for $1`], ['Dollars changed to pounds']),
+    cards: (n => (n ? [`${plural(n, 'ID card')} to renew`, true] : ['ID and visiting cards']))(mayCards() ? live(S.cards).filter(cardState).length : 0),
     tasks: first(hot && [`${hot} ${hot === 1 ? 'needs' : 'need'} you now`, true], mine && [`${mine} to do`], given && [`${given} with others`], ['Nothing to do']),
   };
 }
@@ -11229,6 +11445,7 @@ function viewMenu() {
         ${tile('docs', 'Documents', 'doc', 'docs')}
         ${can('staff') ? tile('sales', 'Invoices', 'receipt', 'sales') + tile('stock', 'Warehouse', 'box', 'stock') : ''}
         ${can('money') ? tile('ssp', 'SSP', 'swap', 'ssp') : ''}
+        ${mayCards() ? tile('cards', 'Staff cards', 'id', 'cards') : ''}
       </div>
       ${deskPanels()}
     </section>`;
@@ -11485,6 +11702,7 @@ const ACTIONS = {
   delBank: b => deleteBank(b.dataset.id),
   copyBank: b => copyBank(b),
   docs: () => docsSheet(),
+  cards: () => cardsSheet(), card: b => cardSheet(b.dataset.id, b.dataset.w), cardView: b => { const f = b.closest('form'); showCardView(f, b.dataset.k); drawCards(f); }, cardOut: b => cardOut(b), cardDel: b => cardDelete(b.dataset.id),
   addDoc: b => docForm(null, b.dataset.in),
   docGroup: b => docGroup(b.dataset.id),
   docCo: b => { b.closest('form').elements.owner.value = b.dataset.name; },
@@ -11560,7 +11778,7 @@ const ACTIONS = {
   notRegular: b => notRegular(b.dataset.key),
   delLine: b => { const all = $$('.iline'); if (all.length > 1) b.closest('.iline').remove(); else $$('input', b.closest('.iline')).forEach(i => (i.value = '')); refreshInvoice($('#sheet form')); },
 };
-const FORMS = { wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
+const FORMS = { card: saveCard, wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
   signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
   stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, taskPayFind: f => { $('#taskPays').innerHTML = taskPayRows(f.dataset.id, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
   taskQuick: quickTask, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, budgets: saveBudgets, exchange: saveExchange };
@@ -11610,6 +11828,8 @@ document.addEventListener('input', e => {
   if (t.form && t.form.dataset.form === 'invoice') refreshInvoice(t.form);
   if (t.name === 'rows' && t.form && t.form.dataset.form === 'import') previewImport(t.form);
   if (t.name === 'invite' && t.form) { inviteHint(t.form); if (parseInvite(t.value)) qrStart(); }
+  if (t.id === 'cardQ') { $('#cardRes').innerHTML = cardRows(t.value); loadThumbs(); }
+  if (t.form && t.form.dataset.form === 'card' && t.type !== 'file') cardTyped(t.form);
   if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
   if (t.form && t.form.dataset.form === 'taskFilter' && t.name === 'q') filterTasks(t.form);
@@ -11643,6 +11863,7 @@ document.addEventListener('change', e => {
     refreshRate(t.form);
   }
   if (t.dataset.attach !== undefined) attachPicked(t);
+  if (t.name === 'cardPhoto') cardPicked(t);
   if (t.dataset.slip !== undefined && t.type === 'file') slipPicked(t);
   if (t.dataset.specpic !== undefined) { specPicked(t.closest('.spec-row'), t.files[0]); t.value = ''; }
   if (t.dataset.mysig !== undefined) saveMySig(t);
@@ -11657,7 +11878,7 @@ document.addEventListener('change', e => {
   if (t.name === 'how' && t.form && t.form.dataset.form === 'delivery') refreshDelivery(t.form);
   if (t.name === 'sigby' && t.form && t.form.dataset.form === 'dnReceipt') refreshDnReceipt(t.form);
   if (t.form && t.form.dataset.form === 'stockMonth') stockReport(t.value);
-  if (t.name === 'role' && t.form && t.form.dataset.form === 'user') { $('.sees', t.form).hidden = t.value !== 'manager'; $('.off-fld', t.form).hidden = t.value !== 'manager'; }
+  if (t.name === 'role' && t.form && t.form.dataset.form === 'user') { $('.sees', t.form).hidden = t.value !== 'manager'; $('.off-fld', t.form).hidden = t.value !== 'manager'; $('.cards-fld', t.form).hidden = t.value === 'admin'; }
   if (t.form && t.form.dataset.form === 'worker') refreshOld(t.form);
   if (t.name === 'kind' && t.form && t.form.dataset.form === 'doc') refreshDocKind(t.form);
   if (t.name === 'size' && t.form && t.form.dataset.form === 'textSize') { setTextSize(t.value); render(); }
