@@ -207,7 +207,7 @@ const lastSeen = u => (u.lastLogin ? ` · signed in ${fmtAbs(stamp(new Date(u.la
 const userRow = u => `<button class="row" data-act="userForm" data-id="${esc(u.id)}">
   <span class="dot">${u.active ? '👤' : '⛔'}</span>
   <span class="main"><span class="t"><span class="tt">${esc(u.name)}</span>${u.active ? '' : '<i class="tag warn">Blocked</i>'}${session.user.id === u.id ? '<i class="tag">You</i>' : ''}</span>
-  <span class="s">${esc(u.username)} · ${ROLES[u.role]}${u.sees ? ` · also sees ${esc(seesText(u.sees))}` : ''}${u.off ? ` · may sell up to ${plain(u.off)} % below the list` : ''}${lastSeen(u)}</span></span></button>`;
+  <span class="s">${esc(u.username)} · ${ROLES[u.role]}${u.sees ? ` · also sees ${esc(seesText(u.sees))}` : ''}${u.off ? ` · may sell up to ${plain(u.off)} % below the list` : ''}${u.cards ? ' · makes ID and visiting cards' : ''}${lastSeen(u)}</span></span></button>`;
 // how far below the list price this phone's login may sell from stock without an admin (admins: any price)
 const myOff = () => (can('edit') ? Infinity : signedIn() && session.user.off > 0 ? session.user.off : 0);
 // the discount an admin allows an office manager (owner, 3 Nov 2026): none unless given; the sheet holds her to it
@@ -249,6 +249,7 @@ function userForm(id) {
       <div class="fld"><span>What may they do?</span><div class="curseg roles">${Object.keys(ROLES).map(r => `<label><input type="radio" name="role" value="${esc(r)}" ${r === role ? 'checked' : ''}><span><b>${ROLES[r]}</b><small>${ROLE_HELP[r]}</small></span></label>`).join('')}</div></div>
       ${seesField(u)}
       ${offField(u)}
+      <label class="fld check cards-fld" ${role === 'admin' ? 'hidden' : ''}><input type="checkbox" name="cards" ${u && u.cards ? 'checked' : ''} ${(S.link && S.link.v || 0) < CARDS_SCRIPT ? 'disabled' : ''}><span>May make ID cards and visiting cards${(S.link && S.link.v || 0) < CARDS_SCRIPT ? ` <em>(needs the Google Sheet script version ${CARDS_SCRIPT})</em>` : ''}</span></label>
       <label class="fld"><span>${u ? 'New password <em>(leave empty to keep theirs)</em>' : 'Password'}</span><input name="password" ${u ? '' : 'required'} minlength="8" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="At least 8 characters"></label>
       ${u ? `<label class="fld check"><input type="checkbox" name="active" ${u.active ? 'checked' : ''}> Login is open <em>(untick to block this person)</em></label>` : ''}
       <p class="err"></p>
@@ -266,6 +267,8 @@ async function saveUserForm(f) {
   const off = v.role === 'manager' && String(v.off || '').trim() ? parseNum(v.off) : 0;
   if (off === null || off > 50) return formErr(f, 'off', 'Type the most below the list price as a %, from 0 to 50 — or leave it empty');
   if ((S.link.v || 0) >= 23) user.off = off;
+  if ((S.link.v || 0) >= CARDS_SCRIPT) user.cards = v.role !== 'admin' && !!v.cards;
+  const cardsChanged = 'cards' in user && !!was && !!was.cards !== user.cards;
   const seesChanged = ((S.link.v || 0) >= 22 && was && JSON.stringify(was.sees || null) !== JSON.stringify(none ? null : sees)) || ((S.link.v || 0) >= 23 && was && (was.off || 0) !== off);
   $('.err', f).textContent = 'Saving…';
   try { usersCache = (await callServer(S.link, { op: 'saveUser', user })).users; }
@@ -273,9 +276,10 @@ async function saveUserForm(f) {
   const now = usersCache.find(x => x.username === user.username);
   const what = [id ? 'Login changed' : 'Login given', `${user.name} (${user.username}) · ${ROLES[user.role]}`, id && !user.active && 'blocked', id && v.password && 'new password',
     (seesChanged || (!id && now && now.sees)) && (now && now.sees ? `also sees ${seesText(now.sees)}` : 'sees only their own payments'),
-    seesChanged && now && now.role === 'manager' && (now.off ? `may sell up to ${plain(now.off)} % below the list` : 'sells at the list price only')].filter(Boolean).join(' · ');
+    seesChanged && now && now.role === 'manager' && (now.off ? `may sell up to ${plain(now.off)} % below the list` : 'sells at the list price only'),
+    (cardsChanged || (!id && user.cards)) && (user.cards ? 'may make ID and visiting cards' : 'may no longer make cards')].filter(Boolean).join(' · ');
   update({ log: logWith([['Logins', id || '—', what]]) });
-  toast(!id ? `Login created ✓ Tell ${user.name}: username "${user.username}" and the password` : seesChanged ? `Saved ✓ ${user.name} signs in again to see the change` : 'Saved ✓');
+  toast(!id ? `Login created ✓ Tell ${user.name}: username "${user.username}" and the password` : seesChanged || cardsChanged ? `Saved ✓ ${user.name} signs in again to see the change` : 'Saved ✓');
   if (id === session.user.id && (user.role !== session.user.role || v.password)) return syncNow(); // own role or password changed: sign in again
   usersSheet();
 }
@@ -361,7 +365,7 @@ const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
   N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
-  M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}` };
+  M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}`, Z: r => `Cards: ${r.name}` };
 const whatIs = (kind, r) => (kind === 'P' ? `Project "${r.name}"` : kind === 'W' ? `Employee ${r.name}`
   : kind === 'A' ? `Day not worked: ${(workerOf(r.worker) || {}).name || r.worker}, ${fmtDate(r.date)}${r.note ? ` (${r.note})` : ''}` : NAMED[kind] ? NAMED[kind](r) : describe(kind, r));
 // what approving would really change, worked out from the entry itself — never from the text sent with the request

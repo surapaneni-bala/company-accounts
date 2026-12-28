@@ -1,6 +1,6 @@
 // Signing in and staying signed in, in a real browser: the built app (docs/) against the real apps-script/Code.gs on fake Google
 // services, with a private window for each phone or computer. Everything here is made-up test data on this computer only.
-// Usage: node tools/build.js && node tools/check-signin.js [qr|update|password|find|lock|touch|libs …]   (Chrome on port 9333, see tools/layout-check.js)
+// Usage: node tools/build.js && node tools/check-signin.js [qr|update|password|find|lock|cards|touch|libs …]   (Chrome on port 9333, see tools/layout-check.js)
 // touch runs by itself: Chrome makes a Touch ID key only in the window in front, and the other checks open windows of their own
 'use strict';
 const assert = require('assert');
@@ -35,6 +35,70 @@ const unlockApp = async w => { await w.until("pin && pin.mode === 'check'"); awa
 const clean = w => assert.deepStrictEqual(w.errors.filter(e => !/play\(\)/.test(e)), [], 'no errors on the page');
 
 const CHECKS = {
+  /* visiting and ID cards: only admins and the logins an admin allows; made, downloaded, and there on the other phone */
+  async cards() {
+    const site = await company(), admin = await phone(site, 'admin');
+    let mary = await phone(site);
+    const sees = w => w.run("tab = 'menu'; render(); [mayCards(), !!document.querySelector('[data-act=cards]'), cardsSheet() !== false]");
+    assert.deepStrictEqual(await sees(mary), [false, false, false]);
+    assert.deepStrictEqual(await sees(admin), [true, true, true]);
+    await admin.run('closeAll()');
+    ok('an admin finds the cards; an office manager does not, until she is allowed');
+
+    await admin.run(async id => { usersCache = (await callServer(S.link, { op: 'users' })).users; userForm(id); const f = document.querySelector('form[data-form=user]'); f.elements.cards.checked = true; f.requestSubmit(); }, site.mary);
+    await admin.until(`(usersCache.find(u => u.id === '${site.mary}') || {}).cards === true`);
+    await mary.run('syncNow()'); await mary.until('mustSignIn()');
+    await mary.close();
+    mary = await phone(site);
+    assert.deepStrictEqual(await sees(mary), [true, true, true]);
+    ok('an admin ticks one box on her login: she signs in again and has the cards');
+
+    // a card for somebody who is not an employee, with a photo; both files are caught instead of saved
+    await mary.run(() => { window.got = []; download = async (blob, name) => { const b = new Uint8Array(await blob.arrayBuffer()); got.push({ name, type: blob.type, size: b.length, head: String.fromCharCode(...b.slice(0, 5)), text: new TextDecoder('latin1').decode(b) }); }; cardSheet(); });
+    await mary.until("document.querySelectorAll('#cardSee svg').length === 2");
+    const press = out => mary.run(o => document.querySelector(`[data-act=cardOut][data-out=${o}]`).click(), out), err = () => mary.run("document.querySelector('#sheet form .err').textContent");
+    await press('press'); await mary.until("/name/.test(document.querySelector('#sheet form .err').textContent)");
+    await mary.run(() => { const f = document.querySelector('#sheet form'); f.elements.name.value = 'Achol Deng 李'; f.elements.job.value = 'Mason'; f.elements.blood.value = 'O+'; f.elements.name.dispatchEvent(new Event('input', { bubbles: true })); });
+    await mary.until("/left out: 李/.test(document.querySelector('#cardSee').innerText)");
+    await press('press'); await mary.until("/photo/.test(document.querySelector('#sheet form .err').textContent)");
+    assert.strictEqual(await mary.run('S.cards.length + got.length'), 0);
+    ok('no name or no photo: nothing is made, and it says why; letters that cannot be printed are named');
+
+    await mary.run(async () => {
+      const f = document.querySelector('#sheet form'), c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#8ab'; g.fillRect(0, 0, 1200, 1600); g.fillStyle = '#742'; g.beginPath(); g.arc(600, 700, 300, 0, 7); g.fill();
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .9)), t = new DataTransfer(); t.items.add(new File([blob], 'face.jpg', { type: 'image/jpeg' }));
+      f.elements.name.value = 'Achol Deng'; f.elements.cardPhoto.files = t.files; f.elements.cardPhoto.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await mary.until("!!cardPic && !!document.querySelector('#cardSee image')");
+    await press('press'); await mary.until('got.length === 1', 20000); await mary.until("!document.querySelector('.card-out .btn').disabled");
+    await press('share'); await mary.until('got.length === 2', 20000);
+    const files = await mary.run('got.map(({ text, ...x }) => ({ ...x, pages: (text.match(/TrimBox/g) || []).length, cmyk: /DeviceCMYK/.test(text), rgb: /DeviceRGB/.test(text) }))');
+    assert.deepStrictEqual([files[0].name, files[0].head, files[0].pages, files[0].cmyk, files[0].rgb], ['Achol-Deng-ID-card-print-CMYK.pdf', '%PDF-', 2, true, false]);
+    assert.ok(files[1].name === 'Achol-Deng-ID-card.jpg' && files[1].type === 'image/jpeg' && files[1].size < 4e5, JSON.stringify(files[1].size));
+    const kept = await mary.run('S.cards.map(c => [c.name, c.job, c.no, c.blood, !!c.made.id, !!c.made.visit])');
+    assert.deepStrictEqual(kept, [['Achol Deng', 'Mason', 'BE-0001', 'O+', true, false]]);
+    ok(`one ID card: a two-page CMYK PDF for the printer, a ${Math.round(files[1].size / 1024)} KB picture to share, and it is remembered`);
+
+    await mary.run('syncNow()'); await mary.until("!outbox.length && !S.dirty.length && S.files.some(f => /^Z-/.test(f.for))", 20000);
+    await admin.run('syncNow()'); await admin.until('S.cards.length === 1 && S.files.length === 1', 20000);
+    await admin.run('cardSheet(S.cards[0].id)'); await admin.until("!!document.querySelector('#cardSee image')");
+    assert.deepStrictEqual(await admin.run("[document.querySelector('#sheet form').elements.no.value, nextCardNo()]"), ['BE-0001', 'BE-0002']);
+    await admin.run("document.querySelector('[data-act=cardView][data-k=visit]').click()"); await admin.until("document.querySelector('.card-pair.visit svg')");
+    await admin.run(() => { const f = document.querySelector('#sheet form'); f.elements.phone.value = '+211 900 000 000'; f.requestSubmit(); }); await admin.until("S.cards[0].phone === '+211 900 000 000'");
+    await admin.run('syncNow()'); await admin.until('!S.dirty.length'); await mary.run('closeAll(); syncNow()'); await mary.until("S.cards[0].phone === '+211 900 000 000'");
+    ok('the admin opens the same card with its photo, adds a phone number, and it reaches the office manager');
+
+    assert.ok(await mary.run("caches.match('cards.js', { ignoreSearch: true }).then(r => !!r)"));
+    ok('the card designs are kept for use without internet');
+    await admin.run(async id => { userForm(id); const f = document.querySelector('form[data-form=user]'); f.elements.cards.checked = false; f.requestSubmit(); }, site.mary);
+    await admin.until(`(usersCache.find(u => u.id === '${site.mary}') || {}).cards === false`);
+    await mary.run('syncNow()'); await mary.until('mustSignIn()'); await fill(mary, 'signin', { username: 'mary', password: PW.mary }); await mary.until('signedIn()'); await mary.until("sync.state === 'ok'");
+    assert.deepStrictEqual(await mary.run('[mayCards(), S.cards.length, S.files.length]'), [false, 0, 0]);
+    ok('the box unticked: the cards and their photos are gone from her phone');
+    clean(admin); clean(mary);
+    await admin.close(); await mary.close(); site.close();
+  },
+
   /* a phone lets a computer in */
   async qr() {
     const site = await company(), ph = await phone(site), pc = await openWindow(site.invite, { width: 1280 });

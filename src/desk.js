@@ -8,7 +8,7 @@
 const DESK = matchMedia('(min-width: 1024px), (min-width: 720px) and (min-height: 560px)'), WIDE = matchMedia('(min-width: 1024px)');
 const isDesk = () => DESK.matches, isRail = () => isDesk() && !WIDE.matches;
 [DESK, WIDE].forEach(m => m.addEventListener('change', () => render())); // turned, or the window was made wide or narrow: drawn again for it
-const RAIL_WORD = { 'Regular payments': 'Regular', 'What everyone did': 'Activity' }; // a short word under its icon
+const RAIL_WORD = { 'Regular payments': 'Regular', 'What everyone did': 'Activity', 'ID and visiting cards': 'Cards' }; // a short word under its icon
 const SIDE_ICON = {
   menu: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/>',
   home: '<path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 9h8M8 13h8M8 17h5"/>',
@@ -24,6 +24,7 @@ const SIDE_ICON = {
   buying: '<path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
   approvals: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h10"/>',
   activity: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  cards: '<rect x="3" y="5" width="18" height="14" rx="2.4"/><circle cx="8.6" cy="10.6" r="1.9"/><path d="M5.6 15.8a3 3 0 0 1 6 0M14.5 10h3.5M14.5 14h3.5"/>',
   sheet: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>',
 };
 // [label, action, tab (for a tab) or '', icon, badge]; a string is a heading
@@ -37,6 +38,7 @@ function sideItems() {
     staff && 'Company',
     staff && ['Employees', 'tab', 'staff', 'staff'], staff && ['Invoices', 'sales', '', 'sales'], staff && ['Warehouse', 'stock', 'stock', 'stock'],
     staff && ['Documents', 'docs', '', 'docs'], staff && ['Regular payments', 'regulars', '', 'regulars'],
+    !staff && mayCards() && 'Company', mayCards() && ['ID and visiting cards', 'cards', '', 'cards'],
     can('money') && ['SSP', 'ssp', '', 'ssp'],
     can('edit') && 'Checking',
     can('edit') && ['Approvals', 'approvals', '', 'approvals', waits], can('edit') && ['What everyone did', 'activity', '', 'activity'],

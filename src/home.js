@@ -25,6 +25,7 @@ function tileLines() {
     sales: first(asks(prices), over && [`${over} overdue`, true], due.length && [`${sumText(due)} owed to you`], month && [`${month} this month`], ['Quotations and invoices']),
     stock: first(stock && [stock, true], items && [`${plural(items, 'item')} in stock`], ['Nothing in stock yet']),
     ssp: first(!(signedIn() && !showMoney) && [`${money(balances().SSP.Total, 'SSP')} left`, balances().SSP.Total < 0], rateNow() && [`${plain(rateNow())} for $1`], ['Dollars changed to pounds']),
+    cards: (n => (n ? [`${plural(n, 'ID card')} to renew`, true] : ['ID and visiting cards']))(mayCards() ? live(S.cards).filter(cardState).length : 0),
     tasks: first(hot && [`${hot} ${hot === 1 ? 'needs' : 'need'} you now`, true], mine && [`${mine} to do`], given && [`${given} with others`], ['Nothing to do']),
   };
 }
@@ -43,6 +44,7 @@ function viewMenu() {
         ${tile('docs', 'Documents', 'doc', 'docs')}
         ${can('staff') ? tile('sales', 'Invoices', 'receipt', 'sales') + tile('stock', 'Warehouse', 'box', 'stock') : ''}
         ${can('money') ? tile('ssp', 'SSP', 'swap', 'ssp') : ''}
+        ${mayCards() ? tile('cards', 'Staff cards', 'id', 'cards') : ''}
       </div>
       ${deskPanels()}
     </section>`;

@@ -33,7 +33,7 @@ function save() {
 }
 // Every change goes through here. Changed records get a fresh time stamp (u); when this device
 // is connected to the Google Sheet they are also queued (dirty) for the next sync.
-const SYNC_KEYS = { expenses: 'E', credits: 'R', projects: 'P', log: 'L', transfers: 'T', changes: 'C', workers: 'W', absences: 'A', files: 'F', regulars: 'G', banks: 'B', docs: 'V', clients: 'K', invoices: 'I', needs: 'N', reports: 'H', suppliers: 'U', trips: 'J', exchanges: 'X', stock: 'M', receipts: 'Y', stockOut: 'O', deliveries: 'D', questions: 'Q' };
+const SYNC_KEYS = { expenses: 'E', credits: 'R', projects: 'P', log: 'L', transfers: 'T', changes: 'C', workers: 'W', absences: 'A', files: 'F', regulars: 'G', banks: 'B', docs: 'V', clients: 'K', invoices: 'I', needs: 'N', reports: 'H', suppliers: 'U', trips: 'J', exchanges: 'X', stock: 'M', receipts: 'Y', stockOut: 'O', deliveries: 'D', questions: 'Q', cards: 'Z' };
 const recId = (key, r) => key === 'log' ? r.lid : r.id;
 // an empty list of every kind of record (a new company, a new phone, a sign-in that starts again)
 const noRecords = () => Object.fromEntries(Object.keys(SYNC_KEYS).map(k => [k, []]));
@@ -478,6 +478,7 @@ function viewSheet() {
       admin && ['bank', 'Bank details', banks ? `${plural(banks, 'account')} for clients to pay into` : notYet('None yet. Add each account once'), 'banks'],
       admin && [brandTile('stamp', 'tick'), 'Company stamp', latestFile('settings', 'stamp') ? 'On every slip, with its date' : notYet('Not set. Papers print without it'), 'stamp'],
       admin && [brandTile('letterhead', 'doc'), 'Letterhead', latestFile('settings', 'letterhead') ? 'On vouchers and slips' : notYet('Not set. Papers get a plain heading'), 'letterhead'],
+      mayCards() && ['id', 'ID and visiting cards', 'Make, print or share them', 'cards'],
       admin && signedIn() && ['sign', 'My signature', `For “Approved by”, on this ${thisDevice()} only`, 'mySig']])}
       ${setGroup('Alerts', [
         admin && S.link && signedIn() && ['bell', 'Phone notifications', push ? 'On. Questions, approvals and alerts reach phones' : notYet('Not set up. They only show inside the app'), 'pushSheet'],

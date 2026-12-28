@@ -45,19 +45,25 @@ const scriptV = fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8
 const appV = fs.readFileSync(path.join(root, 'src', 'sync.js'), 'utf8').match(/^const NEWEST_SCRIPT = (\d+);/m)[1];
 if (scriptV !== appV) throw new Error(`Code.gs is version ${scriptV} but src/sync.js NEWEST_SCRIPT is ${appV}`);
 
-const js = ['core.js', 'ui.js', 'calc.js', 'files.js', 'slipread.js', 'slip.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'invoices.js', 'advances.js', 'buying.js', 'tasks.js', 'taskpage.js', 'tasklink.js', 'suppliers.js', 'buypdf.js', 'stock.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
+const js = ['core.js', 'ui.js', 'calc.js', 'files.js', 'slipread.js', 'slip.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'cardpage.js', 'invoices.js', 'advances.js', 'buying.js', 'tasks.js', 'taskpage.js', 'tasklink.js', 'suppliers.js', 'buypdf.js', 'stock.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
 // a build whose code does not even parse must never reach a phone (a stray comment once ate a closing brace)
 new (require('vm').Script)(js, { filename: 'app.js' });
 // the look: base (what was there), system (the shared parts), then one file an area
-const css = ['base', 'system', 'home', 'notify', 'signin', 'people', 'trade', 'docs', 'tasks', 'desk'].map(f => read(`css/${f}.css`)).join('\n')
+const css = ['base', 'system', 'home', 'notify', 'signin', 'people', 'trade', 'docs', 'cards', 'tasks', 'desk'].map(f => read(`css/${f}.css`)).join('\n')
   // the text size chosen in Settings (--fs, core.js): every reading size follows it; the large figures (over 24px) stay as they are
   .replace(/(font-size:\s*|--t-[a-z]+:\s*|font:[^;{}]*?)(\d*\.?\d+)px/g, (all, before, n) => (+n > 0 && +n <= 24 ? `${before}calc(${n}px * var(--fs, 1))` : all));
-const page = read('shell.html').replace('/*CSS*/', () => css).replace('<!--APP-->', () => `<script>\n${js}</script>`);
+// the visiting and ID cards' drawing (lettering, inks, PDF) is large and seldom needed: a file of its own, named by its content
+const cards = `(() => {\n'use strict';\n${['data', 'engine', 'designs', 'pdf'].map(f => read(`cards/${f}.js`)).join('\n')}})();\n`;
+new (require('vm').Script)(cards, { filename: 'cards.js' });
+const cardsV = crypto.createHash('sha256').update(cards).digest('hex').slice(0, 10);
+if (js.split('__CARDS__').length !== 2) throw new Error('build: __CARDS__ must be in the app exactly once');
+const page = read('shell.html').replace('/*CSS*/', () => css).replace('<!--APP-->', () => `<script>\n${js.replace('__CARDS__', cardsV)}</script>`);
 const version = crypto.createHash('sha256').update(page).digest('hex').slice(0, 10);
 const html = page.replace('__VERSION__', version);
 
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), html);
+fs.writeFileSync(path.join(out, 'cards.js'), cards);
 fs.writeFileSync(path.join(out, 'sw.js'), read('sw.js').replace('__VERSION__', version));
 // docs/CNAME = the company's own address; once it exists, version.json tells phones on the old address to move
 const cname = path.join(root, 'docs', 'CNAME');

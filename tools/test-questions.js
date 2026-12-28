@@ -67,7 +67,7 @@ const link = (n, k = 'E') => ({ k, id: `${k}-OW1-${String(n).padStart(4, '0')}`,
 assert.deepStrictEqual(sync(owner, [q('Q-OW1-0020', id('owner'), { to: id('mary'), text: 'Which site were these three for?', about: [link(1), link(2), link(3, 'I')] })]).refused, [], 'a question about three transactions');
 assert.deepStrictEqual(sync(mary).pull.find(p => p.id === 'Q-OW1-0020').d.about.map(a => a.id), ['E-OW1-0001', 'E-OW1-0002', 'I-OW1-0003'], 'Mary receives all three');
 assert.deepStrictEqual(sync(owner, [q('Q-OW1-0021', id('owner'), { to: id('mary'), text: 'Too many', about: Array.from({ length: 21 }, (_, i) => link(i + 1)) })]).refused, ['Q-OW1-0021'], 'at most 20');
-assert.deepStrictEqual(sync(owner, [q('Q-OW1-0022', id('owner'), { to: id('mary'), text: 'A bad one', about: [link(1), { k: 'Z', id: 'x' }] })]).refused, ['Q-OW1-0022'], 'each one must be a real kind and id');
+assert.deepStrictEqual(sync(owner, [q('Q-OW1-0022', id('owner'), { to: id('mary'), text: 'A bad one', about: [link(1), { k: '?', id: 'x' }] })]).refused, ['Q-OW1-0022'], 'each one must be a real kind and id');
 assert.deepStrictEqual(sync(owner, [q('Q-OW1-0023', id('owner'), { to: id('mary'), text: 'Empty', about: [] })]).refused, ['Q-OW1-0023'], 'not an empty list');
 assert.deepStrictEqual(sync(store, [q('Q-ST1-0020', id('store1'), { to: 'admins', text: 'x'.repeat(1900), about: Array.from({ length: 20 }, (_, i) => link(i + 1)) })]).refused, [], 'staff may link 20 to a long question (the bigger size allowance)');
 body = mail();

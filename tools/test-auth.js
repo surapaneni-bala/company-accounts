@@ -25,7 +25,7 @@ let res = post({ key, since: 0, push: [settings, old, income] });
 assert.ok(res.ok, res.error);
 
 /* ---------- before logins: everything works exactly as before ---------- */
-assert.deepStrictEqual([get().version, get().logins, get().required], [31, false, false]);
+assert.deepStrictEqual([get().version, get().logins, get().required], [32, false, false]);
 res = post({ key, since: 0, push: [] });
 assert.strictEqual(res.pull.length, 3, 'company code still gives everything');
 assert.deepStrictEqual([res.logins, res.me, res.refused], [false, null, []]);
@@ -242,6 +242,43 @@ maryTok3 = login('mary', 'mary-new1').token;
 assert.deepStrictEqual(sees(maryTok3, IDS), [false, false, false, false, false, false], 'taken back: only her own again');
 assert.strictEqual(saveUser(maryTok3, { id: maryId, sees: { all: true } }).ok, false, 'she cannot give herself more');
 mary2 = maryTok3; // her old sign-ins ended with each change
+
+/* ---------- visiting and ID cards: admins, and only the logins an admin allows ---------- */
+{
+  const card = (id, u, uid, extra = {}) => ({ id, k: 'Z', u, d: { id, name: 'Achol Deng', job: 'Mason', phone: '+211 900 000 000', no: 'BE-0001', blood: 'O+', issued: '2026-12-28', valid: '2027-12-31', frame: [1.2, .5, .4], uid, ...extra } });
+  const has = (tok, id) => post({ token: tok, since: 0, push: [], sees: 1 }).pull.some(p => p.id === id), refused = (tok, ...push) => post({ token: tok, since: 0, push, sees: 1 }).refused;
+  assert.deepStrictEqual(refused(ownerTok, card('Z-OW1-0001', 60, ownerId), card('Z-OW1-0002', 60, ownerId, { name: ' ' }), card('Z-OW1-0003', 60, ownerId, { valid: 'soon' }), card('Z-OW1-0004', 60, ownerId, { frame: ['x', 1, 1] }), card('Z-OW1-0005', 60, ownerId, { job: 'x'.repeat(81) })).sort(),
+    ['Z-OW1-0002', 'Z-OW1-0003', 'Z-OW1-0004', 'Z-OW1-0005'], 'an admin makes a card; a name, real days and a frame of numbers');
+  const give = (username, role) => saveUser(ownerTok, { name: username, username, role, password: 'cards-pass1' }).users.find(u => u.username === username).id, inTok = u => login(u, 'cards-pass1').token;
+  const mgrId = give('cardmanager', 'manager'), keepId = give('cardkeeper', 'store');
+  let mTok = inTok('cardmanager'), sTok = inTok('cardkeeper');
+  assert.deepStrictEqual([has(ownerTok, 'Z-OW1-0001'), has(mTok, 'Z-OW1-0001'), has(sTok, 'Z-OW1-0001')], [true, false, false], 'nobody else receives cards until an admin allows it');
+  assert.deepStrictEqual(refused(mTok, card('Z-AG1-0001', 61, mgrId)), ['Z-AG1-0001'], 'nor makes one');
+  assert.strictEqual(saveUser(mTok, { id: mgrId, cards: true }).ok, false, 'nor allows it to themselves');
+  let list = saveUser(ownerTok, { id: mgrId, cards: true }).users;
+  assert.deepStrictEqual([list.find(u => u.id === mgrId).cards, list.find(u => u.id === keepId).cards], [true, false], 'given to one login');
+  assert.strictEqual(post({ token: mTok, since: 0, push: [] }).code, 'LOGIN', 'they sign in again, so their phone fetches the cards');
+  mTok = inTok('cardmanager');
+  assert.ok(post({ token: mTok, since: 0, push: [] }).me.cards && has(mTok, 'Z-OW1-0001'), 'now they receive them');
+  assert.deepStrictEqual(refused(mTok, card('Z-AG1-0001', 62, mgrId, { made: { id: '2026-12-28' } }), card('Z-OW1-0001', Date.now(), ownerId, { job: 'Foreman' })), [], 'and make them, and correct one somebody else made');
+  assert.strictEqual(post({ token: ownerTok, since: 0, push: [] }).pull.find(p => p.id === 'Z-OW1-0001').d.job, 'Foreman');
+  assert.deepStrictEqual(refused(mTok, card('Z-OW1-0001', Date.now() + 1, ownerId, { deleted: '2026-12-28T10:00:00' }), card('Z-AG1-0002', 63, ownerId)).sort(), ['Z-AG1-0002', 'Z-OW1-0001'], 'but delete none, nor sign one as somebody else');
+  assert.strictEqual(saveUser(ownerTok, { id: mgrId, name: 'Card Manager' }).users.find(u => u.id === mgrId).cards, true, 'another change to the login keeps it');
+  // a photo kept with a card: the same people only
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const up = post({ op: 'upload', token: mTok, name: 'face.png', mime: 'image/png', data: png, key: 'F-AG1-0900' });
+  assert.ok(up.ok, up.error);
+  const pic = (id, type) => ({ id, k: 'F', u: 64, d: { id, for: 'Z-OW1-0001', type, name: 'face.png', mime: 'image/png', fileId: up.fileId, uid: mgrId, createdAt: '2026-12-28T10:00:00' } });
+  assert.deepStrictEqual(refused(mTok, pic('F-AG1-0900', 'profile'), pic('F-AG1-0901', 'letterhead')), ['F-AG1-0901'], 'a photo for the card, nothing else');
+  assert.deepStrictEqual([has(ownerTok, 'F-AG1-0900'), has(mTok, 'F-AG1-0900'), has(sTok, 'F-AG1-0900')], [true, true, false], 'the photo follows the card');
+  assert.strictEqual(post({ op: 'file', token: sTok, id: 'F-AG1-0900' }).ok, false, 'nor opens it by its number');
+  saveUser(ownerTok, { id: keepId, cards: true }); sTok = inTok('cardkeeper');
+  assert.ok(has(sTok, 'Z-OW1-0001') && !post({ token: sTok, since: 0, push: [] }).pull.some(p => p.k === 'W'), 'a store keeper may be allowed too, and still sees no employees');
+  saveUser(ownerTok, { id: mgrId, cards: false }); saveUser(ownerTok, { id: keepId, cards: false });
+  assert.strictEqual(post({ token: mTok, since: 0, push: [] }).code, 'LOGIN', 'taken away: signed out, so the phone drops them');
+  mTok = inTok('cardmanager');
+  assert.ok(!has(mTok, 'Z-OW1-0001'), 'and they come no more');
+}
 
 /* ---------- an advance taken back a little each month: the plan is kept on it ---------- */
 const plan = exp('E-OW1-0720', 52, { uid: ownerId, worker: 'W-OW1-0001', pay: 'advance', repay: 100 }), allAtOnce = exp('E-OW1-0723', 52, { uid: ownerId, worker: 'W-OW1-0001', pay: 'advance', repay: 0 });

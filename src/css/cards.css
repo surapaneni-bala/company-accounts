@@ -1,0 +1,12 @@
+/* ---------- visiting cards and ID cards (cardpage.js) ---------- */
+.card-seg { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
+.card-see { min-height: 220px; display: grid; align-content: center; justify-items: center; margin: 0 0 16px; padding: 20px 16px 10px; border-radius: var(--r-md); background: linear-gradient(180deg, var(--fill), var(--field)); }
+.card-see > .muted { margin: 10px 0 0; font-size: var(--t-foot); } .card-see .note { justify-self: stretch; margin: 10px 0 6px; }
+.card-pair { display: grid; gap: 16px; width: 100%; justify-content: center; } .card-pair figure { margin: 0; min-width: 0; }
+.card-pair svg { display: block; width: 100%; height: auto; box-shadow: 0 1px 2px rgba(28,31,80,.14), 0 16px 34px -16px rgba(28,31,80,.42); }
+.card-pair.id { grid-template-columns: repeat(2, minmax(0, 210px)); } .card-pair.id svg { border-radius: 5.9% / 3.7%; }
+.card-pair.visit { grid-template-columns: minmax(0, 400px); } .card-pair.visit svg { border-radius: 2px; }
+.card-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; } .card-out .btn { margin: 0; } .card-out + .err { margin: 8px 0 0; } .card-out + .err:empty { display: none; }
+.card-frame { padding: 4px 0 2px; } .card-frame input[type=range] { width: 100%; height: 34px; margin: 0; padding: 0; accent-color: var(--brand); }
+.card-del { color: var(--out); }
+.note .link[data-act=letterhead] { display: inline; padding: 0; }

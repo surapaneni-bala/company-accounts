@@ -80,6 +80,7 @@ function workerDetail(id) {
     ${filesBlock(id)}
     <div class="sec-head"><h3 class="subh">Photo, ID and leaving</h3></div>
     <div class="w-more"><button type="button" class="btn ghost" data-act="profilePhoto" data-id="${esc(id)}">🙂 ${photo ? 'Adjust photo' : 'Add a photo'}</button>${idPhoto ? `<button class="btn ghost" data-act="showFile" data-id="${esc(idPhoto.id)}">🪪 ID photo</button>` : attachButton(id, '🪪 Add ID photo', 'idphoto')}
+    ${mayCards() ? `<button class="btn ghost" data-act="card" data-w="${esc(id)}">💳 ID and visiting card</button>` : ''}
     ${left || !canChange() ? '' : `<button class="btn ghost" data-act="markLeft" data-id="${esc(id)}">🚪 Has left 🔒</button>`}
     ${can('delete') ? `<button class="btn danger" data-act="del" data-kind="W" data-id="${esc(id)}">🗑 Delete 🔒</button>`
       : can('suggest') && !waitingFor(id).length ? `<button class="btn danger" data-act="askDelete" data-kind="W" data-id="${esc(id)}">🗑 Ask to delete 🔒</button>` : ''}</div>`);

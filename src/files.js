@@ -772,8 +772,8 @@ function drawStamp(g, img, x, y, size, dateText, place) {
 
 // The company's contacts (Settings → Letterhead), kept on the letterhead's record: the sheet sends that to every login,
 // so every phone's PDFs carry them, and the numbers stay out of the app's (public) code.
-const CONTACT_FIELDS = [['whatsapp', 'WhatsApp', 'e.g. @yourcompany', 'text'], ['phone', 'Phone', 'e.g. +211 900 000 000', 'tel'], ['web', 'Website', 'e.g. yourcompany.com', 'url'], ['email', 'Email', 'e.g. info@yourcompany.com', 'email']];
-const companyContacts = () => { const c = (latestFile('settings', 'letterhead') || {}).contact || {}; return CONTACT_FIELDS.filter(([k]) => c[k]).map(([k, label]) => [label, String(c[k])]); };
+const CONTACT_FIELDS = [['whatsapp', 'WhatsApp', 'e.g. @yourcompany', 'text'], ['phone', 'Phone', 'e.g. +211 900 000 000', 'tel'], ['web', 'Website', 'e.g. yourcompany.com', 'url'], ['email', 'Email', 'e.g. info@yourcompany.com', 'email'], ['address', 'Address <em>(on ID and visiting cards only)</em>', 'e.g. Street, Area, Juba, South Sudan', 'text']];
+const companyContacts = () => { const c = (latestFile('settings', 'letterhead') || {}).contact || {}; return CONTACT_FIELDS.filter(([k]) => c[k] && k !== 'address').map(([k, label]) => [label, String(c[k])]); };
 // top right of every page, level with the logo: a thin accent line, then label and value on each row
 function drawContacts(p, rows) {
   if (!rows.length) return;

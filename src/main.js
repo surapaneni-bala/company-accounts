@@ -157,6 +157,7 @@ const ACTIONS = {
   delBank: b => deleteBank(b.dataset.id),
   copyBank: b => copyBank(b),
   docs: () => docsSheet(),
+  cards: () => cardsSheet(), card: b => cardSheet(b.dataset.id, b.dataset.w), cardView: b => { const f = b.closest('form'); showCardView(f, b.dataset.k); drawCards(f); }, cardOut: b => cardOut(b), cardDel: b => cardDelete(b.dataset.id),
   addDoc: b => docForm(null, b.dataset.in),
   docGroup: b => docGroup(b.dataset.id),
   docCo: b => { b.closest('form').elements.owner.value = b.dataset.name; },
@@ -232,7 +233,7 @@ const ACTIONS = {
   notRegular: b => notRegular(b.dataset.key),
   delLine: b => { const all = $$('.iline'); if (all.length > 1) b.closest('.iline').remove(); else $$('input', b.closest('.iline')).forEach(i => (i.value = '')); refreshInvoice($('#sheet form')); },
 };
-const FORMS = { wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
+const FORMS = { card: saveCard, wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
   signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
   stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, taskPayFind: f => { $('#taskPays').innerHTML = taskPayRows(f.dataset.id, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
   taskQuick: quickTask, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, budgets: saveBudgets, exchange: saveExchange };
@@ -282,6 +283,8 @@ document.addEventListener('input', e => {
   if (t.form && t.form.dataset.form === 'invoice') refreshInvoice(t.form);
   if (t.name === 'rows' && t.form && t.form.dataset.form === 'import') previewImport(t.form);
   if (t.name === 'invite' && t.form) { inviteHint(t.form); if (parseInvite(t.value)) qrStart(); }
+  if (t.id === 'cardQ') { $('#cardRes').innerHTML = cardRows(t.value); loadThumbs(); }
+  if (t.form && t.form.dataset.form === 'card' && t.type !== 'file') cardTyped(t.form);
   if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
   if (t.form && t.form.dataset.form === 'taskFilter' && t.name === 'q') filterTasks(t.form);
@@ -315,6 +318,7 @@ document.addEventListener('change', e => {
     refreshRate(t.form);
   }
   if (t.dataset.attach !== undefined) attachPicked(t);
+  if (t.name === 'cardPhoto') cardPicked(t);
   if (t.dataset.slip !== undefined && t.type === 'file') slipPicked(t);
   if (t.dataset.specpic !== undefined) { specPicked(t.closest('.spec-row'), t.files[0]); t.value = ''; }
   if (t.dataset.mysig !== undefined) saveMySig(t);
@@ -329,7 +333,7 @@ document.addEventListener('change', e => {
   if (t.name === 'how' && t.form && t.form.dataset.form === 'delivery') refreshDelivery(t.form);
   if (t.name === 'sigby' && t.form && t.form.dataset.form === 'dnReceipt') refreshDnReceipt(t.form);
   if (t.form && t.form.dataset.form === 'stockMonth') stockReport(t.value);
-  if (t.name === 'role' && t.form && t.form.dataset.form === 'user') { $('.sees', t.form).hidden = t.value !== 'manager'; $('.off-fld', t.form).hidden = t.value !== 'manager'; }
+  if (t.name === 'role' && t.form && t.form.dataset.form === 'user') { $('.sees', t.form).hidden = t.value !== 'manager'; $('.off-fld', t.form).hidden = t.value !== 'manager'; $('.cards-fld', t.form).hidden = t.value === 'admin'; }
   if (t.form && t.form.dataset.form === 'worker') refreshOld(t.form);
   if (t.name === 'kind' && t.form && t.form.dataset.form === 'doc') refreshDocKind(t.form);
   if (t.name === 'size' && t.form && t.form.dataset.form === 'textSize') { setTextSize(t.value); render(); }
