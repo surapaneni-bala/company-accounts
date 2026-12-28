@@ -147,6 +147,8 @@ async function callServer(link, body) {
   const j = await res.json().catch(() => null);
   if (!j) throw new SyncError('The Google Sheet did not answer. Check the web app link, and that "Who has access" is set to "Anyone".');
   if (!j.ok) throw Object.assign(new SyncError(j.error || 'Sync failed'), { code: j.code });
+  // Google now and then answers a sync with the sheet's bare "ok" (doGet), which says nothing of what was sent: it all stays queued
+  if (body.push && !Array.isArray(j.pull)) throw new SyncError('The Google Sheet gave half an answer. It will retry by itself.');
   return j;
 }
 

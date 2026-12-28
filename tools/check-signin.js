@@ -1,6 +1,6 @@
 // Signing in and staying signed in, in a real browser: the built app (docs/) against the real apps-script/Code.gs on fake Google
 // services, with a private window for each phone or computer. Everything here is made-up test data on this computer only.
-// Usage: node tools/build.js && node tools/check-signin.js [qr|update|password|find|lock|cards|touch|libs …]   (Chrome on port 9333, see tools/layout-check.js)
+// Usage: node tools/build.js && node tools/check-signin.js [qr|update|password|find|lock|half|cards|touch|libs …]   (Chrome on port 9333, see tools/layout-check.js)
 // touch runs by itself: Chrome makes a Touch ID key only in the window in front, and the other checks open windows of their own
 'use strict';
 const assert = require('assert');
@@ -35,6 +35,20 @@ const unlockApp = async w => { await w.until("pin && pin.mode === 'check'"); awa
 const clean = w => assert.deepStrictEqual(w.errors.filter(e => !/play\(\)/.test(e)), [], 'no errors on the page');
 
 const CHECKS = {
+  /* Google now and then answers "ok" with nothing in it (28 Dec 2026): what was sent has to stay queued and go again */
+  async half() {
+    const site = await company(), ph = await phone(site), pay = "S.expenses.push({ id: 'E-TST-0001', cur: 'USD', amount: 25, paidTo: 'Sample Shop', reason: 'Sample paint', location: 'Sample Town', project: '', mode: 'Cash', at: '2026-11-04T09:00', by: 'Mary Sample', uid: session.user.id, createdAt: '2026-11-04T09:00:00', u: Date.now() }); S = { ...S, dirty: [...S.dirty, 'E-TST-0001'] }; save()";
+    const onSheet = () => site.post({ token: site.owner, since: 0, push: [] }).pull.some(p => p.id === 'E-TST-0001');
+    await ph.until("sync.state === 'ok'");
+    site.reply = asked => asked.push && JSON.parse(site.gas.doGet().getContent());
+    await ph.run(pay); await ph.run('syncNow()');
+    assert.deepStrictEqual([await ph.run("S.dirty.includes('E-TST-0001')"), onSheet()], [true, false], 'the payment is not on the sheet, so it has to wait on the phone');
+    ok('an answer with nothing in it: the payment stays queued on the phone, not called saved');
+    site.reply = null; await ph.run('syncNow()'); await ph.until("!S.dirty.length && sync.state === 'ok'");
+    assert.ok(onSheet()); ok('the next answer is whole: the payment is on the sheet, once');
+    clean(ph); await ph.close(); site.close();
+  },
+
   /* visiting and ID cards: only admins and the logins an admin allows; made, downloaded, and there on the other phone */
   async cards() {
     const site = await company(), admin = await phone(site, 'admin');
