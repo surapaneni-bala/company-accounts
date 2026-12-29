@@ -401,6 +401,19 @@ function landedCost(y) {
   const sum = k => out.reduce((t, x) => t + x[k], 0);
   return { lines: out, costs: costCents, goods: sum('goods'), extra: sum('extra'), total: sum('total'), kg: sum('kg') };
 }
+// A supplier's list pasted into goods received (owner, 29 Dec 2026: some 70 lines at once): one item a line, its columns split by a tab
+// (copied from Excel) or by |: item, how many, unit, line total, weight, group. The last three may be left out. → { rows, bad: [line numbers] }
+function pastedLines(text) {
+  const rows = [], bad = [], num = t => (/^\d+(\.\d+)?$/.test(t) ? Number(t) : null);
+  String(text || '').split(/\r?\n/).forEach((l, i) => {
+    if (!l.trim()) return;
+    const [name, q, unit = '', a = '', w = '', cat = ''] = l.split(l.includes('\t') ? '\t' : '|').map(x => x.trim()), n = t => num((t || '').replace(/[,$\s]/g, ''));
+    const qty = n(q), amt = a ? n(a) : 0, kg = w ? n(w) : 0;
+    if (!name || !(qty > 0) || amt === null || kg === null) return void bad.push(i + 1);
+    rows.push({ nname: name.slice(0, 160), qty, nunit: unit.slice(0, 20) || 'pcs', amt, w: kg || '', cat: cat.slice(0, 60) });
+  });
+  return { rows, bad };
+}
 // the selling price of one: its landed cost plus the markup (10 % unless an admin set another), to the cent
 const sellPrice = (cost, markup = 10) => Math.round(cost * (1 + markup / 100) * 100) / 100;
 // The price an admin is offered for an item: its landed cost plus the markup, rounded UP to a clean price — 5 cents under $10,
