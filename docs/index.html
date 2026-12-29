@@ -676,6 +676,7 @@ body.desk .find-btn { display: none; } /* the side bar has it */ body.desk .go-t
 .list .row.go { align-items: center; padding-right: 36px; min-height: 60px; } .list .row.go { grid-template-columns: auto minmax(0, 1fr) auto; } .list .row.locked { padding-right: 16px; } .row.locked::after { display: none; }
 .row.go::after { content: ""; position: absolute; right: 17px; top: 50%; width: 7px; height: 7px; border: solid var(--faint); border-width: 1.8px 1.8px 0 0; transform: translateY(-50%) rotate(45deg); }
 .row.go > .main { display: block; grid-column: 2; grid-row: 1 / span 2; } .list .row.go > .amt { grid-column: 3; grid-row: 1 / span 2; padding: 0; }
+@container (max-width: 300px) { .list .row.go { grid-template-columns: auto minmax(0, 1fr); } .list .row.go > .amt { grid-column: 2; grid-row: 3; text-align: left; } } /* no room beside it: the amount under the title */
 .row.need .t { font-weight: 500; line-height: 1.32; }
 .needs .sec-head, .recent .sec-head { margin-top: 28px; min-height: 28px; } .needs .link, .recent .link { padding: 8px 0 8px 12px; margin: -8px 0; font-size: var(--t-sub); }
 
@@ -1101,7 +1102,7 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .lc-row .muted, .cost-row .muted { font-size: var(--t-foot); font-weight: 400; } .lc-row .muted { grid-column: 1 / -1; } .lc-row .muted b { color: var(--ink); } .cost-row .muted { display: block; margin-top: 1px; }
 .lc-out { margin-bottom: 18px; } .lc-total { color: var(--ink); } .foot .err { margin: 0 0 8px; } .foot .err:empty { display: none; }
 .cost-pays { grid-column: 1 / -1; display: grid; justify-items: start; margin-top: 4px; } .cost-pays .link { padding: 9px 0; font-size: calc(14px * var(--fs, 1)); text-align: left; }
-.pay-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; width: 100%; align-items: center; } .link.quiet { color: var(--muted); font-weight: 500; }
+.pay-one { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; width: 100%; align-items: center; } .pay-one small { display: block; font-size: var(--t-foot); font-weight: 500; color: var(--ink-2); } .pay-one > .link { display: flex; gap: 8px; align-items: baseline; min-width: 0; } .pay-one > .link .ic { flex: none; align-self: center; } .pay-acts { display: flex; gap: 14px; } .cost-pays .state { margin-block: 4px; } .cost-acts { display: flex; flex-wrap: wrap; gap: 0 20px; } .link.quiet { color: var(--muted); font-weight: 500; }
 .pr-row { align-items: center; } .pr-row .wh-name { margin: 0; } .pr-row .muted { font-size: var(--t-foot); } .pr-row .btn { width: auto; justify-self: end; }
 .act-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .act-note > span { flex: 1 1 180px; } .act-note .btn { width: auto; background: var(--card); }
 .it-pic { aspect-ratio: 16 / 10; border-radius: var(--r-md); margin-bottom: 14px; }
@@ -1161,6 +1162,24 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .bn-pic input { position: absolute; top: 8px; left: 8px; z-index: 1; } .bn-pic:has(input:not(:checked)) img { opacity: .38; }
 .bn-pic:has(input:focus-visible), .bn-row > label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 420px) { .bn-row > label { grid-template-columns: auto minmax(0, 1fr); } .bn-amt { grid-column: 2; } }
+
+/* goods on the way: a card for each truck, how far it is, and whose goods are on it */
+.wy-list { display: grid; gap: 14px; margin-bottom: 18px; } body.desk .wy-list { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.wy-card { display: grid; gap: 12px; align-content: start; width: 100%; padding: 18px; border: 0; border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s; } .wy-card:active { transform: scale(.985); }
+.wy-h { display: flex; justify-content: space-between; gap: 14px; align-items: baseline; font-size: calc(17px * var(--fs, 1)); } .wy-h b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; } .wy-amt { flex: none; font-variant-numeric: tabular-nums; }
+.wy-track { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; height: 28px; position: relative; } .wy-track::before { content: ""; position: absolute; left: 12.5%; right: 12.5%; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 3px; background: var(--line); }
+.wy-track i { position: relative; justify-self: center; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; background: var(--card); box-shadow: inset 0 0 0 2.5px var(--edge); } .wy-track i.done { background: var(--brand); box-shadow: none; } .wy-track i.now { width: 28px; height: 28px; background: var(--brand); color: #fff; box-shadow: 0 0 0 4px var(--brand-soft); } .wy-track .ic { width: 16px; height: 16px; }
+.wy-f { display: flex; flex-wrap: wrap; gap: 4px 14px; } .wy-s { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); font-size: var(--t-sub); } .wy-s span { min-width: 0; color: var(--ink-2); overflow-wrap: anywhere; } .wy-s i { display: block; font-style: normal; font-weight: 500; color: var(--ink); } .wy-n { font-size: var(--t-foot); color: var(--muted); }
+.wy-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 18px; } .wy-steps > * { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 4px 2px; border: 0; background: none; color: var(--muted); font: inherit; text-align: center; } .wy-steps button { cursor: pointer; }
+.wy-steps > :not(:first-child)::before { content: ""; position: absolute; top: 22px; right: calc(50% + 23px); width: calc(100% - 46px); height: 2px; border-radius: 2px; background: var(--line); } .wy-steps > .done + ::before, .wy-steps > .done + .now::before { background: var(--brand); }
+.wy-steps i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--fill); color: var(--muted); } .wy-steps .ic { width: 19px; height: 19px; } .wy-steps .done i { background: var(--brand-soft); color: var(--brand); } .wy-steps .now i { background: var(--brand); color: #fff; } .wy-steps b { font-size: calc(12.5px * var(--fs, 1)); font-weight: 500; line-height: 1.2; } .wy-steps .now b { color: var(--ink); font-weight: 600; } .wy-steps small { font-size: calc(12px * var(--fs, 1)); font-variant-numeric: tabular-nums; }
+.wy-lines { list-style: none; width: 100%; margin: 8px 0 4px; padding: 10px 12px; border-radius: 14px; background: var(--fill); display: grid; gap: 6px; font-size: var(--t-sub); } .wy-lines li { display: flex; justify-content: space-between; gap: 14px; } .wy-lines span { min-width: 0; overflow-wrap: anywhere; } .wy-lines b { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+.way-short legend { font-weight: 500; margin-bottom: 6px; padding: 0; } .way-short { border: 0; padding: 0; margin: 14px 0; } .way-short .segs { grid-template-columns: 1fr 1fr; } .way-short small { display: block; margin-top: 8px; }
+.wy-f .state { margin: 0; }
+.pp-for:has(option:not([value=""]):checked) { grid-template-columns: 1fr; } .pp-for:has(option:not([value=""]):checked) .fld + .fld { display: none; }
+.inset + .btn.small { margin-top: 12px; }
+.pp > .cost-row { row-gap: 10px; } .pp .cost-row > span > small { display: block; overflow-wrap: anywhere; } .pp-in { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 4px 12px; } .pp-in .fld { margin: 0; min-width: 0; } .pp-in select, .pp-in input { background: var(--card, #fff); } .pp-note { grid-column: 1 / -1; margin: 0; font-size: var(--t-foot); color: var(--ink-2); }
+label.slip-pick[class] + .subh { margin-top: 26px; }
 
 /* ---------- documents: one tile a company, vehicles, personal (vault.js) ---------- */
 .doc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: 12px; margin: 4px 0 18px; }
@@ -1306,7 +1325,7 @@ body.desk #main[data-tab=home] > * { grid-column: 1 / -1; }
 @media (min-width: 1280px) {
 body.desk #main .list > .row { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: center; padding: 11px 18px; column-gap: 16px; }
 body.desk #main .list > .row > .dot, body.desk #main .list > .row > .ntile { grid-row: 1; width: 34px; height: 34px; font-size: calc(17px * var(--fs, 1)); } body.desk #main .list > .row > .ntile { border-radius: 10px; } body.desk #main .list > .row > .ntile .ic { width: 18px; height: 18px; }
-body.desk #main .list > .row + .row::before { left: 68px; }
+body.desk #main .list > .row + .row::before { left: 68px; } body.desk #main .list > .row.go { padding-right: 40px; } /* its arrow stands beside the amount, not on it */
 body.desk #main .list > .row > .main > .t { grid-column: 2; grid-row: 1; }
 body.desk #main .list > .row > .main > .s { grid-column: 3; grid-row: 1; margin-top: 0; }
 body.desk #main .list > .row > .amt { grid-column: 4; grid-row: 1; min-width: 130px; padding-top: 0; }
@@ -1408,7 +1427,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = '1b00fd97b7'; // filled in by tools/build.js
+const APP_VERSION = 'd9f765a0f3'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -2107,6 +2126,7 @@ async function saveExpense(f) {
     await keepSlip(f, id);
     toast(`${money(amount, rec.cur)} to ${rec.paidTo} saved ✓`);
     if (v.sign) { render(); return slipSheet('E', id); }
+    if (mayBeGoods(expenseOf(id)) && seesCost()) { render(); return wayAsk(id); } // a large payment to a seller abroad: are goods coming? (way.js)
     if (needOf(v.need)) { render(); return needDetail(v.need); } // back to its task, which asks for the bank slip
   }
   closeSheet(); render();
@@ -2842,6 +2862,42 @@ function tally(amt, cur, rate, pays) {
   for (const p of pays) { const v = inCur(p, cur, rate); if (v === null) return { err: true }; cents += Math.round(v * 100); }
   const about = pays.some(p => p.cur !== cur), want = Math.round(amt * 100), diff = cents - want;
   return { paid: cents / 100, diff: diff / 100, ok: about ? Math.abs(diff) <= Math.max(100, want / 100) : diff === 0, about };
+}
+// One payment, several places (owner, 29 Dec 2026: "deduct this amount from this payment so I can link the balance to another one"):
+// cuts = what each place says it takes of it, in the payment's own money (undefined = whatever the others leave). → what counts in
+// each place, never more in all than was paid: after the payment is made smaller, the last place is short and says so.
+function payParts(amount, cuts) {
+  let left = Math.round(amount * 100);
+  const take = c => { const x = Math.max(0, Math.min(left, c)); left -= x; return x / 100; }, out = cuts.map(c => (c === undefined ? 0 : take(Math.round(c * 100))));
+  const rest = cuts.indexOf(undefined);
+  if (rest >= 0) out[rest] = take(left);
+  return out;
+}
+// an amount in one currency (rate = how many of it made 1 USD) in the money of a payment: what a cost still needs of it; null without a rate
+function inPayCur(amt, cur, rate, p) {
+  if (p.cur === cur) return amt;
+  const usd = toUsd(amt, cur, rate), n = usd === null ? 0 : p.cur === 'USD' ? usd : p.rate > 0 ? usd * p.rate : 0;
+  return Math.round(n * 100) / 100 || null;
+}
+// A truck or container with several sellers' goods: each cost of the whole load shared over them, to the cent — by weight when every
+// one has its weight, else by value. goods: [{ kg, usd }], costs: [{ amt, split }] → per cost [{ share per goods }] in the cost's money
+function shareLoad(goods, costs) {
+  const kgs = goods.map(g => g.kg || 0), usd = goods.map(g => g.usd || 0), heavy = kgs.every(k => k > 0), worth = usd.some(v => v > 0);
+  return costs.map(c => { const by = c.split === 'kg' && heavy ? kgs : worth ? usd : goods.map(() => 1); return { by: by === kgs ? 'kg' : worth ? 'value' : 'even', shares: splitCents(Math.round(c.amt * 100), by).map(x => x / 100) }; });
+}
+// A cost's (or the goods') payments dealt out over shares of it, when a truck becomes one delivery per seller: → per share
+// { payment: how much of it }, in each payment's own money; every payment is given out whole. In one currency the shares are filled
+// one after the other, to the cent, and what was paid more or less stays with the last; between two currencies, in proportion.
+function dealPays(cur, shares, pays) {
+  const out = shares.map(() => ({})), need = shares.map(s => Math.round(s * 100)), even = pays.some(p => p.cur !== cur), last = shares.reduce((l, s, i) => (s > 0 ? i : l), 0);
+  pays.forEach(p => {
+    let left = Math.round(p.amount * 100);
+    const put = (i, x) => { if (x > 0) { out[i][p.id] = (Math.round((out[i][p.id] || 0) * 100) + x) / 100; left -= x; } };
+    if (even) (splitCents(left, shares) || []).forEach((x, i) => put(i, x));
+    else need.forEach((n, i) => { const x = Math.min(left, n); need[i] -= x; put(i, x); });
+    put(last, left);
+  });
+  return out;
 }
 /* ---------- the right money (owner, 23 Dec 2026): a payment form that stayed in dollars saves pounds as dollars ---------- */
 // what payments of a kind usually come to, in dollars: by who was paid, by the reason, and all day wages together
@@ -4406,6 +4462,23 @@ function readSlip(text) {
 }
 const clean1 = v => String(v || '').replace(/\s+/g, ' ').trim();
 
+/* ---------- the papers of a truck (owner, 29 Dec 2026) ---------- */
+// South Sudan's customs bill and the freight association's bill: what for, how much, its number and its day. One file may hold several papers.
+const TRUCK_BILLS = [
+  { t: 'duty', what: 'Customs bill', is: /total\s+tax/i, sum: /total\s+tax\W{0,6}((?:[a-z]{3}\b|\$)?\W{0,3}[\d,]+(?:\.\d+)?)/i, ref: /(?<!bill\s)(?<!transaction\s)reference\s+number\W{0,4}([A-Z0-9]{5,12})\b/gi, day: /date\s+declared\W{0,4}(.{6,24})/i },
+  { t: 'port', what: 'Freight association bill', is: /freight\s+forwarders\s+association/i, from: /bill\s+reference\s+no\b/i, sum: /\btotal\s+((?:USD|SSP)\W{0,3}[\d,]+(?:\.\d+)?)/i, ref: /bill\s+reference\s+n(?:o|umber)\W{0,4}([A-Z0-9]{5,12})\b/gi, day: /bill\s+reference\s+no\W{0,4}[A-Z0-9]{5,12}\s+date\W{0,4}(.{6,24})/i }];
+// the bank's page inside a longer text: from its heading to its last line
+const BANK_PAGE = /(?:transaction advice|payment details receipt)[\s\S]{0,1500}?(?:for inquiries|deal reference number[^\n]*|$)/i;
+const INVOICE_SUM = /(?:grand\s+total|total\s+amount|gross\s+amount|total\s+payable|amount\s+due|invoice\s+total)\W{0,4}((?:[a-z]{3}\b|US\$|\$)?\W{0,3}\d[\d,]*(?:\.\d+)?)/i;
+// → { bills, slip (the bank's, not a shop's), invoice (its number, and its total when that is clearly said), plates }. An invoice's table of
+// items is not read: a photo's words come out of it in any order, and a guessed quantity is worse than none.
+function readTruckPaper(text) {
+  const one = clean1(text), first = re => ([...one.matchAll(re)].map(m => m[1]).find(x => x === x.toUpperCase()) || ''), bank = String(text || '').match(BANK_PAGE), slip = readSlip(bank ? bank[0] : text);
+  const bills = TRUCK_BILLS.filter(b => b.is.test(one)).flatMap(b => { const m = (b.from ? one.slice(Math.max(0, one.search(b.from))).slice(0, 900) : one).match(b.sum), n = m && moneyIn(m[1]); return n && n.n > 0 ? [{ t: b.t, what: b.what, ref: first(b.ref), amount: n.n, cur: n.cur, at: dayOnSlip((one.match(b.day) || [])[1] || '').slice(0, 10) }] : []; });
+  const no = [...one.matchAll(/\b(?:invoice|proforma|quotation)\s+(?:no|number)\b\W{0,4}([a-z0-9][\w/-]{3,30})/gi)].map(m => m[1]).find(x => /\d/.test(x)) || '', sum = moneyIn((one.match(INVOICE_SUM) || [])[1] || '');
+  return { bills, slip: slip && slip.state !== 'blank' && slip.kind !== 'paper' ? slip : null, invoice: !bills.length && (no || (sum && /\b(invoice|proforma|quotation|order)\b/i.test(one))) ? { ref: no, amount: sum ? sum.n : 0, cur: sum ? sum.cur : '' } : null, plates: [...new Set((one.match(/\b(?:[A-Z]{3}\d{3}[A-Z]){1,2}\b|\b[A-Z]{3} \d{3} ?[A-Z]\b/g) || []).flatMap(x => x.replace(/ /g, '').match(/.{7}/g)))] };
+}
+
 /* ---------- a payment filled in from its slip (owner, 27 Dec 2026) ---------- */
 // In the Pay form: choose the bank's PDF, a mobile money screenshot or a photo of a receipt. What it says is filled in, the person
 // checks and saves, and the paper stays on the payment. What was read is kept on the FILE (ref = the bank's or operator's number,
@@ -4581,7 +4654,8 @@ const VALID = {
   U: d => typeof d.id === 'string' && typeof d.name === 'string',
   X: d => typeof d.id === 'string' && AT_RE.test(d.at) && Number.isFinite(d.usd) && d.usd > 0 && Number.isFinite(d.ssp) && d.ssp > 0 && ACCOUNTS.includes(d.from) && ACCOUNTS.includes(d.to),
   Z: d => typeof d.id === 'string' && typeof d.name === 'string' && (d.frame === undefined || (Array.isArray(d.frame) && d.frame.length === 3 && d.frame.every(Number.isFinite))),
-  J: d => typeof d.id === 'string' && typeof d.to === 'string' && DATE_RE.test(d.out) && Array.isArray(d.who) && d.who.every(w => typeof w === 'string'),
+  J: d => typeof d.id === 'string' && typeof d.to === 'string' && DATE_RE.test(d.out) && Array.isArray(d.who) && d.who.every(w => typeof w === 'string')
+    && (d.load === undefined || (Array.isArray(d.goods) && d.goods.every(g => g && Array.isArray(g.lines) && g.lines.every(l => l && Number.isFinite(l.qty))) && (d.stub === true || Array.isArray(d.costs)))),
   F: d => typeof d.id === 'string' && /^[\w-]{10,100}$/.test(d.fileId) && typeof d.name === 'string' && FILE_MIMES.includes(d.mime) && SAFE_ID.test(d.for) && typeof d.type === 'string',
 };
 const DATE_RE = /^\d{4}-\d\d-\d\d$/;
@@ -4591,11 +4665,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 // what a Google Sheet script from before cash/bank moves can store
 const OLD_SERVER_KINDS = ['E', 'R', 'P', 'L', 'S'];
 const OUTDATED_MSG = 'The Google Sheet script needs updating before some new records (employees, files, days not worked …) can reach the sheet. Everything else is syncing; those are kept safe on this device.';
-const NEWEST_SCRIPT = 32; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
+const NEWEST_SCRIPT = 33; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
 // What an older script still keeps on the phones: the version that first stores it. From NEEDED_SCRIPT on, everything goes
 // up and a newer script only improves things — said quietly, never as a warning (owner, 23 Oct 2026: the message showed
 // "needed" while everything worked).
-const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them']];
+const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them'], [33, 'office managers see what is on the way and can count it']];
 const NEEDED_SCRIPT = 23, SCRIPT_GAINS = [[16, 'regular payments, bank details, documents and invoices'], [19, 'the buying list, suppliers and trips'], [20, 'SSP changes and photos on detail lines'], [22, 'what you let an office manager see'], [23, 'the warehouse — stock, goods received, goods out and delivery notes']];
 // what a record is, in a few words: messages about changes the sheet did not take say which ones
 function recordLabel(id) {
@@ -5343,7 +5417,7 @@ const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after
   && !(c.kind === 'P' && f !== 'name' && !c.after.value && !(c.before || {}).value)))); // an office manager never sees a project's value: her empty box is no change
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
-  N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
+  N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `${r.load ? 'On the way' : 'Trip'}: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
   M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}`, Z: r => `Cards: ${r.name}` };
 const whatIs = (kind, r) => (kind === 'P' ? `Project "${r.name}"` : kind === 'W' ? `Employee ${r.name}`
   : kind === 'A' ? `Day not worked: ${(workerOf(r.worker) || {}).name || r.worker}, ${fmtDate(r.date)}${r.note ? ` (${r.note})` : ''}` : NAMED[kind] ? NAMED[kind](r) : describe(kind, r));
@@ -8559,15 +8633,15 @@ function viewStock() {
   if (stockTab === 'report' && !admin) stockTab = 'stock';
   const top = `<section class="wh-top${admin && list.length ? '' : ' plain'}">
       ${admin && list.length ? `<div class="balance wh-worth"><span class="lbl">Stock worth, at landed cost</span><b class="big">${money(atCost / 100, 'USD')}</b><span class="wh-sub">${count} · ${nw(`${money(atPrice / 100, 'USD')} at selling prices`)}</span></div>` : ''}
-      ${list.length ? `<div class="wh-strip" aria-label="What needs doing">${admin ? '' : cell(list.length, `item${list.length === 1 ? '' : 's'}`)}${cell(low, 'low', 'stockCat', RUNNING_LOW)}${cell(toSendN, 'to send', 'stockOutList')}${cell(onWay, 'on the way', 'stockOutList')}${admin ? cell(check, 'prices to check', 'prices') : ''}</div>
+      ${list.length ? `<div class="wh-strip" aria-label="What needs doing">${admin ? '' : cell(list.length, `item${list.length === 1 ? '' : 's'}`)}${cell(low, 'low', 'stockCat', RUNNING_LOW)}${cell(toSendN, 'to send', 'stockOutList')}${cell(onWay, 'out for delivery', 'stockOutList')}${admin ? cell(check, 'prices to check', 'prices') : ''}</div>
       <div class="wh-actions">${act('sellStock', 'cart', 'Sell from stock', 'primary')}${admin ? act('receiveForm', 'get', 'Goods received') : ''}${act('outForm', 'send', 'Goods out')}${act('countSheet', 'list', 'Count')}</div>`
     : admin ? `<div class="wh-actions">${act('receiveForm', 'get', 'Goods received', 'primary')}</div>` : ''}
     </section>`;
-  const first = { stock: stockCat ? '' : top, in: admin ? act('receiveForm', 'get', 'Goods received', 'primary wh-first') : '', out: list.length ? act('outForm', 'send', 'Goods out', 'primary wh-first') : '', report: '' };
+  const first = { stock: stockCat ? '' : top, way: admin ? act('wayGoods', 'plus', 'Goods on the way', 'primary wh-first') : '', in: admin ? act('receiveForm', 'get', 'Goods received', 'primary wh-first') : '', out: list.length ? act('outForm', 'send', 'Goods out', 'primary wh-first') : '', report: '' };
   return `<div class="banners">${approvalsBanner()}</div>${stockScriptNote()}
-    <div class="seg wh-seg" role="tablist" aria-label="Warehouse">${[['stock', 'Stock'], ['in', 'Received'], ['out', 'Out'], ...(admin ? [['report', 'Report']] : [])]
+    <div class="seg wh-seg" role="tablist" aria-label="Warehouse">${[['stock', 'Stock'], ['way', 'On the way'], ['in', 'Received'], ['out', 'Out'], ...(admin ? [['report', 'Report']] : [])]
       .map(([v, t]) => `<button type="button" role="tab" data-act="stockTab" data-v="${v}" class="${stockTab === v ? 'on' : ''}" aria-selected="${stockTab === v}">${t}</button>`).join('')}</div>
-    ${first[stockTab]}${{ stock: stockBody, in: receivedBody, out: outBody, report: reportBody }[stockTab]()}`;
+    ${first[stockTab]}${{ stock: stockBody, way: wayBody, in: receivedBody, out: outBody, report: reportBody }[stockTab]()}`;
 }
 // Stock: the categories as tiles (with a photo of one of their items); a tile opens its items as cards; the search finds any item
 const searchBox = (name, label, value = '', more = '') => `<label class="find-box">${ico('search')}<input name="${name}" type="search" placeholder="${label}" value="${esc(value)}" autocomplete="off" autocapitalize="off" enterkeyhint="search" aria-label="${label}" ${more}></label>`;
@@ -8750,7 +8824,7 @@ const costLine = (c = {}) => `<div class="cline"><div class="ln-top"><select nam
   <label><span>Detail (optional)</span><input name="cwhat" placeholder="e.g. truck Kampala to Juba" value="${esc(c.what || '')}" maxlength="120" autocomplete="off"></label>
   <div class="ln-two"><label><span>Spread over the goods</span><select name="csplit">${Object.entries(SPLIT_NAME).map(([k, n]) => `<option value="${k}" ${k === (c.split || 'kg') ? 'selected' : ''}>${n[0].toUpperCase()}${n.slice(1)}</option>`).join('')}</select></label>
     <label><span>Its payment</span><select name="cpay">${paysOf(c).length > 1 ? `<option value="__kept" selected>${paysOf(c).length} payments linked (change them on the import's page)</option>` : ''}${payOptions(paysOf(c).length > 1 ? '' : c.pay)}</select></label></div>
-  <input type="hidden" name="ckept" value="${esc(paysOf(c).join(' '))}"></div>`;
+  <input type="hidden" name="ckept" value="${esc(paysOf(c).join(' '))}"><input type="hidden" name="cmore" value="${esc(JSON.stringify({ cut: c.cut, gap: c.gap }))}"></div>`;
 // a cost's payment in Accounts: not there, add it now (cash or bank), or one already entered (so nothing is typed twice)
 function payOptions(sel) {
   const recent = live(S.expenses).filter(e => !e.worker && !e.regular && e.at >= plusDays(today(), -150)).sort((a, b) => byAt(b, a)).slice(0, 60), kept = sel && S.expenses.find(e => e.id === sel && !e.deleted);
@@ -8802,7 +8876,7 @@ function readReceive(f) {
     .filter(r => r.m || r.nname || r.qty || r.amt);
   rows.forEach(r => { const w = r.kgText ? parseNum(r.kgText) : 0; r.kg = w === null ? null : Math.round(w * wu * 1000) / 1000; });
   const costs = $$('.cline', f).map(el => ({ el, t: $('[name=ct]', el).value, what: clean($('[name=cwhat]', el).value), amtText: $('[name=camt]', el).value.trim(), cur: $('[name=ccur]', el).value,
-    rate: parseNum($('[name=crate]', el).value) || undefined, split: $('[name=csplit]', el).value, pay: $('[name=cpay]', el).value, kept: $('[name=ckept]', el).value.split(' ').filter(Boolean) }))
+    rate: parseNum($('[name=crate]', el).value) || undefined, split: $('[name=csplit]', el).value, pay: $('[name=cpay]', el).value, kept: $('[name=ckept]', el).value.split(' ').filter(Boolean), more: JSON.parse($('[name=cmore]', el).value) }))
     .filter(c => c.amtText);
   costs.forEach(c => { c.amt = parseNum(c.amtText); });
   const y = { gcur, grate: gcur === 'USD' ? undefined : parseNum(v.grate) || undefined, lines: rows.map(r => ({ m: r.m, qty: r.qty, amt: r.amt, kg: r.kg || 0 })),
@@ -8825,11 +8899,12 @@ function refreshReceive(f) {
   $$('.rline', f).forEach(el => { $('.rnew', el).hidden = $('[name=m]', el).value !== '__new'; });
   $$('.cline', f).forEach(el => { $('[name=crate]', el).parentNode.hidden = $('[name=ccur]', el).value === 'USD'; });
   $$('.wu', f).forEach(el => { el.textContent = f.elements.wu.value === 'kg' ? ', kg' : ', tons'; });
-  $('.grate', f).hidden = f.elements.gcur.value === 'USD';
+  if ($('.grate', f)) $('.grate', f).hidden = f.elements.gcur.value === 'USD';
   const { rows, costs, y } = readReceive(f), out = $('.lc-out', f), cur = y.gcur, total = t => { $('.lc-total', f).textContent = t; };
-  total('—');
   rows.forEach(r => { const h = $('.rhint', r.el); h.textContent = r.qty > 0 && r.amt > 0 ? `${cost(Math.round(r.amt / r.qty * 1e4) / 1e4, cur)} each as invoiced${r.kg ? ` · ${plain(Math.round(r.kg / r.qty * 1000) / 1000)} kg each` : ''}` : ''; });
   costs.forEach(c => { const h = $('.chint', c.el), usd = c.amt === null ? null : toUsd(c.amt, c.cur, c.rate); h.textContent = c.cur !== 'USD' && usd !== null ? `= ${money(Math.round(usd * 100) / 100, 'USD')}` : c.cur !== 'USD' && c.amt ? `Type how many ${c.cur} made 1 US dollar that day` : ''; });
+  if (!out) return wayTotal(f, y); // goods or costs still on the way: no landed cost yet
+  total('—');
   const ready = rows.length && rows.every(r => r.qty > 0 && r.amt !== null && r.kg !== null) && costs.every(c => c.amt !== null);
   if (!ready) { out.innerHTML = '<p class="muted">Shown once each line says how many and what it cost, and each cost has its amount.</p>'; return; }
   const r = landedCost(y);
@@ -8843,7 +8918,28 @@ function refreshReceive(f) {
     <p class="muted gap">Goods ${money(r.goods / 100, 'USD')} + costs ${money(r.extra / 100, 'USD')}${r.kg ? ` · ${plain(Math.round(r.kg) / 1000)} tons · ${usd4(Math.round(r.total / r.kg * 1e4) / 1e6)} a kg` : ''}${r.goods ? ` · the costs add ${plain(Math.round(r.extra / r.goods * 1000) / 10)} % to the goods` : ''}.</p>`;
 }
 // an import as the form was filled from it: its lines, costs and linked payments
-const receiptSeen = y => JSON.stringify([y.date, y.ref, y.lines, y.costs, y.gpay]);
+const receiptSeen = y => JSON.stringify([y.date, y.ref, y.lines, y.costs, y.gpay, y.gcut, y.ggap]);
+// why the payments chosen for a form's costs cannot be (id: the import or truck the form is for)
+function costPayErr(costs, id) {
+  const links = linkedTo(), taken = costs.flatMap(c => (c.kept.includes(c.pay) ? [] : links.get(c.pay) || [])).find(u => u.r.id !== id);
+  if (taken) return `A payment chosen here is used for ${useName(taken)} already. Choose "Not in Accounts" here, save, then link it from the page: it can be split or moved there.`;
+  const bad = costs.find(c => ['cash', 'bank'].includes(c.pay) && !CURS.includes(c.cur));
+  return bad ? `A cost in ${bad.cur} cannot go into Accounts (it keeps US dollars and SSP). Choose "Not in Accounts" for it.` : '';
+}
+// a form's costs as they are kept; the ones paid just now go into Accounts too (made: how many)
+function costsKept(costs, id, what, date, by) {
+  let made = 0;
+  const out = costs.map(c => {
+    let pay = c.pay && !['cash', 'bank', '__kept'].includes(c.pay) ? c.pay : '';
+    if (['cash', 'bank'].includes(c.pay)) {
+      const [[eid], seq] = nextIds('E', 1, S.seq);
+      update({ seq, expenses: [...S.expenses, { id: eid, cur: c.cur, amount: c.amt, rate: c.cur === 'SSP' ? c.rate : undefined, paidTo: c.what || COST_NAME[c.t], reason: `${COST_NAME[c.t]} — ${what}`, location: '', project: '', mode: c.pay === 'bank' ? 'Bank' : 'Cash', at: `${date}T12:00`, manualDate: true, imp: id, by, createdAt: stampSec(), batch: null }] });
+      made++; pay = eid;
+    }
+    return withPays({ t: c.t, ...(c.what ? { what: c.what } : {}), amt: c.amt, cur: c.cur, ...(c.cur !== 'USD' ? { rate: c.rate } : {}), split: c.split, ...(c.more.gap ? { gap: c.more.gap } : {}) }, c.pay === '__kept' ? c.kept : pay ? [pay] : [], c.more.cut);
+  });
+  return { costs: out, made };
+}
 function saveReceive(f) {
   const old = receiptOf(f.dataset.id), { v, rows, costs, y, badLine, badCost } = readReceive(f);
   if (f.dataset.id && (!old || receiptSeen(old) !== f.dataset.seen)) return formErr(f, null, `These goods received were ${old ? 'changed' : 'deleted'} on another phone while this was open. Close it${old ? ' and open it again' : ''}: saving now would undo that.`);
@@ -8852,10 +8948,8 @@ function saveReceive(f) {
   if (badLine) { $('input,select', badLine.el).focus(); return formErr(f, null, !(badLine.m && badLine.m !== '__new') && !badLine.nname ? 'Choose the item on each line (or type the new one).' : 'Each line needs how many came (above 0), what the line cost and, if typed, a weight in numbers.'); }
   if (y.gcur !== 'USD' && !(y.grate > 0)) return formErr(f, 'grate', `Type how many ${y.gcur} made 1 US dollar`);
   if (badCost) { $('[name=camt]', badCost.el).focus(); return formErr(f, null, badCost.amt === null ? 'Type each cost as a number.' : `Type how many ${badCost.cur} made 1 US dollar the day that cost was paid.`); }
-  const links = linkedTo(), taken = costs.map(c => links.get(c.pay)).find(r => r && r.id !== f.dataset.id);
-  if (taken) return formErr(f, null, `A payment chosen here is linked to ${taken.ref || fmtDate(taken.date)} already. Choose "Not in Accounts" here, then link it from this import's page: it can be moved there.`);
-  const badPay = costs.find(c => ['cash', 'bank'].includes(c.pay) && !CURS.includes(c.cur));
-  if (badPay) return formErr(f, null, `A cost in ${badPay.cur} cannot go into Accounts (it keeps US dollars and SSP). Choose "Not in Accounts" for it.`);
+  const payErr = costPayErr(costs, f.dataset.id);
+  if (payErr) return formErr(f, null, payErr);
   const r = landedCost(y);
   if (r.err) return formErr(f, null, `To spread the costs, type ${r.err}.`);
   const by = myName() || S.lastBy || '';
@@ -8864,30 +8958,18 @@ function saveReceive(f) {
   const sup = live(S.suppliers).find(u => u.name.toLowerCase() === clean(v.from).toLowerCase());
   let id = old && old.id;
   if (!old) { const [[nid], seq] = nextIds('Y', 1, S.seq); update({ seq }); id = nid; }
-  const payIds = [];
-  const outCosts = costs.map(c => {
-    let pay = c.pay && !['cash', 'bank', '__kept'].includes(c.pay) ? c.pay : '';
-    if (['cash', 'bank'].includes(c.pay)) {
-      const [[eid], s2] = nextIds('E', 1, S.seq);
-      const e = { id: eid, cur: c.cur, amount: c.amt, rate: c.cur === 'SSP' ? c.rate : undefined, paidTo: c.what || COST_NAME[c.t], reason: `${COST_NAME[c.t]} — goods received ${clean(v.ref) || v.date}`, location: '', project: '', mode: c.pay === 'bank' ? 'Bank' : 'Cash', at: `${v.date}T12:00`, manualDate: true, imp: id, by, createdAt: stampSec(), batch: null };
-      update({ expenses: [...S.expenses, e], seq: s2 });
-      payIds.push(eid); pay = eid;
-    }
-    return withPays({ t: c.t, ...(c.what ? { what: c.what } : {}), amt: c.amt, cur: c.cur, ...(c.cur !== 'USD' ? { rate: c.rate } : {}), split: c.split }, c.pay === '__kept' ? c.kept : pay ? [pay] : []);
-  });
+  const { costs: outCosts, made } = costsKept(costs, id, `goods received ${clean(v.ref) || v.date}`, v.date, by);
   const rec = { date: v.date, ref: clean(v.ref), ...(sup ? { sup: sup.id } : { from: clean(v.from) }), origin: clean(v.origin), gcur: y.gcur, ...(y.gcur !== 'USD' ? { grate: y.grate } : {}),
     lines: rows.map(row => ({ m: row.m, qty: row.qty, amt: row.amt, ...(row.kg ? { kg: row.kg } : {}) })), costs: outCosts, lc: r.lines.map(l => l.unit), note: clean(v.note) };
-  const text = `${rows.length} line${rows.length === 1 ? '' : 's'} · landed ${money(r.total / 100, 'USD')}${payIds.length ? ` · ${payIds.length} cost${payIds.length === 1 ? '' : 's'} added to Accounts` : ''}`;
-  // the payments the form linked remember the import; the ones it let go forget it
-  const before = new Set(old ? old.costs.flatMap(paysOf) : []), after = new Set(outCosts.flatMap(paysOf));
-  update({ expenses: S.expenses.map(e => (after.has(e.id) && e.imp !== id ? { ...e, imp: id } : before.has(e.id) && !after.has(e.id) && e.imp === id ? (({ imp, ...rest }) => rest)(e) : e)) });
-  const differ = outCosts.filter(c => paysOf(c).length && !costTally(c).ok);
-  const gap = differ.length && `These costs do not tally with Accounts:\n${differ.map(c => { const t = costTally(c); return `${COST_NAME[c.t]}: ${cost(c.amt, c.cur)} here, ${t.err ? 'a payment without its rate' : cost(t.paid, c.cur)} in Accounts`; }).join('\n')}\n\nCorrect the payment in Accounts, or link the rest on the import's page.`;
+  const text = `${rows.length} line${rows.length === 1 ? '' : 's'} · landed ${money(r.total / 100, 'USD')}${made ? ` · ${made} cost${made === 1 ? '' : 's'} added to Accounts` : ''}`;
   if (old) update({ receipts: S.receipts.map(x => { if (x.id !== old.id) return x; const { sup: _s, from: _f, ...base } = x; return { ...base, ...rec, editedAt: stampSec(), editedBy: by }; }), log: logWith([['Edited', id, `Goods received ${rec.ref || rec.date}: ${text}`]], by) });
   else update({ receipts: [...S.receipts, { id, ...rec, by, createdAt: stampSec() }], log: logWith([['Received', id, `Goods received ${rec.ref || rec.date}: ${text}`]], by) });
+  rememberImp([...(old ? old.costs : []), ...outCosts].flatMap(paysOf)); // the payments the form linked remember the import; the ones it let go forget it
   firstPrices(rec.lines.map(l => l.m), by);
   toast(old ? 'Saved ✓' : 'In stock ✓');
   receiptDetail(id);
+  const y2 = receiptOf(id), links2 = linkedTo(), differ = outCosts.map((c, i) => ({ c, t: tallyAt(y2, String(i), links2) })).filter(x => paysOf(x.c).length && !x.t.ok);
+  const gap = differ.length && `These costs do not tally with Accounts:\n${differ.map(({ c, t }) => `${COST_NAME[c.t]}: ${cost(c.amt, c.cur)} here, ${t.err ? 'a payment without its rate' : cost(t.paid, c.cur)} in Accounts`).join('\n')}\n\nSort it out on the import's page: link the rest, free the extra, or settle the difference.`;
   if (gap) say(gap); // told once it is saved: a phone that closes here loses nothing
 }
 function receiptDetail(id) {
@@ -8899,10 +8981,10 @@ function receiptDetail(id) {
     ${facts([['Supplier', sup ? sup.name : y.from], ['From', y.origin], ['Invoice / container', y.ref], ...(admin ? [['Invoiced in', y.gcur === 'USD' ? 'US dollars' : `${y.gcur}, ${plain(y.grate)} for 1 USD`]] : []), ['Entered by', y.by], ['Note', admin ? y.note : '']])}
     <h3 class="subh">What came in</h3>
     <div class="card list inset">${y.lines.map((l, i) => { const m = itemOf(l.m) || { name: 'An item no longer in the list', unit: '' }; return `<button class="mrow" data-act="openItem" data-id="${esc(l.m)}">
-      <span>${esc(m.name)}</span>${admin ? `<span class="muted">${usd4(y.lc[i])} each${r && !r.err ? `, ${money(r.lines[i].total / 100, 'USD')} in all` : ''}</span>` : ''}<b>${plain(l.qty)} ${esc(m.unit)}</b></button>`; }).join('')}</div>
+      <span>${esc(m.name)}</span>${admin ? `<span class="muted">${usd4(y.lc[i])} each${r && !r.err ? `, ${money(r.lines[i].total / 100, 'USD')} in all` : ''}</span>` : ''}<b>${plain(l.qty)} ${esc(m.unit)}</b>${l.of > l.qty ? stateTag('warn', 'warn', `${plain(round2(l.of - l.qty))} did not come`) : ''}</button>`; }).join('')}</div>
+    ${y.truck && loadOf(y.truck) ? `<button class="btn ghost" data-act="openLoad" data-id="${esc(y.truck)}">${ico('truck')} Came on ${esc(loadOf(y.truck).to)}</button>` : ''}
     ${admin ? `<h3 class="subh">Costs and their payments</h3>
-      <div class="card list inset">${goodsPays(y)}${y.costs.map((c, i) => costRow(y, i, `${esc(COST_NAME[c.t] || c.t)}${c.what ? `: ${esc(c.what)}` : ''}`, `Spread ${SPLIT_NAME[c.split]}${c.cur === 'USD' ? '' : ` · ${cost(c.amt, c.cur)} at ${plain(c.rate)}`}`,
-        money(Math.round(toUsd(c.amt, c.cur, c.rate) * 100) / 100, 'USD'), linkedPays(paysOf(c)), tally(c.amt, c.cur, c.rate, linkedPays(paysOf(c))), c.cur, c.rate)).join('')}</div>
+      <div class="card list inset">${goodsPays(y)}${costRows(y)}</div>
       <h3 class="subh">Papers</h3>
       ${filesBlock(id)}
       ${attachButton(id, `${ico('clip')} Add their invoice, packing list, customs papers…`)}
@@ -8910,111 +8992,6 @@ function receiptDetail(id) {
       <button class="btn danger gap" data-act="deleteReceipt" data-id="${esc(id)}">${ico('trash')} Delete</button>` : ''}`);
   askInto('Y', y);
   comeBack(() => receiptDetail(id));
-}
-/* ---------- an import's payments in Accounts: linked (or changed) any time, from every payment, searched (owner, 3 Nov 2026) ---------- */
-// The payments were usually entered in Accounts when they were made: they are linked here, never entered twice. A cost or the goods
-// may have several (paid in parts, or entered in Accounts in parts), and what they add up to must tally with what is typed here. A
-// payment is linked in one place only; it says on its own page what it was for (imp).
-// a cost's payments: pay = the first (the one the sheet's list shows, and all an older record has), pays = all of them when more than one
-const paysOf = c => c.pays || (c.pay ? [c.pay] : []);
-const withPays = (c, ids) => { const { pay: _p, pays: _ps, ...rest } = c; return { ...rest, ...(ids.length ? { pay: ids[0] } : {}), ...(ids.length > 1 ? { pays: ids } : {}) }; };
-const linkedTo = () => { const m = new Map(); live(S.receipts).forEach(r => { (r.costs || []).forEach(k => paysOf(k).forEach(e => m.set(e, r))); (r.gpay || []).forEach(e => m.set(e, r)); }); return m; };
-// an import without one payment, wherever it was linked on it
-const dropPay = (r, eid, more) => ({ ...r, costs: r.costs.map(k => (paysOf(k).includes(eid) ? withPays(k, paysOf(k).filter(x => x !== eid)) : k)), ...(r.gpay ? { gpay: r.gpay.filter(x => x !== eid) } : {}), ...more });
-const heldAt = (r, eid) => ((r.gpay || []).includes(eid) ? 'g' : String(r.costs.findIndex(k => paysOf(k).includes(eid)))); // where on it a payment is linked
-const linkedPays = ids => ids.map(x => S.expenses.find(e => e.id === x && !e.deleted)).filter(Boolean);
-const goodsAmt = y => y.lines.reduce((t, l) => t + Math.round(l.amt * 100), 0) / 100;
-const costTally = c => tally(c.amt, c.cur, c.rate, linkedPays(paysOf(c)));
-const goodsTally = y => tally(goodsAmt(y), y.gcur || 'USD', y.grate, linkedPays(y.gpay || []));
-const untallied = y => y.costs.filter(c => !costTally(c).ok).length + (goodsTally(y).ok ? 0 : 1);
-const slotName = (y, w) => (w === 'g' ? 'the goods' : COST_NAME[y.costs[+w].t] || y.costs[+w].t);
-const payLine = e => `${fmtDate(e.at.slice(0, 10))} · ${money(e.amount, e.cur)} · ${e.paidTo}`;
-// a linked payment, with what it comes to in the cost's currency when it was paid in another (SSP for a cost typed in dollars)
-const payOne = (id, w, e, cur, rate) => `<span class="pay-one"><button type="button" class="link" data-act="open" data-kind="E" data-id="${esc(e.id)}">${ico('cash')} ${esc(payLine(e))}${e.cur !== cur && inCur(e, cur, rate) !== null ? ` ≈ ${esc(cost(inCur(e, cur, rate), cur))}` : ''}</button><button type="button" class="link quiet" data-act="unlinkPay" data-id="${esc(id)}" data-w="${w}" data-e="${esc(e.id)}">Unlink</button></span>`;
-function tallyNote(t, cur, goods) {
-  if (t.err) return stateTag('warn', 'warn', 'A payment in SSP has no rate, so it cannot be compared');
-  if (t.ok) return stateTag('ok', 'tick', `Tallies with Accounts${t.about ? ' (at the rates on the entries)' : ''}`);
-  const d = cost(Math.abs(t.diff), cur), left = t.diff < 0;
-  return stateTag('warn', left ? 'link' : 'warn', `${d} ${left ? (goods ? 'still to pay or link' : 'still to link') : `more than ${goods ? 'invoiced' : 'this cost'}`}${t.paid ? ` (${t.about ? '≈ ' : ''}${cost(t.paid, cur)} in Accounts)` : ''}`);
-}
-function tallySum(y) {
-  const n = untallied(y), all = y.costs.length + 1;
-  return n ? stateTag('warn', 'link', `${n} of ${all} still to tally with Accounts`) : stateTag('ok', 'tick', 'Everything tallies with Accounts');
-}
-// the goods, or one cost: what it was, what it came to, its payments in Accounts and whether they add up to it
-const costRow = (y, w, name, detail, amt, pays, t, cur, rate) => `<div class="cost-row"><span>${name}<small class="muted">${esc(detail)}</small></span><b>${amt}</b>
-  <div class="cost-pays">${pays.map(e => payOne(y.id, w, e, cur, rate)).join('')}${tallyNote(t, cur, w === 'g')}<button type="button" class="link" data-act="linkPay" data-id="${esc(y.id)}" data-w="${w}">${ico('plus')} Link ${pays.length ? 'another' : 'a'} payment</button></div></div>`;
-const goodsPays = y => costRow(y, 'g', 'The goods', 'Their invoice', esc(cost(goodsAmt(y), y.gcur || 'USD')), linkedPays(y.gpay || []), goodsTally(y), y.gcur || 'USD', y.grate);
-// what is still to link: the cost (or the goods) less what is linked, in its own currency; 0 once it tallies or is over
-function leftToLink(y, w) {
-  const t = w === 'g' ? goodsTally(y) : costTally(y.costs[+w]);
-  return { amt: t.err || t.diff >= 0 ? 0 : -t.diff, cur: w === 'g' ? y.gcur || 'USD' : y.costs[+w].cur, rate: w === 'g' ? y.grate : y.costs[+w].rate };
-}
-// the cost a picker was opened for, as it was: costs have no number of their own, and another phone may change the import meanwhile
-let pickFor = '';
-const slotKey = (y, w) => { const c = w === 'g' ? { t: 'g', amt: goodsAmt(y) } : y.costs[+w]; return c ? JSON.stringify([c.t, c.what, c.amt, c.cur]) : 'gone'; };
-function payPicker(id, which) {
-  const y = receiptOf(id);
-  if (!y || !seesCost()) return;
-  pickFor = slotKey(y, which);
-  const c = which === 'g' ? null : y.costs[+which], left = leftToLink(y, which);
-  openSheet(`${head('Link a payment', 'stock', c ? `${COST_NAME[c.t] || c.t} · ${cost(c.amt, c.cur)}` : `Goods · ${y.ref || fmtDate(y.date)} · ${cost(goodsAmt(y), y.gcur || 'USD')}`)}
-    ${left.amt ? `<div class="it-top"><div class="dbig">${esc(cost(left.amt, left.cur))}</div><p class="muted">Still to link. Link as many payments as it took.</p></div>` : ''}
-    <form data-form="payFind" data-id="${esc(id)}" data-w="${esc(which)}">${searchBox('q', 'Amount, name, reason or date')}</form>
-    <p class="muted ln-hint">Every payment in Accounts, the likely ones first: ${left.amt ? 'the amount still to link, ' : ''}near ${esc(fmtDate(y.date))}. A payment made in SSP counts at the rate on its entry.</p>
-    <div id="payList">${payRows(id, which, '')}</div>`);
-  comeBack(() => receiptDetail(id));
-}
-function payRows(id, which, q) {
-  const y = receiptOf(id), left = leftToLink(y, which), links = linkedTo(), words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const days = e => Math.abs(Date.parse(e.at.slice(0, 10)) - Date.parse(y.date)) / 864e5;
-  // likely: what is still to link, in its currency, or the same in another at the payment's rate (to 1 %, as the tally)
-  const conv = e => inCur(e, left.cur, left.rate), near = (e, by) => left.amt > 0 && conv(e) !== null && Math.abs(conv(e) - left.amt) <= by;
-  const same = e => near(e, e.cur === left.cur ? 0.005 : Math.max(1, left.amt / 100)), close = e => near(e, left.amt * 0.02);
-  const score = e => (same(e) ? 0 : close(e) ? 1 : 2) * 1000 + Math.min(days(e), 999);
-  const hay = e => [e.paidTo, e.reason, e.location, e.note, String(e.amount), plain(e.amount), e.cur, ...(e.cur !== left.cur && conv(e) !== null ? [String(Math.round(conv(e))), plain(Math.round(conv(e) * 100) / 100)] : []), e.at.slice(0, 10), fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by].join(' ').toLowerCase();
-  const list = live(S.expenses).filter(e => !e.worker && words.every(w => hay(e).includes(w))).sort((a, b) => (words.length ? byAt(b, a) : score(a) - score(b))).slice(0, 80);
-  if (!list.length) return empty('No payment matches', 'Try fewer words, or only the amount.');
-  return `<div class="card list inset">${list.map(e => { const other = links.get(e.id);
-    return `<button class="row out" data-act="pickPay" data-id="${esc(id)}" data-w="${esc(which)}" data-e="${esc(e.id)}"><span class="ntile ${same(e) ? 'in' : 'quiet'}">${ico('cash')}</span>
-      <span class="main"><span class="t"><span class="tt">${esc(e.paidTo)}</span>${same(e) ? '<i class="tag">The amount still to link</i>' : ''}${other ? `<i class="tag warn">${other.id === id ? 'Linked on this import' : `Linked to ${esc(other.ref || other.date)}`}</i>` : ''}</span>
-      <span class="s">${esc([e.reason, fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by && 'by ' + e.by].filter(Boolean).join(' · '))}</span></span><span class="amt">${money(e.amount, e.cur)}${e.cur !== left.cur && conv(e) !== null ? `<small class="conv">≈ ${esc(cost(conv(e), left.cur))}</small>` : ''}</span></button>`; }).join('')}</div>`;
-}
-async function pickPay(id, which, eid) {
-  if (!seesCost()) return;
-  // everything the link depends on, as it is now: looked at again after the question
-  const look = () => { const y = receiptOf(id), e = S.expenses.find(x => x.id === eid && !x.deleted), other = linkedTo().get(eid); return { y, e, other, was: other && heldAt(other, eid), ok: y && e && slotKey(y, which) === pickFor }; };
-  let { y, e, other, was, ok } = look();
-  if (ok && other && other.id === id && was === String(which)) return toast('Already linked here');
-  if (ok && other) {
-    if (!await sure(`This payment is linked to ${other.id === id ? slotName(y, was) : other.ref || other.date} already. Move it here?`, 'Move it here')) return;
-    const now = look();
-    ok = now.ok && now.other && now.other.id === other.id && now.was === was;
-    ({ y, e, other } = now);
-  }
-  if (!ok) { await say('This import or the payment was changed on another phone meanwhile. Look at it again, then link it.'); return receiptDetail(id) === false ? closeSheet() : null; }
-  const by = myName() || S.lastBy || '', at = stampSec();
-  // a payment is linked in one place: it leaves the import (or the cost) that held it, then joins this one
-  const add = r => ({ ...(which === 'g' ? { ...r, gpay: [...(r.gpay || []), eid] } : { ...r, costs: r.costs.map((k, j) => (j === +which ? withPays(k, [...paysOf(k), eid]) : k)) }), editedAt: at, editedBy: by });
-  const receipts = S.receipts.map(r => { const x = other && r.id === other.id ? dropPay(r, eid, { editedAt: at, editedBy: by }) : r; return x.id === id ? add(x) : x; });
-  update({ receipts, expenses: S.expenses.map(x => (x.id === eid ? { ...x, imp: id } : x)),
-    log: logWith([['Linked', id, `${slotName(y, which)} of ${y.ref || y.date} ↔ payment ${payLine(e)}`]], by) });
-  toast('Linked ✓'); receiptDetail(id);
-}
-function unlinkPay(id, eid) {
-  const y = receiptOf(id), which = y && heldAt(y, eid);
-  if (!y || !seesCost()) return;
-  if (which === '-1') return receiptDetail(id); // unlinked on another phone already
-  const by = myName() || S.lastBy || '';
-  update({ receipts: S.receipts.map(r => (r.id === id ? dropPay(r, eid, { editedAt: stampSec(), editedBy: by }) : r)),
-    expenses: S.expenses.map(x => (x.id === eid ? (({ imp, ...rest }) => rest)(x) : x)), log: logWith([['Unlinked', id, `Payment ${eid} from ${slotName(y, which)} of ${y.ref || y.date}`]], by) });
-  toast('Unlinked'); receiptDetail(id);
-}
-// on a payment's own page: what it paid for in the warehouse (admins)
-function stockLinks(r) {
-  if (!seesCost()) return '';
-  const y = r.imp && receiptOf(r.imp), d = r.dn && deliveryOf(r.dn);
-  return `${y ? `<button class="btn ghost" data-act="openReceipt" data-id="${esc(y.id)}" style="margin-bottom:10px">${ico('ship')} Paid for goods received ${esc(y.ref || fmtDate(y.date))}</button>` : ''}${d ? `<button class="btn ghost" data-act="openDelivery" data-id="${esc(d.id)}" style="margin-bottom:10px">${ico('truck')} Delivery note ${esc(d.no)}</button>` : ''}`;
 }
 async function deleteReceipt(id) {
   if (!receiptOf(id) || !await unlock('Enter the password to delete goods received.')) return;
@@ -9232,6 +9209,743 @@ function landedPdf(id) {
       rows: y.costs.map(c => [`${COST_NAME[c.t] || c.t}${c.what ? ` — ${c.what}` : ''}`, cost(c.amt, c.cur), c.cur === 'USD' ? '' : plain(c.rate), slipMoney(Math.round(toUsd(c.amt, c.cur, c.rate) * 100) / 100, 'USD'), SPLIT_NAME[c.split]]) }],
     summary: [['Goods', slipMoney(r.goods / 100, 'USD')], ['Costs', slipMoney(r.extra / 100, 'USD')], ['Landed', slipMoney(r.total / 100, 'USD'), true], ...(r.kg ? [['A kg', usd4(Math.round(r.total / r.kg * 1e4) / 1e6)]] : [])],
     approvals: true, preparedBy: y.by || '' }, `Landed cost ${fileSafe(y.ref || y.date)}.pdf`);
+}
+
+/* ---------- payments in Accounts linked to what they paid for: a delivery's goods and costs, a truck on its way (owner, 3 Nov + 29 Dec 2026) ---------- */
+// The payments were usually entered in Accounts when they were made: they are linked here, never entered twice. A place (the goods, or
+// one cost) may have several, and what they add up to must tally with what is typed there. One payment may also be used in several
+// places ("deduct this amount from this payment so I can link the balance to another one"): cut = how much of it counts in a place, in
+// the payment's own money; without a cut, all that the other places leave. A difference that is right as it is (a bank charge, a
+// discount) is settled with its reason: gap = { d: the difference, why }, void once the difference is another one.
+// a cost's payments: pay = the first (the one the sheet's list shows, and all an older record has), pays = all of them when more than one
+const paysOf = c => c.pays || (c.pay ? [c.pay] : []);
+const cutFor = (ids, cut) => { const l = Object.entries(cut || {}).filter(([k]) => ids.includes(k)); return l.length ? { cut: Object.fromEntries(l) } : {}; };
+const withPays = (c, ids, cut = c.cut) => { const { pay: _p, pays: _ps, cut: _c, ...rest } = c; return { ...rest, ...(ids.length ? { pay: ids[0] } : {}), ...(ids.length > 1 ? { pays: ids } : {}), ...cutFor(ids, cut) }; };
+const expenseOf = id => S.expenses.find(e => e.id === id && !e.deleted);
+const goodsAmt = g => g.lines.reduce((t, l) => t + Math.round(l.amt * 100), 0) / 100;
+// what holds payments: goods received, and the trucks still on their way (way.js; once arrived, their goods received hold them)
+const holderOf = id => receiptOf(id) || loadOf(id);
+const holders = () => [...live(S.receipts).filter(y => !y.stub), ...openLoads()].sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || a.id.localeCompare(b.id));
+const holderName = r => (r.load ? r.to : r.ref || fmtDate(r.date));
+// its places: 'g' = the goods, '0', '1'… = its costs; on a truck 'g0', 'g1'… = each seller's goods
+const slotsOf = r => [...(r.load ? r.goods.map((_, i) => `g${i}`) : ['g']), ...(r.costs || []).map((_, i) => String(i))];
+const goodsAt = (r, w) => (w === 'g' ? r : r.goods[+w.slice(1)]);
+function slotOf(r, w) {
+  if (w[0] === 'g') { const g = goodsAt(r, w); return g && { goods: true, amt: g.lines.length ? goodsAmt(g) : g.amt || 0, cur: g.gcur || 'USD', rate: g.grate, ids: g.gpay || [], cut: g.gcut || {}, gap: g.ggap, name: r.load ? `the goods from ${sellerOf(g) || 'the seller'}` : 'the goods' }; }
+  const c = (r.costs || [])[+w];
+  return c && { amt: c.amt, cur: c.cur, rate: c.rate, ids: paysOf(c), cut: c.cut || {}, gap: c.gap, name: COST_NAME[c.t] || c.t };
+}
+const slotName = (r, w) => slotOf(r, w).name;
+function putSlot(r, w, { ids, cut, gap }) {
+  const s = slotOf(r, w), l = ids || s.ids, k = cut || s.cut, g = gap === undefined ? s.gap : gap;
+  if (w[0] !== 'g') return { ...r, costs: r.costs.map((c, i) => { if (i !== +w) return c; const { gap: _g, ...rest } = withPays(c, l, k); return { ...rest, ...(g ? { gap: g } : {}) }; }) };
+  const { gpay: _p, gcut: _c, ggap: _g, ...rest } = goodsAt(r, w), kept = cutFor(l, k).cut, now = { ...rest, ...(l.length ? { gpay: l } : {}), ...(kept ? { gcut: kept } : {}), ...(g ? { ggap: g } : {}) };
+  return w === 'g' ? now : { ...r, goods: r.goods.map((x, i) => (i === +w.slice(1) ? now : x)) };
+}
+// every linked payment → the places that use it, with how much of it counts in each: [{ r, w, cut, part }]
+let linkMemo = [];
+function linkedTo() {
+  const from = [S.receipts, S.trips, S.expenses]; // worked out once until one of them changes (every change makes a new list)
+  if (linkMemo[0] && from.every((x, i) => x === linkMemo[0][i])) return linkMemo[1];
+  const m = new Map();
+  holders().forEach(r => slotsOf(r).forEach(w => { const s = slotOf(r, w); s.ids.forEach(id => m.set(id, [...(m.get(id) || []), { r, w, cut: s.cut[id] }])); }));
+  m.forEach((uses, id) => { const parts = payParts((expenseOf(id) || { amount: 0 }).amount, uses.map(u => u.cut)); uses.forEach((u, i) => { u.part = parts[i]; }); });
+  linkMemo = [from, m];
+  return m;
+}
+const round2 = n => Math.round(n * 100) / 100;
+const freeOf = (e, uses) => round2(e.amount - uses.reduce((t, u) => t + u.part, 0)); // what no place uses yet
+// a place's payments as they count there: amount = that part, whole = all that was paid
+const paysAt = (r, w, links = linkedTo()) => slotOf(r, w).ids.flatMap(id => { const e = expenseOf(id), u = (links.get(id) || []).find(x => x.r.id === r.id && x.w === w); return e && u ? [{ ...e, amount: u.part, whole: e.amount }] : []; });
+function tallyAt(r, w, links) {
+  const s = slotOf(r, w), t = tally(s.amt, s.cur, s.rate, paysAt(r, w, links));
+  return !t.err && !t.ok && s.gap && Math.abs(s.gap.d - t.diff) < 0.005 ? { ...t, ok: true, gap: s.gap } : t;
+}
+const untallied = (r, links = linkedTo()) => slotsOf(r).filter(w => !tallyAt(r, w, links).ok).length;
+const payLine = e => `${fmtDate(e.at.slice(0, 10))} · ${money(e.whole || e.amount, e.cur)} · ${e.paidTo}`;
+// a linked payment: how much of it counts here when it is not all, and what that comes to when it was paid in another currency
+const payOne = (r, w, e, cur, rate) => { const part = e.whole - e.amount > 0.004, conv = e.cur !== cur ? inCur(e, cur, rate) : null, says = [part && `${money(e.amount, e.cur)} of it counts here`, conv !== null && `≈ ${cost(round2(conv), cur)}`].filter(Boolean).join(' ');
+  const at = `data-id="${esc(r.id)}" data-w="${w}" data-e="${esc(e.id)}"`;
+  return `<div class="pay-one"><button type="button" class="link" data-act="open" data-kind="E" data-id="${esc(e.id)}">${ico('cash')} <span>${esc(payLine(e))}${says ? `<small>${esc(says)}</small>` : ''}</span></button><span class="pay-acts"><button type="button" class="link quiet" data-act="partPay" ${at}>Split</button><button type="button" class="link quiet" data-act="unlinkPay" ${at}>Unlink</button></span></div>`; };
+const GAP_WHY = { fee: 'Bank or transfer charge', off: 'Discount from the seller', price: 'The price changed', other: 'Another reason' };
+function tallyNote(t, cur, goods) {
+  if (t.err) return stateTag('warn', 'warn', 'A payment in SSP has no rate, so it cannot be compared');
+  const d = cost(Math.abs(t.diff), cur), left = t.diff < 0;
+  if (t.gap) return stateTag('ok', 'tick', `Settled: ${d} ${left ? 'less' : 'more'} was paid. ${t.gap.note || GAP_WHY[t.gap.why] || ''}`);
+  if (t.ok) return stateTag('ok', 'tick', `Tallies with Accounts${t.about ? ' (at the rates on the entries)' : ''}`);
+  return stateTag('warn', left ? 'link' : 'warn', `${d} ${left ? (goods ? 'still to pay or link' : 'still to link') : `more than ${goods ? 'invoiced' : 'this cost'}`}${t.paid ? ` (${t.about ? '≈ ' : ''}${cost(t.paid, cur)} in Accounts)` : ''}`);
+}
+function tallySum(r) {
+  const n = untallied(r), all = slotsOf(r).length;
+  return n ? stateTag('warn', 'link', `${n} of ${all} still to tally with Accounts`) : stateTag('ok', 'tick', 'Everything tallies with Accounts');
+}
+// the goods, or one cost: what it was, what it came to, its payments in Accounts and whether they add up to it
+function costRow(r, w, name, detail, amt, more = '') {
+  const s = slotOf(r, w), links = linkedTo(), pays = paysAt(r, w, links), t = tallyAt(r, w, links), at = `data-id="${esc(r.id)}" data-w="${w}"`, open = s.goods && !s.amt; // a truck's goods whose invoice is not typed yet
+  return `<div class="cost-row"><span>${name}<small class="muted">${esc(detail)}</small></span><b>${amt}</b>
+  <div class="cost-pays">${pays.map(e => payOne(r, w, e, s.cur, s.rate)).join('')}${open ? stateTag('', 'pen', 'Type their invoice to see what is left to pay') : tallyNote(t, s.cur, s.goods)}
+    <div class="cost-acts"><button type="button" class="link" data-act="linkPay" ${at}>${ico('plus')} Link ${pays.length ? 'another' : 'a'} payment</button>${t.gap ? `<button type="button" class="link quiet" data-act="unsettle" ${at}>Undo the settling</button>` : pays.length && !t.ok && !t.err && !open ? `<button type="button" class="link" data-act="settleGap" ${at}>${ico('swap')} Sort out the ${t.diff > 0 ? 'extra' : 'difference'}</button>` : ''}</div>${more}</div></div>`;
+}
+const goodsPays = y => costRow(y, 'g', 'The goods', 'Their invoice', esc(cost(goodsAmt(y), y.gcur || 'USD')));
+const costRows = r => r.costs.map((c, i) => costRow(r, String(i), `${esc(COST_NAME[c.t] || c.t)}${c.what ? `: ${esc(c.what)}` : ''}`, `Spread ${SPLIT_NAME[c.split]}${c.cur === 'USD' ? '' : ` · ${cost(c.amt, c.cur)} at ${plain(c.rate)}`}`, money(round2(toUsd(c.amt, c.cur, c.rate)), 'USD'))).join('');
+// what is still to link: the cost (or the goods) less what is linked, in its own currency; 0 once it tallies or is over
+function leftToLink(r, w, links) {
+  const s = slotOf(r, w), t = tallyAt(r, w, links);
+  return { amt: t.err || t.ok || t.diff >= 0 ? 0 : -t.diff, cur: s.cur, rate: s.rate };
+}
+// the place a picker was opened for, as it was: costs have no number of their own, and another phone may change the record meanwhile
+let pickFor = '';
+const slotKey = (r, w) => { const s = r && slotOf(r, w), c = s && !s.goods ? r.costs[+w] : null; return !s ? 'gone' : JSON.stringify(c ? [c.t, c.what, c.amt, c.cur] : ['g', s.amt, s.cur, r.load ? s.name : '']); };
+const pageOf = id => (receiptOf(id) ? receiptDetail(id) : loadDetail(id));
+function payPicker(id, which) {
+  const r = holderOf(id), s = r && slotOf(r, which);
+  if (!s || !seesCost()) return;
+  pickFor = slotKey(r, which);
+  const left = leftToLink(r, which);
+  openSheet(`${head('Link a payment', 'stock', [s.goods ? (r.load ? s.name.replace(/^the g/, 'G') : `Goods · ${holderName(r)}`) : s.name, s.amt && cost(s.amt, s.cur)].filter(Boolean).join(' · '))}
+    ${left.amt ? `<div class="it-top"><div class="dbig">${esc(cost(left.amt, left.cur))}</div><p class="muted">Still to link. Link as many payments as it took; of a bigger payment only this much is used, and the rest stays free for something else.</p></div>` : ''}
+    <form data-form="payFind" data-id="${esc(id)}" data-w="${esc(which)}">${searchBox('q', 'Amount, name, reason or date')}</form>
+    <p class="muted ln-hint">Every payment in Accounts, the likely ones first. A payment made in SSP counts at the rate on its entry.</p>
+    <div id="payList">${payRows(id, which, '')}</div>`);
+  comeBack(() => pageOf(id));
+}
+// how much more than a place needs is linked to it from this payment, in the payment's money: that much can go elsewhere
+function overAt(u, e, links) {
+  const t = tallyAt(u.r, u.w, links), s = slotOf(u.r, u.w);
+  return !s.amt || t.err || t.ok || t.diff <= 0 ? 0 : Math.min(u.part, inPayCur(t.diff, s.cur, s.rate, e) || 0);
+}
+const spareOf = (e, uses, links) => round2(freeOf(e, uses) + uses.reduce((t, u) => t + overAt(u, e, links), 0));
+const useName = u => (u.r.load || u.w !== 'g' ? `${slotName(u.r, u.w)}, ${holderName(u.r)}` : `goods received ${holderName(u.r)}`);
+function payRows(id, which, q) {
+  const r = holderOf(id), links = linkedTo();
+  if (!r || !slotOf(r, which)) return '';
+  const left = leftToLink(r, which, links), words = q.toLowerCase().split(/\s+/).filter(Boolean), day = r.date || r.out;
+  const days = e => Math.abs(Date.parse(e.at.slice(0, 10)) - Date.parse(day)) / 864e5;
+  // likely: what is still to link, in its currency, or the same in another at the payment's rate (to 1 %, as the tally)
+  const spare = new Map(), can = e => { if (!spare.has(e)) { const uses = links.get(e.id) || []; spare.set(e, { ...e, amount: uses.length ? spareOf(e, uses, links) : e.amount }); } return spare.get(e); };
+  const conv = e => inCur(can(e), left.cur, left.rate), near = (e, by) => left.amt > 0 && conv(e) !== null && Math.abs(conv(e) - left.amt) <= by;
+  const same = e => near(e, e.cur === left.cur ? 0.005 : Math.max(1, left.amt / 100)), close = e => near(e, left.amt * 0.02);
+  const score = e => (same(e) ? 0 : close(e) ? 1 : can(e).amount > 0 ? 2 : 3) * 1000 + Math.min(days(e), 999);
+  const hay = e => [e.paidTo, e.reason, e.location, e.note, String(e.amount), plain(e.amount), e.cur, ...(e.cur !== left.cur && conv(e) !== null ? [String(Math.round(conv(e))), plain(round2(conv(e)))] : []), e.at.slice(0, 10), fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by].join(' ').toLowerCase();
+  const list = live(S.expenses).filter(e => !e.worker && words.every(w => hay(e).includes(w))).sort((a, b) => (words.length ? byAt(b, a) : score(a) - score(b))).slice(0, 80);
+  if (!list.length) return empty('No payment matches', 'Try fewer words, or only the amount.');
+  return `<div class="card list inset">${list.map(e => { const uses = links.get(e.id) || [], free = can(e).amount, here = uses.some(u => u.r.id === id && u.w === which);
+    return `<button class="row out" data-act="pickPay" data-id="${esc(id)}" data-w="${esc(which)}" data-e="${esc(e.id)}"><span class="ntile ${same(e) ? 'in' : 'quiet'}">${ico('cash')}</span>
+      <span class="main"><span class="t"><span class="tt">${esc(e.paidTo)}</span>${same(e) ? '<i class="tag">The amount still to link</i>' : ''}${uses.length ? (here ? '<i class="tag warn">Linked here</i>' : free > 0 ? `<i class="tag">${esc(money(free, e.cur))} of it is free</i>` : '<i class="tag warn">Used already</i>') : ''}</span>
+      <span class="s">${esc([uses.length && !here && `Used for ${useName(uses[0])}`, e.reason, fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by && 'by ' + e.by].filter(Boolean).join(' · '))}</span></span><span class="amt">${money(e.amount, e.cur)}${e.cur !== left.cur && conv(e) !== null && free > 0 ? `<small class="conv">≈ ${esc(cost(round2(conv(e)), left.cur))}</small>` : ''}</span></button>`; }).join('')}</div>`;
+}
+// how much of the payment is to count here: asked only when that is not plain. → { here, all?, move? } or null (nothing is changed)
+async function howMuch(r, w, e, uses, links) {
+  const left = leftToLink(r, w, links), known = slotOf(r, w).amt > 0, m = n => money(n, e.cur), name = slotName(r, w), free = freeOf(e, uses), more = spareOf(e, uses, links);
+  const need = !known || tallyAt(r, w, links).err ? null : left.amt ? inPayCur(left.amt, left.cur, left.rate, e) : 0, slack = need === null ? 0 : Math.max(0.005, e.cur === left.cur ? 0 : need / 100);
+  const enough = need === null || more - need <= slack;
+  if (enough && more > 0 && (!uses.length || free === more)) return { here: more };
+  const from = uses.map(u => `${useName(u)}: ${m(u.part)}${overAt(u, e, links) ? `, which is ${m(overAt(u, e, links))} more than it came to` : ''}`).join('\n');
+  const pick = await askBox({ text: `${uses.length ? `This payment of ${m(e.amount)} is used already` : `This payment is more than ${name} still need${/^the goods/.test(name) ? '' : 's'}`}\n\n${uses.length ? from : `Paid: ${m(e.amount)}\nStill to link here: ${m(need)}`}`, choices: [
+    ...(need && more - need > slack ? [['need', `Use ${m(need)} here`, `${m(round2(more - need))} stays free to link to something else`, 'primary']] : []),
+    ...(more > 0 ? [['all', `Use ${uses.length ? 'what is left' : 'all of it'}, ${m(more)}`, need !== null && more - need > slack ? `${m(round2(more - need))} more than is needed here` : '', enough ? 'primary' : 'ghost']] : []),
+    ['part', 'Type how much of it is for this', more > 0 ? '' : 'The rest stays where it is'],
+    ...(uses.length ? [['move', 'Move all of it here', `Nothing of it stays with ${uses.length > 1 ? 'the others' : useName(uses[0])}`]] : []), [null, 'Go back']] });
+  if (!pick) return null;
+  if (pick === 'part') { const n = await typePart(e, need && need < e.amount ? need : more || ''); return n === null ? null : { here: n }; }
+  return { here: pick === 'need' ? need : pick === 'move' ? e.amount : more, move: pick === 'move' };
+}
+async function typePart(e, value, max = e.amount) {
+  for (let v = value; ;) {
+    const t = await askText(`How much of this payment is for this?\n\n${payLine(e)}\n\nType it in ${e.cur === 'USD' ? 'dollars' : 'SSP'}, as it was paid. The rest can be linked to something else.`, v === '' ? '' : String(v), 'Use this much');
+    if (t === null || t === undefined || t === false) return null;
+    const n = parseNum(t);
+    if (n > 0 && round2(n) <= max) return round2(n);
+    await say(n > max ? `Only ${money(max, e.cur)} of this payment is left for this.` : 'Type an amount above 0.');
+    v = t;
+  }
+}
+// the records with these changed, kept with who changed them; then each payment remembers what it was for (imp: goods received or a truck)
+function keepLinks(edits, payIds, log, by) {
+  const at = { editedAt: stampSec(), editedBy: by }, put = r => (edits.has(r.id) ? { ...edits.get(r.id), ...at } : r), kinds = [['receipts', S.receipts], ['trips', S.trips]].filter(([, l]) => l.some(r => edits.has(r.id)));
+  update({ ...Object.fromEntries(kinds.map(([k, l]) => [k, l.map(put)])), log: logWith([log], by) });
+  rememberImp(payIds);
+}
+function rememberImp(ids) {
+  const links = linkedTo(), was = new Set(ids);
+  if (S.expenses.some(e => was.has(e.id) && e.imp !== ((links.get(e.id) || [])[0] || { r: {} }).r.id)) update({ expenses: S.expenses.map(e => { if (!was.has(e.id)) return e; const uses = links.get(e.id) || [], keep = uses.some(u => u.r.id === e.imp); if (keep || (!uses.length && !e.imp)) return e; const { imp, ...rest } = e; return uses.length ? { ...rest, imp: uses[0].r.id } : rest; }) });
+}
+async function pickPay(id, which, eid) {
+  if (!seesCost()) return;
+  // everything the link depends on, as it is now: looked at again after the question
+  const look = () => { const links = linkedTo(), r = holderOf(id), e = expenseOf(eid), uses = links.get(eid) || [], ok = !!r && !!e && slotKey(r, which) === pickFor; return { links, r, e, uses, ok, key: ok ? JSON.stringify([e.amount, e.cur, e.rate, leftToLink(r, which, links), uses.map(u => [u.r.id, u.w, u.part, overAt(u, e, links)])]) : '' }; };
+  const was = look();
+  if (was.ok && was.uses.some(u => u.r.id === id && u.w === which)) return partPay(id, which, eid);
+  const plan = was.ok && await howMuch(was.r, which, was.e, was.uses, was.links);
+  if (was.ok && !plan) return;
+  const now = look();
+  if (!now.ok || now.key !== was.key) { await say('This was changed on another phone meanwhile. Look at it again, then link it.'); return holderOf(id) ? pageOf(id) : closeSheet(); }
+  const { r, e, uses, links } = now, edits = new Map(), cur = x => edits.get(x.id) || x;
+  // the other places give up what is more than they need, and what else was typed for here; or all of it
+  let take = plan.move ? Infinity : round2(plan.here - spareOf(e, uses, links));
+  uses.forEach(u => {
+    const s = slotOf(cur(u.r), u.w), mine = round2(u.part - overAt(u, e, links)), gives = Math.max(0, Math.min(mine, take)), part = round2(mine - gives);
+    take -= gives;
+    if (part !== u.part || u.cut === undefined) edits.set(u.r.id, putSlot(cur(u.r), u.w, part > 0 ? { ids: s.ids, cut: { ...s.cut, [eid]: part } } : { ids: s.ids.filter(x => x !== eid) }));
+  });
+  const s = slotOf(cur(r), which);
+  edits.set(id, putSlot(cur(r), which, { ids: [...s.ids, eid], cut: plan.here < e.amount ? { ...s.cut, [eid]: plan.here } : s.cut }));
+  keepLinks(edits, [eid], ['Linked', id, `${s.name} of ${holderName(r)} ↔ ${plan.here < e.amount ? `${money(plan.here, e.cur)} of ` : ''}payment ${payLine(e)}`], myName() || S.lastBy || '');
+  const rest = freeOf(e, linkedTo().get(eid) || []);
+  toast(rest > 0 ? `Linked ✓ ${money(rest, e.cur)} of it is free` : 'Linked ✓'); pageOf(id);
+}
+// how much of a linked payment counts here: the rest goes to the other places without an amount of their own, or stays free
+async function partPay(id, w, eid) {
+  const look = () => { const r = holderOf(id), uses = linkedTo().get(eid) || [], u = uses.find(x => x.r.id === id && x.w === w), e = expenseOf(eid); return { r, e, uses, u, key: JSON.stringify([e && e.amount, uses.map(x => [x.r.id, x.w, x.cut])]) }; }, was = look();
+  if (!was.u || !was.e || !seesCost()) return pageOf(id);
+  const others = was.uses.filter(x => x !== was.u), max = round2(was.e.amount - others.reduce((t, x) => t + (x.cut === undefined ? 0 : x.part), 0)), n = await typePart(was.e, was.u.part, max);
+  if (n === null || n === was.u.part) return;
+  const { r, e, key } = look();
+  if (key !== was.key) { await say('This payment was linked or changed on another phone meanwhile. Look at it again.'); return pageOf(id); }
+  const s = slotOf(r, w), { [eid]: _was, ...cut } = s.cut;
+  keepLinks(new Map([[id, putSlot(r, w, { cut: n < e.amount ? { ...cut, [eid]: n } : cut })]]), [eid], ['Linked', id, `${money(n, e.cur)} of payment ${payLine(e)} counts for ${s.name} of ${holderName(r)}`], myName() || S.lastBy || '');
+  const rest = freeOf(e, linkedTo().get(eid) || []);
+  toast(rest > 0 ? `${money(rest, e.cur)} of it is free now` : 'Saved ✓'); pageOf(id);
+}
+function unlinkPay(id, w, eid) {
+  const r = holderOf(id), s = r && slotOf(r, w);
+  if (!r || !seesCost()) return;
+  if (!s || !s.ids.includes(eid)) return pageOf(id); // unlinked on another phone already
+  keepLinks(new Map([[id, putSlot(r, w, { ids: s.ids.filter(x => x !== eid) })]]), [eid], ['Unlinked', id, `Payment ${eid} from ${s.name} of ${holderName(r)}`], myName() || S.lastBy || '');
+  toast('Unlinked'); pageOf(id);
+}
+// paid a bit more, or less, than it came to: the extra is freed for something else, or the difference is right and says why
+async function settleGap(id, w) {
+  const look = () => { const r = holderOf(id), links = linkedTo(), t = r && slotOf(r, w) ? tallyAt(r, w, links) : { ok: true }; return { r, t, pays: r && slotOf(r, w) ? paysAt(r, w, links) : [], key: JSON.stringify([slotKey(r, w), t.diff]) }; }, was = look();
+  if (was.t.ok || was.t.err || !seesCost()) return pageOf(id);
+  const s = slotOf(was.r, w), d = cost(Math.abs(was.t.diff), s.cur), over = was.t.diff > 0, goods = s.goods;
+  const why = await askBox({ text: `${d} ${over ? 'more' : 'less'} was paid than ${goods ? 'their invoice' : 'this cost'}\n\n${goods ? 'Their invoice' : s.name}: ${cost(s.amt, s.cur)}\nLinked from Accounts: ${was.t.about ? '≈ ' : ''}${cost(was.t.paid, s.cur)}`, choices: [
+    over ? ['free', `Free the extra ${d}`, 'It can then be linked to something else', 'primary'] : ['link', 'Link another payment', 'For what is still missing', 'primary'],
+    ['fee', GAP_WHY.fee, 'The difference is right as it is'], ...(goods && !over ? [['off', GAP_WHY.off, 'Nothing more is owed']] : goods ? [['price', GAP_WHY.price, 'More was paid than was invoiced']] : []), ['other', `${GAP_WHY.other}…`], [null, 'Go back']] });
+  if (!why) return;
+  if (why === 'link') return payPicker(id, w);
+  const note = why === 'other' ? clean(await askText('Why is the difference right?', '', 'Settle it') || '').slice(0, 120) : '';
+  if (why === 'other' && !note) return;
+  const now = look(), by = myName() || S.lastBy || '';
+  if (now.key !== was.key) { await say('This was changed on another phone meanwhile. Look at it again.'); return holderOf(id) ? pageOf(id) : closeSheet(); }
+  if (why !== 'free') {
+    keepLinks(new Map([[id, putSlot(now.r, w, { gap: { d: now.t.diff, why, ...(note ? { note } : {}), by, at: today() } })]]), [], ['Settled', id, `${s.name} of ${holderName(now.r)}: ${d} ${over ? 'more' : 'less'} paid. ${note || GAP_WHY[why]}`], by);
+    toast('Settled ✓'); return pageOf(id);
+  }
+  // the newest payment gives its extra back first
+  let extra = now.t.diff; const cut = { ...s.cut }, freed = [];
+  [...now.pays].sort((a, b) => byAt(b, a)).forEach(p => { const x = extra > 0 ? Math.min(p.amount, inPayCur(extra, s.cur, s.rate, p) || 0) : 0; if (!x) return; extra = round2(extra - inCur({ ...p, amount: x }, s.cur, s.rate)); cut[p.id] = round2(p.amount - x); freed.push([p, x]); });
+  const ids = s.ids.filter(x => cut[x] !== 0);
+  keepLinks(new Map([[id, putSlot(now.r, w, { ids, cut })]]), freed.map(([p]) => p.id), ['Linked', id, `${s.name} of ${holderName(now.r)}: ${freed.map(([p, x]) => `${money(x, p.cur)} of payment ${payLine(p)} is free again`).join('; ')}`], by);
+  toast(`${freed.map(([p, x]) => money(x, p.cur)).join(' and ')} is free ✓`); pageOf(id);
+}
+function unsettle(id, w) {
+  const r = holderOf(id), s = r && slotOf(r, w);
+  if (!s || !seesCost()) return;
+  if (s.gap) keepLinks(new Map([[id, putSlot(r, w, { gap: null })]]), [], ['Settled', id, `Undone: ${s.name} of ${holderName(r)}`], myName() || S.lastBy || '');
+  pageOf(id);
+}
+// on a payment's own page (admins): each place it was used for, with its share, and what is left of it to link
+function stockLinks(r) {
+  if (!seesCost()) return '';
+  const links = linkedTo(), uses = links.get(r.id) || [], free = uses.length ? freeOf(r, uses) : 0, d = r.dn && deliveryOf(r.dn);
+  const row = (act, id, icon, tone, t, s, amt = '') => `<button class="row go" data-act="${act}" data-id="${esc(id)}"><span class="ntile ${tone}">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${esc(t)}</span></span>${s ? `<span class="s">${esc(s)}</span>` : ''}</span>${amt ? `<span class="amt">${amt}</span>` : ''}</button>`;
+  const rows = [...uses.map(u => row(u.r.load ? 'openLoad' : 'openReceipt', u.r.id, u.r.load ? 'truck' : 'ship', 'quiet', u.r.load ? u.r.to : `Goods received ${holderName(u.r)}`, `For ${u.w === 'g' ? 'the goods' : slotName(u.r, u.w)}`, uses.length > 1 || free > 0 ? money(u.part, r.cur) : '')),
+    ...(free > 0 && r.restOk !== free ? [row('placePay', r.id, 'link', 'in', 'Link the rest of it', 'Not used for anything yet', money(free, r.cur))] : []),
+    ...(!uses.length && !r.worker && !r.regular && !d && !r.deleted && holders().length ? [row('placePay', r.id, 'link', 'quiet', 'Link to goods or a truck', '')] : [])];
+  return `${rows.length ? `<div class="card list inset ent-list">${rows.join('')}</div>` : ''}${free > 0 && r.restOk !== free ? `<p class="center tk-unlink"><button class="link" data-act="restOk" data-id="${esc(r.id)}">Nothing more to link</button></p>` : ''}${d ? `<button class="btn ghost" data-act="openDelivery" data-id="${esc(d.id)}" style="margin-bottom:10px">${ico('truck')} Delivery note ${esc(d.no)}</button>` : ''}`;
+}
+// from a payment: which goods or cost was it for? The places still to tally, the ones that come nearest to what is left of it first
+function placePicker(eid) {
+  const e = expenseOf(eid), links = linkedTo();
+  if (!e || !seesCost()) return;
+  const uses = links.get(eid) || [], free = uses.length ? spareOf(e, uses, links) : e.amount, part = { ...e, amount: free };
+  const list = holders().flatMap(r => slotsOf(r).map(w => ({ r, w, s: slotOf(r, w), left: leftToLink(r, w, links) }))).filter(x => (x.left.amt > 0 || (x.s.goods && !x.s.amt)) && !uses.some(u => u.r.id === x.r.id && u.w === x.w))
+    .map(x => { const v = inCur(part, x.left.cur, x.left.rate); return { ...x, off: x.left.amt && v !== null ? Math.abs(v - x.left.amt) / Math.max(v, x.left.amt) : 1 }; }).sort((a, b) => a.off - b.off || String(b.r.date || b.r.out).localeCompare(String(a.r.date || a.r.out)));
+  openSheet(`${head('What was it for?', 'stock', `${uses.length ? `${money(free, e.cur)} left of the payment` : money(e.amount, e.cur)} to ${e.paidTo}`)}
+    ${list.length ? `<p class="muted ln-hint">Goods and costs that do not tally yet, the nearest amount first.</p><div class="card list inset">${list.map(({ r, w, s, left, off }) => `<button class="row" data-act="pickPlace" data-id="${esc(r.id)}" data-w="${w}" data-e="${esc(eid)}"><span class="ntile ${off < 0.01 ? 'in' : 'quiet'}">${ico(r.load ? 'truck' : 'ship')}</span><span class="main"><span class="t"><span class="tt">${esc(s.name[0].toUpperCase() + s.name.slice(1))}</span>${off < 0.01 ? '<i class="tag">The same amount</i>' : ''}</span><span class="s">${esc([holderName(r), r.load ? 'on the way' : (r.sup && (live(S.suppliers).find(u => u.id === r.sup) || {}).name) || r.from].filter(Boolean).join(' · '))}</span></span><span class="amt">${left.amt ? `${esc(cost(left.amt, left.cur))}<small>to link</small>` : ''}</span></button>`).join('')}</div>` : empty('Everything tallies already', 'Open the goods received or the truck it was for, and link it there.')}`);
+  comeBack(() => detail('E', eid));
+}
+function pickPlace(id, w, eid) { const r = holderOf(id); if (!r) return placePicker(eid); pickFor = slotKey(r, w); return pickPay(id, w, eid); }
+function restOk(eid) {
+  const e = expenseOf(eid), free = e && freeOf(e, linkedTo().get(eid) || []);
+  if (!e || !seesCost()) return;
+  update({ expenses: S.expenses.map(x => (x.id === eid ? { ...x, restOk: free } : x)) });
+  detail('E', eid); toast('Left as it is ✓');
+}
+
+/* ---------- goods on the way: a truck or container with the goods of one or several sellers (owner, 29 Dec 2026) ---------- */
+// "When a large payment is done to Uganda or a Chinese factory it should suggest a slot in the warehouse, and that payment might be
+// combined in a truck with other items." A truck (load: a trips record, J) holds each seller's goods, with their own invoice and
+// payments, and the costs of the whole truck, typed once. None of it is stock until it arrived: then the goods are counted and become
+// one "goods received" for each seller, with its share of every cost (by weight or by value) and its payments (paylinks.js).
+const WAY_LIMIT = 1000, WAY_DAYS = 90; // asked about from this many US dollars on, for payments of the last days
+const WAY_STAGES = [['paid', 'Paid'], ['loaded', 'Loaded'], ['border', 'At the border'], ['arrived', 'Arrived']];
+const WAY_WORDS = /\b(uganda\w*|kampala|kenya\w*|mombasa|nairobi|china|chinese|guangzhou|foshan|yiwu|shenzhen|shanghai|qingdao|tianjin|dubai|nimule|elegu|factory|container|consignment|shipment|shipping|freight|customs?|e[- ]?permit|border|clearing|import(?:s|ed)?|trailer)\b/i;
+const WAY_NOT = /\b(travel\w*|trips?|flights?|expenses?|salary|wages?|loan|rent|hire|hiring|visa|hotel)\b/i; // money for people and journeys, wherever they went
+const WAY_COST = /\b(freight|shipping|transport\w*|trailer|truck\w*|customs?|clearance|clearing|border|e[- ]?permit|offload\w*)\b/i;
+const loadOf = id => S.trips.find(j => j.id === id && j.load && !j.deleted);
+const loads = () => S.trips.filter(j => j.load && !j.deleted);
+const openLoads = () => loads().filter(j => !j.got && !j.stub);
+const sellerOf = g => (g.sup && (live(S.suppliers).find(u => u.id === g.sup) || {}).name) || g.from || '';
+const lineName = l => (l.m ? (itemOf(l.m) || { name: 'An item no longer in the list' }).name : l.t), lineUnit = l => (l.m ? (itemOf(l.m) || {}).unit : l.unit) || 'pcs';
+const goodsTotal = g => (g.lines.length ? goodsAmt(g) : g.amt || 0);
+const goodsUsd = g => toUsd(goodsTotal(g), g.gcur || 'USD', g.grate) || 0;
+const loadUsd = r => round2(r.goods.reduce((t, g) => t + goodsUsd(g), 0) + r.costs.reduce((t, c) => t + (toUsd(c.amt, c.cur, c.rate) || 0), 0));
+const isLate = r => !!r.eta && r.eta < today() && !r.got;
+const goodsWhat = g => g.what || (g.lines.length ? `${plain(g.lines[0].qty)} ${lineUnit(g.lines[0])} ${lineName(g.lines[0])}${g.lines.length > 1 ? ` and ${g.lines.length - 1} more` : ''}` : 'What it is, not typed yet');
+
+/* ---------- which payments to ask about ---------- */
+// a seller the company knows: a supplier abroad, or one whose goods were received or are on their way. Its first telling word is enough
+const PLACE_WORDS = /^(the|and|for|ltd|south|sudan|juba|uganda|kampala|china|kenya|east|africa|united|general|trading|company|limited|enterprises?|group|international|building|construction|steel|hardware|metal|supplies|factory|machinery)$/i;
+const tellingWord = name => String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).find(w => w.length > 2 && !PLACE_WORDS.test(w));
+function sellerWords() {
+  const names = [...live(S.suppliers).filter(u => u.country && !/south sudan/i.test(u.country)).map(u => u.name), ...live(S.receipts).filter(y => !y.stub && y.origin && !/south sudan/i.test(y.origin)).map(sellerOf), ...loads().filter(r => !r.stub).flatMap(r => r.goods.map(sellerOf))];
+  return new Set(names.map(tellingWord).filter(Boolean));
+}
+function mayBeGoods(e, words = sellerWords()) {
+  const usd = toUsd(e.amount, e.cur, e.rate || rateNow());
+  if (!(usd >= WAY_LIMIT) || e.deleted || e.worker || e.regular || e.imp || e.dn || e.way || e.from || e.at.slice(0, 10) < plusDays(today(), -WAY_DAYS)) return false;
+  const text = [e.paidTo, e.reason, e.location, e.note].filter(Boolean).join(' ');
+  return !WAY_NOT.test(text) && (WAY_WORDS.test(text) || text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w => words.has(w)));
+}
+const toAskAbout = () => { const words = sellerWords(); return seesCost() ? live(S.expenses).filter(e => mayBeGoods(e, words)).sort((a, b) => byAt(b, a)) : []; };
+// asked once a large payment is saved, and from the warehouse and the 🔔 until it is answered (an office manager's payment: by an admin)
+function wayAsk(eid) {
+  const e = expenseOf(eid);
+  if (!e || !seesCost()) return false;
+  const row = (act, icon, t, s, tone = '', id = '') => `<button class="row go" data-act="${act}" data-e="${esc(eid)}" data-id="${esc(id)}"><span class="ntile ${tone}">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${esc(t)}</span></span>${s ? `<span class="s">${esc(s)}</span>` : ''}</span></button>`;
+  const open = openLoads(), cost1 = WAY_COST.test(`${e.paidTo} ${e.reason}`);
+  const goods = [row('wayGoods', 'ship', 'Yes, on a new truck', 'Opens a slot for these goods; others can join them later', cost1 ? '' : 'in'),
+    ...open.map(r => row('wayGoods', 'truck', `Yes, together with: ${r.to}`, [r.goods.map(sellerOf).filter(Boolean).join(', '), r.eta && `expected ${fmtDate(r.eta)}`].filter(Boolean).join(' · '), '', r.id))];
+  const paid = row('placePay', 'link', 'It pays for goods or costs already in the app', 'A deposit’s balance, an invoice, a cost that does not tally yet', '', eid);
+  const border = row('wayCost', 'swap', 'It is a truck, customs or border cost', 'Typed once for the whole truck, and shared over its goods', cost1 ? 'in' : '');
+  openSheet(`${head('Are goods coming for this?', 'stock', `${money(e.amount, e.cur)} to ${e.paidTo}`)}
+    <p class="muted ln-hint">${esc([e.reason, fmtDate(e.at.slice(0, 10)), e.by && `by ${e.by}`].filter(Boolean).join(' · '))}</p>
+    <div class="card list inset">${(cost1 ? [border, ...goods, paid] : [...goods, paid, border]).join('')}</div>
+    <div class="card list inset gap">${row('wayNo', 'no', 'No, nothing is coming for this', 'It is not asked again', 'quiet')}</div>
+    <p class="center gap"><button class="link" data-act="closeSheet">Ask me later</button></p>`);
+}
+function wayNo(eid) {
+  const e = expenseOf(eid);
+  if (!e || !seesCost()) return;
+  update({ expenses: S.expenses.map(x => (x.id === eid ? { ...x, way: 'no' } : x)) });
+  closeAll(); render();
+  toast('It is not asked again', ['Undo', () => { update({ expenses: S.expenses.map(x => { if (x.id !== eid) return x; const { way, ...rest } = x; return rest; }) }); render(); }]);
+}
+
+/* ---------- the page in the warehouse ---------- */
+const stageAt = r => (r.got ? 3 : Math.max(0, WAY_STAGES.findIndex(([k]) => k === r.st)));
+const track = r => { const at = stageAt(r); return `<span class="wy-track" role="img" aria-label="${WAY_STAGES[at][1]}">${WAY_STAGES.map((_, i) => `<i class="${i < at ? 'done' : i === at ? 'now' : ''}">${i === at ? ico(at === 3 ? 'tick' : 'truck') : ''}</i>`).join('')}</span>`; };
+const etaText = r => (r.got ? `Arrived ${fmtDate(r.got.date)}` : !r.eta ? 'No day given yet' : isLate(r) ? `Late: expected ${fmtDate(r.eta)}` : `Expected ${fmtDate(r.eta)}`);
+function loadCard(r) {
+  const admin = seesCost() && !r.stub, sellers = [...new Set(r.goods.map(sellerOf).filter(Boolean))];
+  return `<button class="wy-card" data-act="openLoad" data-id="${esc(r.id)}"><span class="wy-h"><b>${esc(r.to)}</b>${admin ? `<b class="wy-amt">${money(loadUsd(r), 'USD')}</b>` : ''}</span>${track(r)}
+    <span class="wy-f">${stateTag(isLate(r) ? 'warn' : '', isLate(r) ? 'warn' : 'cal', `${WAY_STAGES[stageAt(r)][1]} · ${etaText(r)}`)}${admin && untallied(r) ? stateTag('warn', 'link', `${untallied(r)} to tally`) : ''}</span>
+    <span class="wy-s">${r.goods.map(g => `<span><i>${esc(sellerOf(g) || 'Seller not typed')}</i>${esc(goodsWhat(g))}</span>`).join('') || '<span>No goods on it yet</span>'}</span>${sellers.length > 1 ? `<span class="wy-n">${sellers.length} sellers on one truck</span>` : ''}</button>`;
+}
+// payments with something left that no goods or cost uses yet (split on purpose): the money a buyer or seller still holds
+function restPays() {
+  return [...linkedTo()].flatMap(([id, uses]) => { const e = expenseOf(id), free = e ? freeOf(e, uses) : 0; return free > 0 && e.restOk !== free ? [{ e, free }] : []; }).sort((a, b) => byAt(b.e, a.e));
+}
+function wayBody() {
+  const admin = seesCost(), open = loads().filter(r => !r.got).sort((a, b) => String(a.eta || '9').localeCompare(String(b.eta || '9')) || String(a.out).localeCompare(String(b.out))), ask = toAskAbout(), rest = admin ? restPays() : [], done = loads().filter(r => r.got).sort((a, b) => b.got.date.localeCompare(a.got.date)).slice(0, 8);
+  const row = (act, id, icon, tone, t, s, amt) => `<button class="row go" data-act="${act}" data-id="${esc(id)}"><span class="ntile ${tone}">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${esc(t)}</span></span><span class="s">${esc(s)}</span></span><span class="amt">${amt}</span></button>`;
+  return `${ask.length ? `<h3 class="subh">Are goods coming for ${ask.length === 1 ? 'this' : 'these'}?</h3><div class="card list inset">${ask.slice(0, 3).map(e => row('wayAsk', e.id, 'cash', 'in', e.paidTo, [e.reason, fmtDate(e.at.slice(0, 10))].filter(Boolean).join(' · '), money(e.amount, e.cur))).join('')}</div>${ask.length > 3 ? `<p class="muted ln-hint">And ${ask.length - 3} more, once these are answered.</p>` : ''}` : ''}
+    ${open.length ? `${ask.length ? '<h3 class="subh">On the way</h3>' : ''}<div class="wy-list">${open.map(loadCard).join('')}</div>` : ask.length ? '' : empty('Nothing is on the way', admin ? 'After a large payment to a seller abroad the app asks if goods are coming. A slot can also be opened here at any time.' : 'Trucks and containers on their way show here once an admin has entered them.')}
+    ${admin && S.expenses.length ? paperButton('', 'Read a truck’s papers', 'Customs bill, association fee, bank slips, invoices') : ''}
+    ${rest.length ? `<h3 class="subh">Paid, not used for goods yet</h3><div class="card list inset">${rest.map(({ e, free }) => row('placePay', e.id, 'link', 'quiet', e.paidTo, `Left of ${money(e.amount, e.cur)}, ${fmtDate(e.at.slice(0, 10))}`, money(free, e.cur))).join('')}</div>` : ''}
+    ${done.length ? `<details class="more"><summary>Arrived (${done.length})</summary><div class="card list inset">${done.map(r => row('openLoad', r.id, 'tick', 'quiet', r.to, etaText(r), r.stub ? '' : money(loadUsd(r), 'USD'))).join('')}</div></details>` : ''}`;
+}
+
+/* ---------- one truck ---------- */
+// the costs goods from the same country usually had, and this truck has not yet
+function costsMissing(r) {
+  const from = new Set(r.goods.map(g => clean(g.origin || '').toLowerCase()).filter(Boolean)), past = live(S.receipts).filter(y => !y.stub && from.has(clean(y.origin || '').toLowerCase())).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), has = new Set(r.costs.map(c => c.t));
+  return COST_TYPES.map(([k]) => k).filter(k => !has.has(k) && past.length && past.filter(y => y.costs.some(c => c.t === k)).length * 2 >= past.length);
+}
+const costWords = l => l.map(k => COST_NAME[k][0].toLowerCase() + COST_NAME[k].slice(1)).join(', ');
+function loadDetail(id) {
+  const r = loadOf(id);
+  if (!r) return false;
+  const admin = seesCost() && !r.stub, at = stageAt(r), miss = admin && !r.got ? costsMissing(r) : [];
+  const lines = g => (g.lines.length ? `<ul class="wy-lines">${g.lines.map(l => `<li><span>${esc(lineName(l))}</span><b>${plain(l.qty)} ${esc(lineUnit(l))}</b></li>`).join('')}</ul>` : '');
+  const share = admin && !r.got && r.goods.length > 1 && r.costs.length ? shareLoad(r.goods.map(g => ({ kg: g.lines.reduce((t, l) => t + (l.kg || 0), 0), usd: goodsUsd(g) })), r.costs) : null;
+  const carries = i => (share ? `<p class="muted wy-share">Its share of the truck’s costs: ${money(round2(share.reduce((t, s, j) => t + (toUsd(s.shares[i], r.costs[j].cur, r.costs[j].rate) || 0), 0)), 'USD')}</p>` : '');
+  const acts = i => (r.got ? '' : `<div class="cost-acts"><button type="button" class="link" data-act="wayGoods" data-id="${esc(id)}" data-i="${i}">${ico('pen')} Change</button><button type="button" class="link" data-act="moveGoods" data-id="${esc(id)}" data-i="${i}">${ico('truck')} To another truck</button></div>`);
+  const total = g => (goodsTotal(g) ? cost(goodsTotal(g), g.gcur || 'USD') : '—'), title = g => esc(sellerOf(g) || 'Seller not typed'), info = g => [g.what, g.origin, g.ref && `Invoice ${g.ref}`, g.note].filter(Boolean).join(' · ');
+  const goods = r.goods.map((g, i) => (admin && !r.got ? costRow(r, `g${i}`, title(g), info(g), esc(total(g)), `${lines(g)}${carries(i)}${acts(i)}`) : `<div class="cost-row"><span>${title(g)}<small class="muted">${esc(admin ? info(g) : g.what || '')}</small></span><b>${admin ? esc(total(g)) : ''}</b><div class="cost-pays">${lines(g)}</div></div>`)).join('');
+  const got = r.got && admin ? (r.got.ys || []).map(receiptOf).filter(Boolean) : [], count = lastCount(r);
+  openSheet(`${head(r.to, 'stock', etaText(r))}
+    <div class="wy-steps">${WAY_STAGES.map(([k, t], i) => `<${admin && !r.got ? `button type="button" data-act="loadStage" data-id="${esc(id)}" data-v="${k}"` : 'div'} class="${i < at ? 'done' : i === at ? 'now' : ''}"><i>${ico(i < at || r.got ? 'tick' : ['cash', 'box', 'swap', 'get'][i])}</i><b>${t}</b><small>${esc(k === 'arrived' ? (r.got ? dayMonth(r.got.date) : r.eta ? dayMonth(r.eta) : '') : (r.steps || {})[k] ? dayMonth(r.steps[k]) : '')}</small></${admin && !r.got ? 'button' : 'div'}>`).join('')}</div>
+    ${admin ? `<div class="it-top"><div class="dbig">${money(loadUsd(r), 'USD')}</div><p class="muted">Goods and costs together${r.got ? '' : ', so far'}</p>${r.got ? '' : tallySum(r)}</div>` : ''}
+    ${count && !r.got ? `<p class="note">${esc(count.by)} counted these goods on ${esc(fmtDate(count.createdAt.slice(0, 10)))}. The numbers are filled in when you tap It arrived.</p>` : ''}
+    ${!r.got && admin ? `<button class="btn primary" data-act="arrive" data-id="${esc(id)}">${ico('get')} It arrived</button>` : !r.got && r.goods.some(g => g.lines.length) ? `<button class="btn primary" data-act="countLoad" data-id="${esc(id)}">${ico('list')} Count the goods</button>` : ''}
+    ${got.length ? `<h3 class="subh">In stock as</h3><div class="card list inset">${got.map(y => `<button class="row go" data-act="openReceipt" data-id="${esc(y.id)}"><span class="ntile">${ico('ship')}</span><span class="main"><span class="t"><span class="tt">${esc(sellerOf(y) || 'Goods received')}</span></span><span class="s">${esc([y.ref, plural(y.lines.length, 'item')].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>` : r.got && admin ? `<p class="note">Its goods received were deleted. <button class="link" data-act="reopenLoad" data-id="${esc(id)}">Put it back on the way</button></p>` : ''}
+    <h3 class="subh">The goods on it</h3>
+    ${goods ? `<div class="card list inset">${goods}</div>` : '<p class="muted">None yet.</p>'}
+    ${admin && !r.got ? `<button class="btn small ghost" data-act="wayGoods" data-id="${esc(id)}">${ico('plus')} Another seller’s goods</button>` : ''}
+    ${admin ? `<h3 class="subh">Costs of the whole truck</h3>
+      ${r.costs.length ? `<div class="card list inset">${r.got ? r.costs.map(c => `<div class="cost-row"><span>${esc(COST_NAME[c.t] || c.t)}<small class="muted">${esc(c.what || '')}</small></span><b>${esc(cost(c.amt, c.cur))}</b></div>`).join('') : costRows(r)}</div>` : '<p class="muted">Truck, customs, clearing: typed once here, and shared over the goods when it arrives.</p>'}
+      ${miss.length ? `<p class="note">Usually also paid, and not entered yet: ${esc(costWords(miss))}.</p>` : ''}
+      ${r.got ? '' : `<button class="btn small ghost" data-act="wayCosts" data-id="${esc(id)}">${ico(r.costs.length ? 'pen' : 'plus')} ${r.costs.length ? 'Add or change the costs' : 'Add its costs'}</button>`}
+      <h3 class="subh">Papers</h3>${filesList(papersOf(r))}${r.got ? attachButton(id, `${ico('clip')} Add a paper`) : paperButton(id, 'Add papers', 'Customs bill, association fee, bank slips, invoices: the app reads them')}
+      ${r.got ? '' : `<div class="two gap"><button class="btn ghost" data-act="loadForm" data-id="${esc(id)}">${ico('pen')} Name and day</button><button class="btn danger" data-act="deleteLoad" data-id="${esc(id)}">${ico('trash')} Delete</button></div>`}` : ''}`);
+  comeBack(() => loadDetail(id));
+}
+const loadPays = r => slotsOf(r).flatMap(w => slotOf(r, w).ids);
+const keepLoad = (id, fn, log) => { const by = myName() || S.lastBy || ''; update({ trips: S.trips.map(x => (x.id === id ? { ...fn(x), editedAt: stampSec(), editedBy: by } : x)), ...(log ? { log: logWith([log], by) } : {}) }); };
+function loadStage(id, st) {
+  const r = loadOf(id);
+  if (!r || r.got || !seesCost()) return;
+  if (st === 'arrived') return arriveForm(id);
+  if (r.st === st) return;
+  const at = WAY_STAGES.findIndex(([k]) => k === st), steps = Object.fromEntries(Object.entries(r.steps || {}).filter(([k]) => WAY_STAGES.findIndex(([x]) => x === k) < at));
+  keepLoad(id, x => ({ ...x, st, steps: { ...steps, [st]: (r.steps || {})[st] || today() } }), ['Edited', id, `${r.to}: ${WAY_STAGES[at][1].toLowerCase()}`]);
+  loadDetail(id);
+}
+function newLoad(rec, by) {
+  const [[id], seq] = nextIds('J', 1, S.seq);
+  update({ seq, trips: [...S.trips, { id, load: 1, out: today(), who: [], st: 'paid', steps: { paid: today() }, goods: [], costs: [], ...rec, by, createdAt: stampSec() }], log: logWith([['Added', id, `On the way: ${rec.to}`]], by) });
+  return id;
+}
+function loadForm(id) {
+  const r = loadOf(id);
+  if (!r || !seesCost()) return;
+  openSheet(`${head('Name and day', 'stock', r.to)}<form data-form="load" data-id="${esc(id)}">${textField('to', 'Truck or container', 'e.g. Truck from Kampala, plate or container no.', r.to)}${dateField('eta', 'Expected on', r.eta, false)}${textField('note', 'Note', 'e.g. the driver’s phone', r.note || '', false)}<div class="foot"><p class="err"></p><button class="btn primary">Save</button></div></form>`);
+}
+function saveLoad(f) {
+  const v = Object.fromEntries(new FormData(f)), r = loadOf(f.dataset.id), to = clean(v.to).slice(0, 80);
+  if (!r) return closeSheet();
+  if (!to) return formErr(f, 'to', 'Type a name for it');
+  keepLoad(r.id, x => ({ ...x, to, eta: DATE_RE.test(v.eta) ? v.eta : undefined, note: clean(v.note) }), ['Edited', r.id, `On the way: ${to}${v.eta ? `, expected ${v.eta}` : ''}`]);
+  toast('Saved ✓'); loadDetail(r.id);
+}
+async function deleteLoad(id) {
+  const r = loadOf(id);
+  if (!r || !await unlock('Enter the password to delete this.')) return;
+  const by = await confirmBy(`Delete “${r.to}”?\n\nIts payments stay in Accounts and can be linked to something else.`), now = loadOf(id);
+  if (!by || !now || now.got) return;
+  const pays = loadPays(now);
+  update({ trips: S.trips.map(x => (x.id === id ? { ...x, deleted: stampSec(), deletedBy: by } : x)), log: logWith([['Deleted', id, `On the way: ${now.to}`]], by) });
+  rememberImp(pays);
+  closeAll(); goStock('way'); toast('Deleted ✓');
+}
+
+/* ---------- a seller's goods ---------- */
+// what is known already fills the form: the payment, and the order or the quote of the task it was for
+function goodsFrom(e) {
+  const n = e && needOf(e.need), q = n && (n.order || ((n.quotes || []).length === 1 ? n.quotes[0] : null)), sup = q && live(S.suppliers).find(u => u.id === q.sup), known = sup || live(S.suppliers).find(u => tellingWord(u.name) && e && `${e.paidTo} ${e.reason}`.toLowerCase().includes(tellingWord(u.name)));
+  const past = known ? null : live(S.receipts).filter(y => !y.stub && e && sameName(sellerOf(y), e.paidTo)).pop(), qty = q && (q.qty || n.qty), amt = q && q.price > 0 && qty > 0 ? round2(q.price * qty) : 0;
+  return { from: known ? known.name : e ? e.paidTo : '', origin: (known && known.country) || (past && past.origin) || ((e && `${e.paidTo} ${e.reason}`.match(/\b(uganda|china|kenya)\b/i)) || [''])[0].replace(/^./, c => c.toUpperCase()), gcur: (q && q.cur) || 'USD', grate: q && q.rate, what: n ? n.t : '', need: n ? n.id : '',
+    lines: q && amt ? [{ t: n.t, unit: n.unit || 'pcs', qty, amt }] : [] };
+}
+async function goodsForm(loadId, i, eid) {
+  const r = loadId ? loadOf(loadId) : null, old = r && i !== '' && i !== undefined ? r.goods[+i] : null, e = eid && expenseOf(eid);
+  if ((loadId && !r) || !seesCost()) return;
+  const d = old || goodsFrom(e), ton = d.lines.every(l => !l.kg || l.kg >= 100), rows = d.lines.map(l => ({ ...l, w: l.kg ? (ton ? l.kg / 1000 : l.kg) : '', ...(l.m ? {} : { m: '__new', nname: l.t, nunit: l.unit }) }));
+  openSheet(`${head(old ? 'Change the goods' : 'Goods on the way', 'stock', old ? r.to : e ? `${money(e.amount, e.cur)} to ${e.paidTo}` : 'Paid for, not here yet')}
+    <form data-form="wayGoods" data-id="${esc(loadId || '')}" data-i="${old ? +i : ''}" data-e="${esc(eid || '')}" data-need="${esc(d.need || '')}" data-seen="${esc(old ? slotKey(r, `g${+i}`) : '')}">
+      ${old || loadId ? '' : `<div class="two">${textField('to', 'Truck', 'e.g. Truck 7', '', false)}${dateField('eta', 'Expected', '', false)}</div>`}
+      <div class="two"><label class="fld"><span>Who sold them</span><input name="from" list="dl-sup" value="${esc(sellerOf(d))}" maxlength="80" autocomplete="off" required></label>
+        <label class="fld"><span>From <em>(country)</em></span><input name="origin" value="${esc(d.origin || '')}" maxlength="40" placeholder="e.g. Uganda" autocomplete="off"></label></div>
+      <datalist id="dl-sup">${live(S.suppliers).map(u => `<option value="${esc(u.name)}">`).join('')}</datalist>
+      <div class="two"><label class="fld"><span>What it is</span><input name="what" value="${esc(d.what || '')}" maxlength="120" placeholder="e.g. Steel for the warehouse" autocomplete="off"></label>
+        <label class="fld"><span>Invoice no.</span><input name="ref" value="${esc(d.ref || '')}" maxlength="60" autocomplete="off"></label></div>
+      <div class="two"><label class="fld"><span>Invoiced in</span><select name="gcur">${BUY_CURS.map(k => `<option ${k === (d.gcur || 'USD') ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+        <label class="fld grate" ${(d.gcur || 'USD') === 'USD' ? 'hidden' : ''}><span>How many made 1 US dollar</span><input name="grate" inputmode="decimal" value="${esc(d.grate || '')}" autocomplete="off"></label></div>
+      <label class="fld way-amt"><span>What their whole invoice comes to</span><input name="amt" inputmode="decimal" value="${esc(d.lines.length ? '' : d.amt || '')}" placeholder="Leave empty if you do not know it yet" autocomplete="off"></label>
+      <details class="more" ${rows.length ? 'open' : ''}><summary>The items, one by one</summary>
+        <p class="muted ln-hint">Can wait until it arrives. The weight is needed to share the truck’s cost by weight.</p>
+        <div class="fld wu-pick"><span>Weights in</span><div class="segs"><label><input type="radio" name="wu" value="t" ${ton ? 'checked' : ''}><span>Tons</span></label><label><input type="radio" name="wu" value="kg" ${ton ? '' : 'checked'}><span>kg</span></label></div></div>
+        <div class="rlines">${(rows.length ? rows : [{}]).map(recvLine).join('')}</div>
+        <button type="button" class="btn small ghost" data-act="addRecvLine">${ico('plus')} Another line</button>
+        <details class="more"><summary>Paste a list</summary><label class="fld"><span>One item a line: item, how many, unit, line total, weight, group</span><textarea class="plain rpaste" rows="5" placeholder="Binding wire 1.8 mm | 10 | rolls | 254 | 0.25" spellcheck="false" autocomplete="off"></textarea></label><button type="button" class="btn small" data-act="pasteRecv">Fill the lines</button></details></details>
+      ${textField('note', 'Note', '', d.note || '', false)}
+      <div class="foot"><div class="btotal"><span>Their invoice</span><b class="way-total">—</b></div><p class="err"></p><button class="btn primary">${old ? 'Save the changes' : 'Keep it as on the way'}</button></div>
+    </form>${old ? `<p class="center gap"><button class="link quiet" data-act="dropGoods" data-id="${esc(loadId)}" data-i="${+i}">Take these goods off the truck</button></p>` : ''}${stockLists()}`);
+  refreshReceive($('#sheet form'));
+}
+function wayTotal(f, y) {
+  const total = $('.way-total', f), typed = $('.way-amt', f);
+  if (!total) return;
+  typed.hidden = y.lines.length > 0;
+  const n = y.lines.length ? (y.lines.every(l => l.amt !== null) ? goodsAmt(y) : null) : parseNum(f.elements.amt.value);
+  total.textContent = n ? cost(n, y.gcur) : '—';
+}
+function saveGoods(f) {
+  const { v, rows, y, badLine } = readReceive(f), loadId = f.dataset.id, i = f.dataset.i, r = loadId ? loadOf(loadId) : null, old = i !== '' && r ? r.goods[+i] : null, from = clean(v.from).slice(0, 80);
+  if ((loadId && (!r || r.got)) || (i !== '' && (!old || slotKey(r, `g${i}`) !== f.dataset.seen))) return formErr(f, null, 'This was changed on another phone while it was open. Close it and open it again.');
+  if (!from) return formErr(f, 'from', 'Who sold them?');
+  if (badLine) { badLine.el.closest('details').open = true; $('input,select', badLine.el).focus(); return formErr(f, null, 'Each line needs its item, how many, and numbers for what it cost and its weight.'); }
+  if (y.gcur !== 'USD' && !(y.grate > 0)) return formErr(f, 'grate', `Type how many ${y.gcur} made 1 US dollar`);
+  const amt = v.amt && !rows.length ? parseNum(v.amt) : 0;
+  if (amt === null) return formErr(f, 'amt', 'Type the amount as a number');
+  const sup = live(S.suppliers).find(u => u.name.toLowerCase() === from.toLowerCase()), by = myName() || S.lastBy || '', { sup: _s, from: _f, amt: _a, grate: _g, need: _n, ...keep } = old || {};
+  const g = { ...keep, from, ...(sup ? { sup: sup.id } : {}), origin: clean(v.origin), what: clean(v.what).slice(0, 120), ref: clean(v.ref), gcur: y.gcur, ...(y.gcur !== 'USD' ? { grate: y.grate } : {}), ...(amt ? { amt } : {}), note: clean(v.note), ...(f.dataset.need ? { need: f.dataset.need } : {}),
+    lines: rows.map(l => ({ ...(l.m && l.m !== '__new' ? { m: l.m } : { t: l.nname.slice(0, 160), unit: l.nunit.slice(0, 20), ...(l.cat ? { cat: l.cat } : {}) }), qty: l.qty, amt: l.amt, ...(l.kg ? { kg: l.kg } : {}) })) };
+  let id = loadId, w = i;
+  if (!id) { id = newLoad({ to: clean(v.to).slice(0, 80) || `Goods from ${from}`, ...(DATE_RE.test(v.eta) ? { eta: v.eta } : {}), goods: [g] }, by); w = 0; }
+  else { w = old ? +i : r.goods.length; keepLoad(id, x => ({ ...x, goods: old ? x.goods.map((z, j) => (j === +i ? g : z)) : [...x.goods, g] }), ['Edited', id, `${r.to}: goods from ${from}${goodsTotal(g) ? `, ${cost(goodsTotal(g), g.gcur)}` : ''}`]); }
+  toast(old ? 'Saved ✓' : 'On the way ✓');
+  loadDetail(id);
+  const eid = f.dataset.e;
+  if (eid && !old) return pickPlace(id, `g${w}`, eid); // its payment, linked at once; a bigger one is asked how much of it is for these goods
+}
+async function dropGoods(id, i) {
+  const r = loadOf(id), key = r && slotKey(r, `g${i}`);
+  if (!r || r.got || key === 'gone' || !await sure(`Take the goods from ${sellerOf(r.goods[i]) || 'this seller'} off “${r.to}”?\n\nTheir payments stay in Accounts and can be linked to something else.`, 'Take them off', true)) return;
+  const now = loadOf(id);
+  if (!now || slotKey(now, `g${i}`) !== key) return loadDetail(id);
+  const pays = now.goods[i].gpay || [];
+  keepLoad(id, x => ({ ...x, goods: x.goods.filter((_, j) => j !== i) }), ['Edited', id, `${now.to}: goods from ${sellerOf(now.goods[i])} taken off`]);
+  rememberImp(pays); loadDetail(id); toast('Taken off ✓');
+}
+// two sellers' goods go on one truck after all, or one order is split off: the goods move with their payments. The last goods of a
+// truck take its costs and papers along, and the empty slot goes
+async function moveGoods(id, i) {
+  const r = loadOf(id), key = r && slotKey(r, `g${i}`);
+  if (!r || r.got || key === 'gone' || !seesCost()) return;
+  const others = openLoads().filter(x => x.id !== id), alone = r.goods.length === 1;
+  if (alone && !others.length) return say('There is no other truck on the way yet.\n\nOpen a slot for the other goods first, or tap “Another seller’s goods” here.');
+  const to = await askBox({ text: `Where do the goods from ${sellerOf(r.goods[i]) || 'this seller'} go?`, choices: [...others.map(x => [x.id, x.to, [x.goods.map(sellerOf).filter(Boolean).join(', '), etaText(x)].filter(Boolean).join(' · ')]), ...(alone ? [] : [['new', 'On a truck of their own', '']]), [null, 'Go back']] });
+  const now = loadOf(id);
+  if (!to) return;
+  if (!now || now.got || slotKey(now, `g${i}`) !== key || (to !== 'new' && (!loadOf(to) || loadOf(to).got))) return say('This was changed on another phone meanwhile. Look at it again.');
+  const by = myName() || S.lastBy || '', g = now.goods[i], pays = loadPays(now), last = now.goods.length === 1, target = to === 'new' ? newLoad({ to: `Goods from ${sellerOf(g) || 'a seller'}` }, by) : to, at = { editedAt: stampSec(), editedBy: by };
+  update({ trips: S.trips.map(x => (x.id === target ? { ...x, goods: [...x.goods, g], ...(last ? { costs: [...x.costs, ...now.costs] } : {}), ...at } : x.id !== id ? x : last ? { ...x, goods: [], costs: [], deleted: stampSec(), deletedBy: by } : { ...x, goods: x.goods.filter((_, j) => j !== i), ...at })),
+    ...(last && S.files.some(z => z.for === id) ? { files: S.files.map(z => (z.for === id ? { ...z, for: target } : z)) } : {}), log: logWith([['Edited', target, `Goods from ${sellerOf(g)} moved from ${now.to}`]], by) });
+  rememberImp(pays); loadDetail(target); toast('Moved ✓');
+}
+
+/* ---------- the costs of the whole truck ---------- */
+function costsForm(id, eid) {
+  const r = loadOf(id), e = eid && expenseOf(eid);
+  if (!r || r.got || !seesCost()) return;
+  const guess = e && costGuess(`${e.paidTo} ${e.reason}`);
+  const add = e ? [{ t: guess, what: clean(e.reason || e.paidTo).slice(0, 120), amt: e.amount, cur: e.cur, rate: e.rate, split: splitOf(guess), pay: e.id }] : r.costs.length ? [] : [{ t: 'freight' }];
+  openSheet(`${head('Costs of the whole truck', 'stock', r.to)}
+    <form data-form="wayCosts" data-id="${esc(id)}" data-seen="${esc(JSON.stringify(r.costs))}">
+      <p class="muted ln-hint">Each cost once, for everything on it. When it arrives the app shares it over the sellers’ goods.</p>
+      <div class="clines">${[...r.costs, ...add].map(costLine).join('')}</div>
+      <button type="button" class="btn small ghost" data-act="addCostLine">${ico('plus')} Another cost</button>
+      <div class="foot"><p class="err"></p><button class="btn primary">Save the costs</button></div></form>`);
+  refreshReceive($('#sheet form'));
+}
+function saveCosts(f) {
+  const { costs, badCost } = readReceive(f), r = loadOf(f.dataset.id);
+  if (!r || r.got || JSON.stringify(r.costs) !== f.dataset.seen) return formErr(f, null, 'This was changed on another phone while it was open. Close it and open it again.');
+  if (badCost) { $('[name=camt]', badCost.el).focus(); return formErr(f, null, badCost.amt === null ? 'Type each cost as a number.' : `Type how many ${badCost.cur} made 1 US dollar the day that cost was paid.`); }
+  const why = costPayErr(costs, r.id);
+  if (why) return formErr(f, null, why);
+  const by = myName() || S.lastBy || '', out = costsKept(costs, r.id, r.to, today(), by).costs;
+  keepLoad(r.id, x => ({ ...x, costs: out }), ['Edited', r.id, `${r.to}: ${out.map(c => `${COST_NAME[c.t]} ${cost(c.amt, c.cur)}`).join(', ') || 'no costs'}`]);
+  rememberImp([...r.costs, ...out].flatMap(paysOf));
+  toast('Saved ✓'); loadDetail(r.id);
+}
+// a truck, customs or border payment: for which truck?
+async function wayCost(eid) {
+  const open = openLoads(), e = expenseOf(eid);
+  if (!e || !seesCost()) return;
+  if (!open.length) { if (await sure('No truck is on the way in the app yet.\n\nWas this for goods that arrived already? Then link it to their cost. Or open a slot for the truck first.', 'Link it to goods')) placePicker(eid); return; }
+  const id = open.length === 1 ? open[0].id : await askBox({ text: 'Which truck was it for?', choices: [...open.map(x => [x.id, x.to, x.goods.map(sellerOf).filter(Boolean).join(', ')]), ['there', 'Goods that arrived already', ''], [null, 'Go back']] });
+  if (id === 'there') return placePicker(eid);
+  if (id) costsForm(id, eid);
+}
+
+/* ---------- it arrived: count, then into stock ---------- */
+// an office manager's count comes as a message to the admins (Q, count): nothing is stock until an admin says it arrived
+const lastCount = r => live(S.questions || []).filter(q => q.count && q.count.load === r.id && q.count.n.length === r.goods.length && q.count.n.every((a, i) => a.length === r.goods[i].lines.length)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+const countRows = (r, value) => r.goods.map((g, i) => (g.lines.length ? `<h3 class="subh">${esc(sellerOf(g) || 'Goods')}</h3><div class="card list inset">${g.lines.map((l, j) => `<label class="count-row"><span><b>${esc(lineName(l))}</b><small class="muted">${plain(l.qty)} ${esc(lineUnit(l))} were bought</small></span><input name="n${i}_${j}" inputmode="decimal" value="${esc(value(l, i, j))}" placeholder="0" autocomplete="off" aria-label="${esc(lineName(l))}: how many came"></label>`).join('')}</div>` : '')).join('');
+const readCount = (f, r) => r.goods.map((g, i) => g.lines.map((_, j) => { const t = f.elements[`n${i}_${j}`].value.trim(), n = t ? parseNum(t) : 0; return n === null || n < 0 ? null : n; }));
+function countLoad(id) {
+  const r = loadOf(id);
+  if (!r || r.got) return;
+  openSheet(`${head('Count the goods', 'stock', r.to)}<p class="hint">Type how many really came. An admin sees it and puts them in stock.</p><form data-form="countLoad" data-id="${esc(id)}">${countRows(r, () => '')}${textField('note', 'Anything broken or missing?', '', '', false)}<div class="foot"><p class="err"></p><button class="btn primary">Send the count</button></div></form>`);
+}
+function sendCount(f) {
+  const r = loadOf(f.dataset.id), n = r && !r.got && readCount(f, r);
+  if (!n) return closeSheet();
+  if (n.flat().includes(null)) return formErr(f, null, 'Type each count as a number.');
+  if (!n.flat().some(x => x > 0)) return formErr(f, null, 'Type how many came.');
+  const off = r.goods.flatMap((g, i) => g.lines.map((l, j) => (n[i][j] === l.qty ? '' : `${plain(n[i][j])} of ${plain(l.qty)} ${lineName(l)}`))).filter(Boolean), note = clean(f.elements.note.value);
+  newMsg({ to: 'admins', text: `I counted the goods of ${r.to}. ${off.length ? `Not as bought: ${off.join('; ')}.` : 'Everything came.'}${note ? ` ${note}` : ''}`.slice(0, 1900), about: { k: 'J', id: r.id, what: `On the way: ${r.to}`.slice(0, 200) }, count: { load: r.id, n } });
+  closeAll(); render(); toast('Sent to the admins ✓');
+}
+async function arriveForm(id) {
+  const r = loadOf(id), bare = r && r.goods.findIndex(g => !g.lines.length);
+  if (!r || r.got || !seesCost()) return;
+  if (!r.goods.length) return say('No goods are on it yet.\n\nTap “Another seller’s goods” first.');
+  if (bare >= 0) { if (await sure(`What did ${sellerOf(r.goods[bare]) || 'the seller'} send?\n\nType the items first: how many of each, and what each line cost.`, 'Type the items')) { await goodsForm(id, bare); const d = $('#sheet form details'); if (d) d.open = true; } return; }
+  const c = lastCount(r);
+  openSheet(`${head('It arrived', 'stock', r.to)}<form data-form="arrive" data-id="${esc(id)}" data-seen="${esc(JSON.stringify([r.goods, r.costs]))}">
+      ${dateField('date', 'Arrived on', today(), true)}
+      <p class="muted ln-hint">${c ? `Filled in from ${esc(c.by)}’s count. ` : ''}Change a number if fewer came.</p>${countRows(r, (l, i, j) => (c ? c.count.n[i][j] : l.qty))}
+      <fieldset class="fld way-short" hidden><legend>What is missing</legend><div class="segs"><label><input type="radio" name="short" value="later" checked><span>Comes later</span></label><label><input type="radio" name="short" value="gone"><span>Will not come</span></label></div><small class="muted">Comes later: it stays on the way, with its share of the invoice. Will not come: what arrived carries the cost.</small></fieldset>
+      ${costsMissing(r).length ? `<p class="note">Not entered yet: ${esc(costWords(costsMissing(r)))}. You can also add it afterwards, on the goods received.</p>` : ''}
+      <div class="foot"><p class="err"></p><button class="btn primary">Put the goods in stock</button></div></form>`);
+  arriveCheck($('#sheet form'));
+}
+function arriveCheck(f) { const r = loadOf(f.dataset.id); if (r) $('.way-short', f).hidden = !readCount(f, r).some((a, i) => a.some((n, j) => n !== null && n < r.goods[i].lines[j].qty)); }
+// what came, divided: per seller its goods received (lines, its share of each cost, its payments) and what is still to come
+function arrival(r, n, later) {
+  const part = (l, q) => { const amt = round2(l.amt * q / l.qty); return { now: { ...l, qty: q, amt, ...(l.kg ? { kg: Math.round(l.kg * q / l.qty * 1000) / 1000 } : {}) }, rest: { ...l, qty: round2(l.qty - q), amt: round2(l.amt - amt), ...(l.kg ? { kg: Math.round((l.kg - l.kg * q / l.qty) * 1000) / 1000 } : {}) } }; };
+  const all = r.goods.map((g, i) => {
+    const now = [], rest = [];
+    g.lines.forEach((l, j) => { const q = n[i][j]; if (q >= l.qty) now.push({ ...l, qty: q }); else if (later) { const p = part(l, q); if (q) now.push(p.now); rest.push(p.rest); } else if (q) now.push({ ...l, qty: q, of: l.qty }); });
+    const pays = paysAt(r, `g${i}`), dealt = rest.length && now.length ? dealPays(g.gcur || 'USD', [goodsAmt({ lines: now }), goodsAmt({ lines: rest })], pays) : null, { gpay, gcut, ggap, ...bare } = g;
+    const as = (lines, k) => ({ ...bare, lines, ...(dealt ? (Object.keys(dealt[k]).length ? { gpay: Object.keys(dealt[k]), gcut: dealt[k] } : {}) : { ...(gpay ? { gpay } : {}), ...(gcut ? { gcut } : {}), ...(ggap ? { ggap } : {}) }) });
+    return { now: now.length ? as(now, 0) : null, rest: rest.length ? as(rest, 1) : null };
+  });
+  const here = all.map(x => x.now).filter(Boolean), kg = g => g.lines.reduce((t, l) => t + (l.kg || 0), 0), shares = shareLoad(here.map(g => ({ kg: kg(g), usd: goodsUsd(g) })), r.costs);
+  const costs = here.map(() => []);
+  r.costs.forEach((c, k) => {
+    const s = shares[k].shares, dealt = dealPays(c.cur, s, paysAt(r, String(k))), last = s.reduce((l, x, i) => (x > 0 ? i : l), 0), { gap, ...bare } = c;
+    here.forEach((g, i) => { if (!(s[i] > 0)) return; const split = c.split === 'kg' && g.lines.every(l => l.kg > 0) ? 'kg' : goodsUsd(g) > 0 ? (c.split === 'qty' ? 'qty' : 'value') : 'qty';
+      costs[i].push(here.length === 1 ? { ...c, split } : withPays({ ...bare, amt: s[i], split, ...(gap && i === last ? { gap } : {}) }, Object.keys(dealt[i]), dealt[i])); });
+  });
+  return { here: here.map((g, i) => ({ ...g, costs: costs[i] })), rest: all.map(x => x.rest).filter(Boolean) };
+}
+async function saveArrival(f) {
+  const v = Object.fromEntries(new FormData(f)), look = () => { const r = loadOf(f.dataset.id); return r && !r.got && JSON.stringify([r.goods, r.costs]) === f.dataset.seen ? r : null; }, n = look() && readCount(f, look());
+  if (!n) return formErr(f, null, 'This was changed on another phone while it was open. Close it and open it again.');
+  if (!DATE_RE.test(v.date) || v.date > today()) return formErr(f, 'date', 'Choose the day it arrived');
+  if (n.flat().includes(null)) return formErr(f, null, 'Type each count as a number.');
+  if (!n.flat().some(x => x > 0)) return formErr(f, null, 'Type how many came.');
+  const { here, rest } = arrival(look(), n, v.short !== 'gone'), bad = here.map(g => landedCost(g)).find(x => x.err);
+  if (bad) return formErr(f, null, `To work out what one costs, type ${bad.err}.`);
+  if (here.some(g => g.lines.length > 100)) return formErr(f, null, 'One seller has more than 100 lines. Split its goods over two trucks first.');
+  if (!await unlock('Enter the password to put the goods in stock.')) return;
+  const r = look();
+  if (!r) return formErr(f, null, 'This was changed on another phone meanwhile. Close it and open it again.');
+  const by = myName() || S.lastBy || '', at = stampSec(), pays = loadPays(r);
+  here.forEach(g => { g.lines = g.lines.map(({ t, unit, cat, ...l }) => { if (l.m) return l; const same = itemNamed(t); return { ...l, m: same ? same.id : newItem({ name: t, unit: unit || 'pcs', cat: cat || guessCat(t), markup: DEFAULT_MARKUP }, by) }; }); });
+  const [ids, seq] = nextIds('Y', here.length, S.seq);
+  const ys = here.map(({ amt, need, what, ...g }, i) => ({ id: ids[i], ...g, date: v.date, ref: g.ref || what || r.to, lc: landedCost(g).lines.map(l => l.unit), truck: r.id, by, createdAt: at }));
+  const done = new Set(here.map(g => g.need).filter(x => x && !rest.some(g => g.need === x)));
+  update({ seq, receipts: [...S.receipts, ...ys], trips: S.trips.map(x => (x.id === r.id ? { ...x, st: 'arrived', steps: { ...(x.steps || {}), arrived: v.date }, got: { date: v.date, ys: ids, by }, editedAt: at, editedBy: by } : x)),
+    ...(done.size ? { needs: S.needs.map(x => (done.has(x.id) && !x.deleted && x.status !== 'received' ? { ...x, status: 'received', steps: { ...(x.steps || {}), received: v.date }, editedAt: at, editedBy: by } : x)) } : {}),
+    log: logWith(ys.map(y => ['Received', y.id, `Goods received ${y.ref}: ${plural(y.lines.length, 'line')} · landed ${money(landedCost(y).total / 100, 'USD')} · on ${r.to}`]), by) });
+  if (rest.length) newLoad({ to: `The rest of ${r.to}`.slice(0, 80), goods: rest }, by);
+  rememberImp(pays); firstPrices(ys.flatMap(y => y.lines.map(l => l.m)), by);
+  toast(rest.length ? 'In stock. What is missing stays on the way ✓' : 'In stock ✓');
+  if (ys.length === 1) receiptDetail(ys[0].id); else loadDetail(r.id);
+}
+function reopenLoad(id) {
+  const r = loadOf(id);
+  if (!r || !r.got || !seesCost() || (r.got.ys || []).some(receiptOf)) return loadDetail(id);
+  keepLoad(id, x => { const { got, ...rest } = x; return { ...rest, st: 'border' }; }, ['Edited', id, `${r.to}: back on the way`]);
+  rememberImp(loadPays(r)); loadDetail(id);
+}
+
+/* ---------- a truck's costs from its papers (owner, 29 Dec 2026: will it detect the customs bill and the association fee by itself?) ---------- */
+// The customs bill, the freight association's bill, a bank slip or a seller's invoice is read (slipread.js, readTruckPaper), its payment is
+// looked for in Accounts, and all of it is shown first: nothing is kept before the person saves. What cannot be read is still kept as a paper.
+const MAX_PAPERS = 12, PAID_AFTER = 45, PAID_BEFORE = 5; // a bill is paid within these days of its date
+const paperButton = (id, label, sub) => `<label class="slip-pick"><span class="ntile in">${ico('receipt')}</span><span><b>${label}</b><small>${sub}</small></span><input type="file" class="file-in" accept="image/*,application/pdf" multiple data-way="${esc(id)}"></label>`;
+// a truck's or a delivery's own papers, and those on the payments linked to it
+const papersOf = r => [r.id, ...new Set(slotsOf(r).flatMap(w => slotOf(r, w).ids))].flatMap(id => filesFor(id)).filter(f => f.type !== 'profile');
+const costGuess = text => ([['port', /association/i], ['duty', /customs? duty|customs|\bduty\b/i], ['clearing', /clear/i], ['port', /border|permit/i], ['handling', /offload|loading/i]].find(([, re]) => re.test(text)) || ['freight'])[0];
+const splitOf = t => (COST_TYPES.find(([k]) => k === t) || [])[2] || 'value';
+
+async function paperText(p) {
+  const mine = p.mime === 'application/pdf' ? await pdfText(new Uint8Array(p.data)).catch(() => '') : '', own = { ...readTruckPaper(mine), text: mine };
+  if (own.bills.length) return own;
+  // the bank's page has its words in it, a government bill has not: that one is read as a picture, by the company's own Google Drive
+  try { const text = await photoText(p), seen = readTruckPaper(text); return { ...seen, slip: own.slip || seen.slip, text }; }
+  catch (e) { return { ...own, why: e.offline ? 'There is no internet to read it with.' : e.message }; }
+}
+// the payments a paper may be: the same money, in the right days, not used up elsewhere. The one with the bank's own number is certain
+function paysFor(x, slip, links = linkedTo()) {
+  const sure = slip && slip.ref && slipAlready(slip), day = x.at || '';
+  if (sure && sure.sure) return [sure.e];
+  return live(S.expenses).filter(e => !e.from && e.cur === x.cur && cents(e.amount) === cents(x.amount) && e.at.slice(0, 10) >= plusDays(day || today(), day ? -PAID_BEFORE : -WAY_DAYS) && (!day || e.at.slice(0, 10) <= plusDays(day, PAID_AFTER)))
+    .map(e => ({ e, far: Math.abs(new Date(e.at.slice(0, 10)) - new Date(day || today())), truck: WAY_COST.test(`${e.paidTo} ${e.reason}`), free: freeOf(e, links.get(e.id) || []) > 0.004 })).sort((a, b) => b.free - a.free || b.truck - a.truck || a.far - b.far).slice(0, 6).map(c => c.e);
+}
+// an invoice without its slip: a seller we bought from before, named in it, and what was paid to that seller and is not used up
+function sellerIn(text) {
+  const words = new Set(String(text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u));
+  return [...live(S.suppliers).map(u => u.name), ...live(S.receipts).filter(y => !y.stub).map(sellerOf), ...loads().filter(j => !j.stub).flatMap(j => j.goods.map(sellerOf))].find(n => { const own = n.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2 && !/^(ltd|limited|the|and|co)$/.test(w)); return own.length && tellingWord(n) && own.every(w => words.has(w)); }) || '';
+}
+function paysTo(name) {
+  const w = tellingWord(name), links = linkedTo();
+  return w ? live(S.expenses).filter(e => !e.from && !e.worker && tellingWord(e.paidTo) === w && e.at.slice(0, 10) >= plusDays(today(), -WAY_DAYS) && freeOf(e, links.get(e.id) || []) > 0.004).sort((a, b) => byAt(b, a)).slice(0, 6) : [];
+}
+// one paper → what it adds: costs, a seller's goods, or only the paper
+function paperRows(p, x) {
+  const rows = x.bills.map(b => ({ kind: 'cost', bill: true, t: b.t, what: [b.what, b.ref].filter(Boolean).join(' '), amt: b.amount, cur: b.cur || 'USD', at: b.at, pays: paysFor({ ...b, cur: b.cur || 'USD' }, x.slip && x.slip.amount === b.amount ? x.slip : null) }));
+  const s = x.slip && !x.bills.some(b => b.amount === x.slip.amount) ? { ...x.slip, at: x.slip.at.slice(0, 10) } : null, pays = s ? paysFor(s, x.slip) : [], e = pays[0], text = e ? `${e.paidTo} ${e.reason}` : s ? `${s.to} ${s.why}` : '';
+  if (s && !e) rows.push({ kind: 'keep', what: `Bank slip: ${paidInText(s.amount, s.cur)} to ${s.to}`, note: 'This payment is not in Accounts yet. Enter it with Pay, and choose this same paper there.' });
+  else if (s && WAY_COST.test(text) && !x.invoice) rows.push({ kind: 'cost', t: costGuess(text), what: clean(e.reason || e.paidTo).slice(0, 120), amt: e.amount, cur: e.cur, rate: e.rate, at: s.at, pays });
+  else if (s || x.invoice) { const from = e ? e.paidTo : sellerIn(x.text); rows.push({ kind: 'goods', from, unsure: !e, ref: (x.invoice || {}).ref || '', amt: (x.invoice && (x.invoice.cur || (e && e.cur)) && x.invoice.amount) || 0, cur: (x.invoice || {}).cur || (e ? e.cur : 'USD'), pays: e ? pays : paysTo(from) }); }
+  return (rows.length ? rows : [{ kind: 'keep', what: 'Not recognised', note: x.why || 'It is kept with the truck. Type its cost yourself, if it is one.' }]).map(r => ({ pays: [], ...r, p }));
+}
+// the same bill twice, or one that is on the truck already
+function markKnown(rows, r) {
+  const key = (t, amt, cur) => `${t}|${cents(amt)}|${cur}`, seen = r ? r.costs.map(c => ({ k: key(c.t, c.amt, c.cur), what: c.what })) : [], paid = new Set(r ? r.costs.flatMap(paysOf) : []), out = new Map();
+  // the bills first: their slips, in files of their own, are then known
+  [...rows].sort((a, b) => !!b.bill - !!a.bill).forEach(x => {
+    if (x.kind !== 'cost') return out.set(x, x);
+    const k = key(x.t, x.amt, x.cur), pays = x.pays.filter(e => !paid.has(e.id)), same = seen.filter(c => c.k === k), known = (x.pays[0] && paid.has(x.pays[0].id)) || same.some(c => c.what === x.what) || (same.length > 0 && !pays.length);
+    if (known) return out.set(x, { ...x, kind: 'keep', what: `${COST_NAME[x.t]}, ${cost(x.amt, x.cur)}`, note: 'The same cost is on the truck already, or in another of these papers. Only the paper is kept.' });
+    seen.push({ k, what: x.what }); if (pays[0]) paid.add(pays[0].id);
+    out.set(x, { ...x, pays });
+  });
+  return rows.map(x => out.get(x));
+}
+let paperJob = null;
+async function wayPapers(input) {
+  const id = input.dataset.way, files = [...input.files].slice(0, MAX_PAPERS), more = input.files.length - files.length;
+  input.value = '';
+  if (!files.length || !seesCost()) return;
+  const job = paperJob = { id }, head1 = () => head('What the papers say', 'stock', id ? loadOf(id).to : '');
+  openSheet(`${head1()}<p class="slip-wait"><i class="spin" aria-hidden="true"></i><span>Reading ${plural(files.length, 'paper')}… This takes up to half a minute.</span></p>`);
+  const read = await Promise.all(files.map(async file => { try { const p = await prepareFile(file); return { p, x: await paperText(p) }; } catch (e) { return { bad: `${file.name}: ${e.message}` }; } }));
+  if (paperJob !== job || !$('.slip-wait', $('#sheet'))) return; // closed meanwhile
+  const good = read.filter(x => x.p), plates = good.flatMap(x => (x.x.bills.length ? x.x.plates : [])), names = plates.filter((x, i, a) => a.indexOf(x) === i);
+  const to = id || (openLoads().find(r => good.some(g => g.x.plates.some(n => r.to.replace(/[^A-Za-z0-9]/g, '').toUpperCase().includes(n)))) || {}).id || '', r = to ? loadOf(to) : null;
+  Object.assign(job, { rows: markKnown(good.flatMap(x => paperRows(x.p, x.x)), r), files: good.map(x => x.p), seen: r ? JSON.stringify([r.costs, r.goods]) : '' });
+  openSheet(`${head('What the papers say', 'stock', r ? r.to : 'For a truck on the way')}
+    ${[...read.filter(x => x.bad).map(x => x.bad), ...(more > 0 ? [`Only ${MAX_PAPERS} papers at once: choose the other ${more} afterwards.`] : [])].map(t => `<p class="note warn">${esc(t)}</p>`).join('')}
+    <form data-form="wayPapers" data-id="${esc(to)}">
+      ${id ? '' : `<div class="two pp-for"><label class="fld"><span>For which truck</span><select name="load">${openLoads().map(x => `<option value="${esc(x.id)}" ${x.id === to ? 'selected' : ''}>${esc(x.to)}</option>`).join('')}<option value="" ${to ? '' : 'selected'}>A new truck</option></select></label>${textField('to', 'Its name', 'e.g. Truck 7', names.length ? `Truck ${names[0]}` : '', false)}</div>`}
+      <div class="card list inset pp">${job.rows.map(foundRow).join('')}</div>
+      <p class="muted ln-hint">Look over the amounts and the payments. Everything can be changed afterwards, and the papers are kept with the truck.</p>
+      <div class="foot"><p class="err"></p><button class="btn primary" ${good.length ? '' : 'disabled'}>Save these</button></div></form>`);
+  sheetTyped = true;
+}
+function foundRow(x, i) {
+  const sel = (name, label, options) => `<label class="fld"><span>${label}</span><select name="${name}${i}">${options}</select></label>`, file = `<small class="muted">${esc(x.p.name)}</small>`;
+  const links = linkedTo(), free = x.pays.filter(e => freeOf(e, links.get(e.id) || []) > 0.004), used = x.pays.length && !free.length ? links.get(x.pays[0].id)[0] : null;
+  const pay = sel('pay', 'Its payment', `${free.map((e, k) => `<option value="${esc(e.id)}" ${k || x.unsure ? '' : 'selected'}>${esc(`${x.unsure ? `${money(e.amount, e.cur)}, ` : ''}${e.paidTo}, ${fmtDate(e.at.slice(0, 10))}`)}</option>`).join('')}<option value="" ${x.unsure ? 'selected' : ''}>${free.length ? (x.unsure ? 'Choose it' : 'None of these') : used ? `Used for ${esc(useName(used))} already` : 'Not found in Accounts'}</option>`);
+  if (x.kind === 'keep') return `<div class="cost-row"><span>${esc(x.what)}${file}</span><b></b><p class="pp-note">${esc(x.note)}</p></div>`;
+  if (x.kind === 'goods') return `<div class="cost-row"><span>Goods${x.ref ? `, invoice ${esc(x.ref)}` : ''}${file}</span><b>${x.amt ? esc(cost(x.amt, x.cur)) : ''}</b><div class="pp-in"><label class="fld"><span>Who sold them</span><input name="from${i}" value="${esc(x.from)}" maxlength="80" placeholder="Empty: only keep the paper" autocomplete="off"></label>${pay}</div>${x.amt ? '' : '<p class="pp-note">Type the invoice’s total and its items under Change: they cannot be read from the paper safely.</p>'}</div>`;
+  return `<div class="cost-row"><span>${esc(x.what)}${file}</span><b>${esc(cost(x.amt, x.cur))}</b><div class="pp-in">${sel('t', 'What it is', `${COST_TYPES.map(([k, n]) => `<option value="${k}" ${k === x.t ? 'selected' : ''}>${n}</option>`).join('')}<option value="">Only keep the paper</option>`)}${pay}</div></div>`;
+}
+async function saveWayPapers(f) {
+  const job = paperJob, el = f.elements;
+  if (!job || !job.rows) return;
+  const at = el.load ? el.load.value : f.dataset.id, was = at ? loadOf(at) : null;
+  if (at && (!was || was.got || (at === f.dataset.id && JSON.stringify([was.costs, was.goods]) !== job.seen))) return formErr(f, null, 'This truck was changed on another phone while this was open. Close it and choose the papers again.');
+  const picked = (at === f.dataset.id ? job.rows : markKnown(job.rows, was)).map((x, i) => ({ ...x, eid: el[`pay${i}`] ? el[`pay${i}`].value : '', t: el[`t${i}`] ? el[`t${i}`].value : '', from: el[`from${i}`] ? clean(el[`from${i}`].value) : '' })), twice = picked.map(x => x.eid).filter((e, i, a) => e && a.indexOf(e) !== i)[0];
+  if (twice) { const e = expenseOf(twice); return formErr(f, null, `The payment of ${money(e.amount, e.cur)} to ${e.paidTo} is chosen for two papers. Let one of them go without a payment.`); }
+  // of a bigger payment only this much; of one that is used elsewhere already, nothing without being asked: it is then linked by hand
+  const links = linkedTo(), linkOf = (eid, amt, cur) => { const e = eid && expenseOf(eid), free = e ? freeOf(e, links.get(eid) || []) : 0; return !e || free < 0.005 ? [[], {}] : e.cur === cur && amt && e.amount > amt + 0.004 ? [[eid], { [eid]: Math.min(amt, free) }] : [[eid], {}]; };
+  const costs = picked.filter(x => x.kind === 'cost' && x.t).map(x => { const [ids, cut] = linkOf(x.eid, x.amt, x.cur), rate = x.rate || (expenseOf(x.eid) || {}).rate || rateNow(); return withPays({ t: x.t, what: x.what, amt: x.amt, cur: x.cur, ...(x.cur !== 'USD' ? { rate } : {}), split: splitOf(x.t) }, ids, cut); });
+  let goods = was ? was.goods : [];
+  picked.filter(x => x.kind === 'goods' && x.from).forEach(x => {
+    const word = tellingWord(x.from), i = goods.findIndex(g => word && tellingWord(sellerOf(g)) === word), [ids, cut] = linkOf(x.eid, x.amt, x.cur), old = i < 0 ? { from: x.from, origin: '', what: '', ref: '', gcur: x.cur, ...(x.cur !== 'USD' ? { grate: (expenseOf(x.eid) || {}).rate || rateNow() } : {}), note: '', lines: [] } : goods[i];
+    const pays = [...new Set([...(old.gpay || []), ...ids])], now = { ...old, ref: old.ref || x.ref, ...(!old.lines.length && !old.amt && x.amt && (old.gcur || 'USD') === x.cur ? { amt: x.amt } : {}), ...(pays.length ? { gpay: pays } : {}), ...(Object.keys(cut).length ? { gcut: { ...(old.gcut || {}), ...cut } } : {}) };
+    goods = i < 0 ? [...goods, now] : goods.map((g, k) => (k === i ? now : g));
+  });
+  const by = myName() || S.lastBy || '', id = at || newLoad({ to: clean(el.to.value).slice(0, 80) || 'Truck' }, by), r = loadOf(id), n = costs.length + (goods.length - r.goods.length);
+  if (costs.length || (goods.length && goods !== r.goods)) keepLoad(id, x => ({ ...x, costs: [...x.costs, ...costs], goods }), ['Edited', id, `${r.to}, from its papers: ${[...costs.map(c => `${COST_NAME[c.t]} ${cost(c.amt, c.cur)}`), ...goods.slice(r.goods.length).map(sellerOf)].join(', ') || 'payments linked'}`]);
+  rememberImp([...costs, ...goods.map(g => ({ pays: g.gpay || [] }))].flatMap(paysOf));
+  paperJob = null; sheetTyped = false;
+  const lost = [];
+  for (const p of job.files) try { await keepFile({ for: id, type: 'attachment', name: p.name, mime: p.mime }, p.data); } catch (e) { lost.push(`${p.name}: ${e.message}`); }
+  loadDetail(id); toast(n > 0 ? `${plural(n, 'thing')} added from the papers ✓` : 'The papers are kept ✓');
+  if (lost.length) await say(`Saved, but not every paper could be kept:\n\n${lost.join('\n')}`);
 }
 
 /* ---------- a prepared file: pictures, papers, goods received and payments, looked over once and saved together ---------- */
@@ -10030,7 +10744,7 @@ function notices() {
   if (admin) adminNotices(add);
   decidedNotices(add, uid, me);
   if (can('staff')) staffNotices(add);
-  if (can('staff') && live(S.stock).length) stockNotices(add, admin, uid);
+  if (can('staff') && (live(S.stock).length || seesCost())) stockNotices(add, admin, uid);
   const mine = admin ? [] : [...waiting(), ...priceWaits()].filter(c => c.by === me), [m] = mine;
   if (m) add('mine', 'clock', `${plural(mine.length, 'change')} of yours waiting for an admin`, m.target ? tellAsk(m).t.replace(/^.*? wants to /, 'You asked to ') : `The price on ${m.no}`, !m.target ? 'openInvoice' : m.kind === 'W' ? 'openWorker' : 'open', { id: m.target || m.id, kind: m.kind || '' }, { ...INFO, at: newest(mine) });
   companyNotices(add);
@@ -10106,6 +10820,10 @@ function stockNotices(add, admin, uid) {
   if (tally.length) add('tally', 'ship', `${tally.length === 1 ? 'An import has' : `${tally.length} imports have`} costs that do not match Accounts`, someNames(tally.map(y => y.ref || fmtDate(y.date)), 2), 'stockIn', {}, { go: 'Check' });
   const low = items.filter(m => m.min > 0 && (b[m.id] ? b[m.id].qty : 0) <= m.min && !(b[m.id] && b[m.id].qty < 0)), check = pricesToCheck();
   if (low.length) add('low', 'down', `${plural(low.length, 'item')} running low`, some(low), 'stock', {}, INFO);
+  const ask = toAskAbout(), way = openLoads(), late = way.filter(isLate), rest = restPays();
+  if (ask.length) add('wayask', 'truck', ask.length === 1 ? 'Are goods coming for a payment?' : `Are goods coming for ${ask.length} payments?`, ask.length === 1 ? `${money(ask[0].amount, ask[0].cur)} to ${ask[0].paidTo}` : `Large payments to ${someNames([...new Set(ask.map(e => e.paidTo))], 2)}`, ...(ask.length === 1 ? ['wayAsk', { id: ask[0].id }] : ['stockWay', {}]), { go: 'Answer', at: newest(ask) });
+  if (late.length) add('waylate', 'truck', late.length === 1 ? `${late[0].to} is late` : `${late.length} trucks are late`, late.length === 1 ? `It was expected on ${fmtDate(late[0].eta)}` : someNames(late.map(r => r.to), 2), ...(late.length === 1 ? ['openLoad', { id: late[0].id }] : ['stockWay', {}]), { go: 'Check', tone: 'warn' });
+  if (rest.length) add('wayrest', 'link', rest.length === 1 ? 'Part of a payment is not used yet' : `Part of ${rest.length} payments is not used yet`, rest.length === 1 ? `${money(rest[0].free, rest[0].e.cur)} of what ${rest[0].e.paidTo} was paid` : someNames([...new Set(rest.map(x => x.e.paidTo))], 2), 'stockWay', {}, INFO);
   if (check.length) add('pricecheck', 'tag', `${plural(check.length, 'selling price')} to check`, `New landed costs: ${some(check)}`, 'prices', {}, { ...INFO, go: 'Check' });
 }
 // what others entered since an admin last checked: payments, money received, invoices, stock moves, deliveries, employees
@@ -10115,7 +10833,7 @@ function toReview() {
   return Object.entries(REVIEW_KINDS).flatMap(([k, key]) => live(S[key] || []).filter(r => !r.stub && String(r.createdAt || '') > since && (uid ? r.uid && r.uid !== uid : r.by && r.by !== me)).map(r => [k, r]))
     .sort((a, b) => String(b[1].createdAt).localeCompare(String(a[1].createdAt)));
 }
-const OPEN_ACT = { I: 'openInvoice', O: 'openOut', D: 'openDelivery', W: 'openWorker', Y: 'openReceipt' };
+const OPEN_ACT = { I: 'openInvoice', O: 'openOut', D: 'openDelivery', W: 'openWorker', Y: 'openReceipt', J: 'openLoad' };
 const entryRow = (k, r) => (k === 'E' || k === 'R' ? itemRow(r, k, true)
   : `<button class="row" data-act="${OPEN_ACT[k]}" data-id="${esc(r.id)}"><span class="dot">${{ I: '🧾', O: '−', D: '🚚', W: '👷' }[k]}</span><span class="main"><span class="t"><span class="tt">${esc(whatIs(k, r))}</span></span><span class="s">${esc([r.by && `by ${r.by}`, fmtAbs(r.createdAt)].filter(Boolean).join(' · '))}</span></span></button>`);
 function reviewSheet() {
@@ -11589,6 +12307,7 @@ function findAll(q) {
     can('staff') && ['Invoices', some(of('invoices'), x => [x.no, (clientOf(x.client) || {}).name, x.title], x => ({ t: x.no, s: (clientOf(x.client) || {}).name || '', ic: 'receipt', act: 'openInvoice', data: { id: x.id } }))],
     can('projects') && ['Projects', some(of('projects'), p => [p.name], p => ({ t: p.name, s: '', ic: 'tower', act: 'openProject', data: { id: p.id } }))],
     can('staff') && ['Warehouse', some(of('stock'), m => [m.name, m.cat], m => ({ t: m.name, s: m.cat || '', ic: 'box', act: 'openItem', data: { id: m.id } }))],
+    can('staff') && ['On the way', some(loads(), r => [r.to, ...r.goods.flatMap(g => [sellerOf(g), g.what, g.ref, ...g.lines.map(lineName)])], r => ({ t: r.to, s: etaText(r), ic: 'truck', act: 'openLoad', data: { id: r.id } }))],
     can('staff') && ['Clients', some(of('clients'), c => [c.name, c.phone, c.email], c => ({ t: c.name, s: c.phone || '', ic: 'people', act: 'openClient', data: { id: c.id } }))],
     can('staff') && ['Documents', some(of('docs').filter(v => docKinds().includes(v.kind)), v => [v.title, v.docNo, v.owner], v => ({ t: v.title, s: v.expires ? `Expires ${fmtDate(v.expires)}` : '', ic: 'doc', act: 'openDoc', data: { id: v.id } }))],
     ['Tasks', some(of('needs'), n => [n.t, n.div, n.whoN, taskPlace(n), n.notes], n => ({ t: n.t, s: [taskPlace(n), n.div, taskState(n).label].filter(Boolean).join(' · '), ic: 'list', act: 'openNeed', data: { id: n.id } }))],
@@ -11854,11 +12573,14 @@ const ACTIONS = {
   stockCat: b => { stockQ = ''; goStock('stock', b.dataset.v); },
   linkPay: b => payPicker(b.dataset.id, b.dataset.w),
   pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
-  unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.e),
+  unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.w, b.dataset.e), partPay: b => partPay(b.dataset.id, b.dataset.w, b.dataset.e), settleGap: b => settleGap(b.dataset.id, b.dataset.w), unsettle: b => unsettle(b.dataset.id, b.dataset.w),
+  placePay: b => placePicker(b.dataset.id), pickPlace: b => pickPlace(b.dataset.id, b.dataset.w, b.dataset.e), restOk: b => restOk(b.dataset.id),
   receiveForm: b => receiveForm(b.dataset.id),
   openReceipt: b => receiptDetail(b.dataset.id),
   deleteReceipt: b => deleteReceipt(b.dataset.id),
   landedPdf: b => landedPdf(b.dataset.id),
+  wayAsk: b => wayAsk(b.dataset.id), wayNo: b => wayNo(b.dataset.e), wayGoods: b => goodsForm(b.dataset.id, b.dataset.i, b.dataset.e), wayCost: b => wayCost(b.dataset.e), wayCosts: b => costsForm(b.dataset.id), openLoad: b => loadDetail(b.dataset.id), loadStage: b => loadStage(b.dataset.id, b.dataset.v),
+  loadForm: b => loadForm(b.dataset.id), deleteLoad: b => deleteLoad(b.dataset.id), dropGoods: b => dropGoods(b.dataset.id, +b.dataset.i), moveGoods: b => moveGoods(b.dataset.id, +b.dataset.i), arrive: b => arriveForm(b.dataset.id), countLoad: b => countLoad(b.dataset.id), reopenLoad: b => reopenLoad(b.dataset.id), stockWay: () => goStock('way'),
   addRecvLine: () => { $('.rlines').insertAdjacentHTML('beforeend', recvLine()); refreshReceive($('#sheet form')); },
   pasteRecv: () => pasteReceive($('#sheet form')),
   delRecvLine: b => { if ($$('.rline').length > 1) b.closest('.rline').remove(); refreshReceive($('#sheet form')); },
@@ -11992,7 +12714,7 @@ const ACTIONS = {
   delLine: b => { const all = $$('.iline'); if (all.length > 1) b.closest('.iline').remove(); else $$('input', b.closest('.iline')).forEach(i => (i.value = '')); refreshInvoice($('#sheet form')); },
 };
 const FORMS = { card: saveCard, wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
-  signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, bundle: saveBundle, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
+  signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, wayGoods: saveGoods, wayCosts: saveCosts, wayPapers: saveWayPapers, load: saveLoad, arrive: saveArrival, countLoad: sendCount, bundle: saveBundle, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
   stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, taskPayFind: f => { $('#taskPays').innerHTML = taskPayRows(f.dataset.id, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
   taskQuick: quickTask, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, budgets: saveBudgets, exchange: saveExchange };
 
@@ -12052,7 +12774,8 @@ document.addEventListener('input', e => {
   if (t.form && t.form.dataset.form === 'inspect') keepInspDraft(t.form, t);
   if (t.form && t.form.dataset.form === 'order') refreshOrder(t.form, t);
   // the warehouse
-  if (t.form && t.form.dataset.form === 'receive') refreshReceive(t.form);
+  if (t.form && ['receive', 'wayGoods', 'wayCosts'].includes(t.form.dataset.form)) refreshReceive(t.form);
+  if (t.form && t.form.dataset.form === 'arrive') arriveCheck(t.form);
   if (t.form && t.form.dataset.form === 'stockFilter') filterStock(t.form);
   if (t.form && t.form.dataset.form === 'taskPayFind') $('#taskPays').innerHTML = taskPayRows(t.form.dataset.id, t.value);
   if (t.form && t.form.dataset.form === 'payFind') $('#payList').innerHTML = payRows(t.form.dataset.id, t.form.dataset.w, t.value);
@@ -12080,6 +12803,7 @@ document.addEventListener('change', e => {
   if (t.form && t.form.dataset.form === 'bundle') bundleCount(t.form);
   if (t.name === 'cardPhoto') cardPicked(t);
   if (t.dataset.slip !== undefined && t.type === 'file') slipPicked(t);
+  if (t.dataset.way !== undefined && t.type === 'file') wayPapers(t);
   if (t.dataset.specpic !== undefined) { specPicked(t.closest('.spec-row'), t.files[0]); t.value = ''; }
   if (t.dataset.mysig !== undefined) saveMySig(t);
   if (t.dataset.qrphoto !== undefined) scanPhoto(t);
@@ -12088,7 +12812,8 @@ document.addEventListener('change', e => {
   if (t.form && t.form.dataset.form === 'pay' && t.name === 'month') refreshPay(t.form, t);
   if (t.name === 'm' && t.closest('.iline')) pickStockLine(t.closest('.iline'), true);
   if (t.name === 'cur' && t.form && t.form.dataset.form === 'invoice') $$('.iline', t.form).forEach(r => pickStockLine(r, false));
-  if (t.form && t.form.dataset.form === 'receive') refreshReceive(t.form);
+  if (t.form && ['receive', 'wayGoods', 'wayCosts'].includes(t.form.dataset.form)) refreshReceive(t.form);
+  if (t.form && t.form.dataset.form === 'arrive') arriveCheck(t.form);
   if (t.form && t.form.dataset.form === 'stockOut') refreshOut(t.form);
   if (t.name === 'how' && t.form && t.form.dataset.form === 'delivery') refreshDelivery(t.form);
   if (t.name === 'sigby' && t.form && t.form.dataset.form === 'dnReceipt') refreshDnReceipt(t.form);
