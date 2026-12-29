@@ -57,6 +57,12 @@ const file = () => ({ brookfield: 1, title: 'Sample truck',
   assert.deepStrictEqual(await w.run("bundle.lines.filter(l => l.on).map(l => l.info)"), ['late paper.pdf'], 'only what is missing has a tick'); await save(); await w.until("!bundle && filesFor(S.receipts[1].id).length === 2");
   assert.deepStrictEqual(await w.run("[S.expenses.length, S.receipts.length]"), [4, 2]);
   ok('opening it again adds nothing twice, and a late paper joins the goods that are there');
+  // many files: all of them go up first, then the sheet is told once (each telling makes it redraw every tab, a minute on the real one)
+  await w.run('closeAll()'); await w.until('!syncBusy && !uploading && !outbox.length && !S.dirty.length', 20000); const from = site.asked.length;
+  await w.run(b => { const real = callServer; window.callServer = async (l, x) => { if (x.op === 'upload') await new Promise(r => setTimeout(r, 500)); return real(l, x); }; return Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(i => keepFile({ for: 'M-A-1', type: 'attachment', name: `n${i}.png`, mime: 'image/png' }, fromB64(b).buffer))).then(() => 1); }, PNG);
+  await w.until('!outbox.length && !S.dirty.length', 25000);
+  assert.strictEqual(site.asked.slice(from).map(x => (x.op === 'upload' ? 'u' : (x.push || []).length ? 's' : '')).join(''), 'uuuuuuuus'); ok('many files go up one after another, then one sync');
+  assert.match(await w.run("answers = async () => true, uploadFailure(Object.assign(new Error('x'), { offline: true }))"), /busy.*by themselves/); ok('a sheet that has kept files before is called busy, not without permission');
   const phone = async () => { await w.call('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 2, mobile: true }); await w.run('closeAll()'); await pick(wrong(f => { f.goods[0].ref = 'INV-8'; f.goods[0].pays = []; f.links = []; })); await w.until("!!document.querySelector('form[data-form=bundle]')"); };
   await phone(); assert.ok(await w.run("document.querySelector('#sheet').scrollWidth <= document.querySelector('#sheet').clientWidth + 1"), 'nothing runs off a phone'); await pause(500); if (shots) await w.shot(path.join(shots, 'bundle-phone.png')); ok('it fits a phone');
   assert.deepStrictEqual(w.errors, []); console.log('Prepared file: all checks passed'); await w.close(); process.exit(0);

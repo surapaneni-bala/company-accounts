@@ -243,7 +243,7 @@ function dropMoney() {
 function scheduleSync(ms = SYNC_DELAY_MS) { if (S && S.link) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); } }
 async function syncNow() {
   if (!S || !S.link) return;
-  if (syncBusy) { syncAgain = true; return; }
+  if (syncBusy || filesFirst()) { syncAgain = true; return; }
   syncBusy = true; sync = { ...sync, state: 'syncing' }; paintSync();
   const push = nextBatch();
   try {
