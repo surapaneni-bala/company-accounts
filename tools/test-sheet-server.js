@@ -37,7 +37,7 @@ assert.strictEqual(res.seq, 6);
 assert.strictEqual(res.pull.length, 6);
 assert.match(res.sheet, /^https:\/\/docs\.google\.com\//);
 assert.ok(res.kinds.includes('T'), 'this script stores cash/bank moves');
-assert.strictEqual(JSON.parse(gas.doGet().getContent()).version, 33, 'opening the link shows the script version');
+assert.strictEqual(JSON.parse(gas.doGet().getContent()).version, 34, 'opening the link shows the script version');
 
 // an older copy is not stored: the phone that sent it gets the newer copy back (never lost in silence); a newer edit wins
 res = post({ key, since: 6, push: [{ ...e1, u: 2, d: { ...e1.d, amount: 1 } }] });
@@ -110,6 +110,29 @@ assert.deepStrictEqual(lastLedger.slice(9, 12), [-40200.2, 20400, -19800.2], 'le
   post({ key, since: 0, push: [{ ...C(90), id: 'C-AAA-0901', d: { ...ask, id: 'C-AAA-0901' } }] });
   const ok = post({ key, since: 0, push: [E(95, own.pull.find(p => p.id === 'E-AAA-0900').u, 900), { ...C(95, 90, { status: 'approved' }), id: 'C-AAA-0901', d: { ...ask, id: 'C-AAA-0901', status: 'approved' } }] });
   assert.strictEqual(ok.pull.find(p => p.id === 'E-AAA-0900').d.amount, 900, 'an approval nobody else decided is applied');
+}
+
+/* an app that knows it (later) is answered at once: the readable tabs and the filing come afterwards (script v34) */
+{
+  const amounts = () => rows('Expenses').map(r => r.join('|')).join('\n'), quick = push => post({ key, since: 0, later: 1, push }), tidy = () => post({ key, op: 'tidy' });
+  gas.props.TIDY = undefined; delete gas.props.TIDY; post({ key, since: 0, push: [exp('E-LAT-0001', 100, 'USD', 11.11)] }); assert.match(amounts(), /11\.11/, 'an older app still waits for its tabs');
+  assert.strictEqual(quick([]).tidy, false, 'nothing changed, nothing to draw');
+  const before = rows('_sync').length, a = quick([exp('E-LAT-0002', 101, 'USD', 22.22), { ...exp('E-LAT-0001', 102, 'USD', 11.11), d: { ...exp('E-LAT-0001', 102, 'USD', 33.33).d } }]);
+  assert.deepStrictEqual([a.ok, a.tidy, a.stamps.length, rows('_sync').length - before], [true, true, 2, 1]); assert.doesNotMatch(amounts(), /22\.22|33\.33/, 'answered before the tabs are drawn');
+  const kept = () => Object.fromEntries(post({ key, since: 0, push: [] }).pull.map(p => [p.id, p.d.amount])), all = kept(); assert.deepStrictEqual([all['E-LAT-0001'], all['E-LAT-0002'], all['R-AAA-0001']], [33.33, 22.22, 500], 'only the changed rows are written, each in its place');
+  assert.strictEqual(new Set(rows('_sync').map(r => r[0])).size, rows('_sync').length, 'no row twice');
+  assert.strictEqual(post({ key, since: 0, push: [] }).tidy, false, 'an app that does not know it is not told'); assert.strictEqual(post({ op: 'tidy', key: 'WRONG' }).ok, false, 'only for who may use the sheet');
+  // something is changed while the tabs are being drawn: it is drawn the next time, never forgotten
+  const find = gas.ss.getSheetByName; let once = true;
+  gas.ss.getSheetByName = n => { if (n === 'Summary' && once) { once = false; assert.strictEqual(tidy().tidy, true, 'one at a time'); quick([exp('E-LAT-0003', 103, 'USD', 44.44)]); } return find(n); };
+  assert.deepStrictEqual(tidy(), { ok: true, tidy: true }); gas.ss.getSheetByName = find; assert.match(amounts(), /22\.22/); assert.doesNotMatch(amounts(), /44\.44/);
+  assert.deepStrictEqual(tidy(), { ok: true, tidy: false }); assert.match(amounts(), /44\.44/); assert.deepStrictEqual(tidy(), { ok: true, tidy: false });
+  // a tab with the same rows is left alone; one that was emptied by hand is drawn again
+  gas.ss.getSheetByName('Money Received').getRange(2, 1).setValue('left alone'); quick([exp('E-LAT-0004', 104, 'USD', 55.55)]); tidy(); assert.strictEqual(rows('Money Received')[1][0], 'left alone'); assert.match(amounts(), /55\.55/);
+  gas.ss.getSheetByName('Money Received').clear(); quick([exp('E-LAT-0005', 105, 'USD', 66.66)]); tidy(); assert.ok(rows('Money Received').some(r => r.includes('R-AAA-0001')));
+  // cut short while drawing: the note stays, and everything is drawn the next time
+  quick([exp('E-LAT-0006', 106, 'USD', 77.77)]); gas.ss.getSheetByName = n => { if (n === 'Ledger') throw new Error('cut short'); return find(n); }; assert.strictEqual(tidy().ok, false); gas.ss.getSheetByName = find;
+  assert.deepStrictEqual(tidy(), { ok: true, tidy: false }); assert.match(amounts(), /77\.77/);
 }
 
 console.log('Sheet server: all checks passed');

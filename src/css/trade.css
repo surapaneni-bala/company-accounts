@@ -155,3 +155,6 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .inset + .btn.small { margin-top: 12px; }
 .pp > .cost-row { row-gap: 10px; } .pp .cost-row > span > small { display: block; overflow-wrap: anywhere; } .pp-in { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 4px 12px; } .pp-in .fld { margin: 0; min-width: 0; } .pp-in select, .pp-in input { background: var(--card, #fff); } .pp-note { grid-column: 1 / -1; margin: 0; font-size: var(--t-foot); color: var(--ink-2); }
 label.slip-pick[class] + .subh { margin-top: 26px; }
+/* the likely payment of a cost: one press */
+.cost-pays .pay-hint { border: 0; font: inherit; display: inline-flex; align-items: center; gap: 11px; max-width: 100%; margin: 8px 0 2px; padding: 9px 15px 9px 12px; border-radius: 13px; background: var(--in-soft); color: var(--in); text-align: left; transition: transform .16s var(--ease); } .pay-hint:active { transform: scale(.98); } .pay-hint span { min-width: 0; } .pay-hint b { display: block; font-weight: 600; font-size: 15px; } .pay-hint small { display: block; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+@media (hover: hover) { .pay-hint:hover { box-shadow: inset 0 0 0 1.5px var(--in); } }

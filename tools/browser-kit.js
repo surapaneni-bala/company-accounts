@@ -11,9 +11,10 @@ const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.json': 
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 // site.next = '' or a word: every app file then says it is another version (an update was published)
+// site.wait = how long the sheet takes to answer, in ms (half of it before it looks, half after, as Google's does)
 // site.reply = null or (req body → an answer to give instead of the sheet's own): a hiccup, a busy sheet
 async function startSite(codeFile = path.join(__dirname, '../apps-script/Code.gs')) {
-  const docs = path.join(__dirname, '../docs'), gas = loadGas(fs.readFileSync(codeFile, 'utf8')), site = { gas, next: '', reply: null, asked: [] };
+  const docs = path.join(__dirname, '../docs'), gas = loadGas(fs.readFileSync(codeFile, 'utf8')), site = { gas, next: '', wait: 0, reply: null, asked: [] };
   gas.setup();
   const version = JSON.parse(fs.readFileSync(path.join(docs, 'version.json'), 'utf8')).version;
   site.post = body => JSON.parse(gas.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent());
@@ -22,12 +23,15 @@ async function startSite(codeFile = path.join(__dirname, '../apps-script/Code.gs
     if (p === '/exec') {
       let body = '';
       req.on('data', c => { body += c; });
-      req.on('end', () => {
+      req.on('end', async () => {
+        if (site.wait) await pause(site.wait / 2);
         const asked = JSON.parse(body), other = site.reply && site.reply(asked);
         site.asked.push(asked);
         if (other === 'drop') return req.socket.destroy(); // the connection breaks
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(other ? (typeof other === 'string' ? other : JSON.stringify(other)) : JSON.stringify(site.post(body)));
+        const answer = other ? (typeof other === 'string' ? other : JSON.stringify(other)) : JSON.stringify(site.post(body));
+        if (site.wait) await pause(site.wait / 2);
+        res.end(answer);
       });
       return;
     }

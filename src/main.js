@@ -96,7 +96,7 @@ const ACTIONS = {
   stockTab: b => goStock(b.dataset.v),
   stockCat: b => { stockQ = ''; goStock('stock', b.dataset.v); },
   linkPay: b => payPicker(b.dataset.id, b.dataset.w),
-  pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
+  quickPay: b => quickPay(b.dataset.id, b.dataset.w, b.dataset.e), pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
   unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.w, b.dataset.e), partPay: b => partPay(b.dataset.id, b.dataset.w, b.dataset.e), settleGap: b => settleGap(b.dataset.id, b.dataset.w), unsettle: b => unsettle(b.dataset.id, b.dataset.w),
   placePay: b => placePicker(b.dataset.id), pickPlace: b => pickPlace(b.dataset.id, b.dataset.w, b.dataset.e), restOk: b => restOk(b.dataset.id),
   receiveForm: b => receiveForm(b.dataset.id),

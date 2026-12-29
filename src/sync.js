@@ -4,7 +4,7 @@
 // else's whenever it has internet. The newest copy of each record wins (stamp u).
 const SYNC_DELAY_MS = 2000;
 const SYNC_EVERY_MS = 2 * 60 * 1000;
-const SYNC_TIMEOUT_MS = 45000, SLOWEST_BPS = 4000; // a request gets 45 s plus the time its body takes at 32 kbps: a voucher can go up on a weak phone connection
+const SYNC_TIMEOUT_MS = 60000, OLD_SCRIPT_MS = 150000, TIDY_AFTER_MS = 6000, SLOWEST_BPS = 4000; // a script before v34 took a minute for one change; a request gets that plus the time its body takes at 32 kbps: a voucher can go up on a weak phone connection
 const APP_URL = 'https://app.b-e-p-l.com/';
 // the order is the order records are sent in: an employee before a change request about them, files last
 // (the sheet only takes a file record whose entry it already has)
@@ -54,11 +54,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 // what a Google Sheet script from before cash/bank moves can store
 const OLD_SERVER_KINDS = ['E', 'R', 'P', 'L', 'S'];
 const OUTDATED_MSG = 'The Google Sheet script needs updating before some new records (employees, files, days not worked …) can reach the sheet. Everything else is syncing; those are kept safe on this device.';
-const NEWEST_SCRIPT = 33; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
+const NEWEST_SCRIPT = 34; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
 // What an older script still keeps on the phones: the version that first stores it. From NEEDED_SCRIPT on, everything goes
 // up and a newer script only improves things — said quietly, never as a warning (owner, 23 Oct 2026: the message showed
 // "needed" while everything worked).
-const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them'], [33, 'office managers see what is on the way and can count it']];
+const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them'], [33, 'office managers see what is on the way and can count it'], [34, 'every change is saved in seconds instead of a minute']];
 const NEEDED_SCRIPT = 23, SCRIPT_GAINS = [[16, 'regular payments, bank details, documents and invoices'], [19, 'the buying list, suppliers and trips'], [20, 'SSP changes and photos on detail lines'], [22, 'what you let an office manager see'], [23, 'the warehouse — stock, goods received, goods out and delivery notes']];
 // what a record is, in a few words: messages about changes the sheet did not take say which ones
 function recordLabel(id) {
@@ -139,7 +139,7 @@ function inviteHint(f) {
 async function callServer(link, body) {
   const who = ['login', 'setup', 'linkWait'].includes(body.op) ? {} : signedIn() ? { token: session.token } : { key: link.k };
   // sees: 1 = this app knows what an office manager may be given (sheet script v22 sends it only then)
-  const text = JSON.stringify({ device: `${S ? S.dev : ''} ${browserName()}`.trim(), ...body, ...who, sees: 1 }), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SYNC_TIMEOUT_MS + text.length / SLOWEST_BPS * 1000);
+  const text = JSON.stringify({ device: `${S ? S.dev : ''} ${browserName()}`.trim(), ...body, ...who, sees: 1 }), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ((link.v || 2) < 34 || body.op === 'tidy' ? OLD_SCRIPT_MS : SYNC_TIMEOUT_MS) + text.length / SLOWEST_BPS * 1000);
   let res;
   // text/plain body = no CORS preflight, which Apps Script cannot answer
   try { res = await fetch(link.u, { method: 'POST', body: text, signal: ctl.signal }); }
@@ -247,12 +247,17 @@ async function syncNow() {
   if (syncBusy || filesFirst()) { syncAgain = true; return; }
   syncBusy = true; sync = { ...sync, state: 'syncing' }; paintSync();
   const push = nextBatch();
+  // the stamps of what goes now, kept until the sheet is known to have them: a copy of this device's own that comes back (the answer
+  // was slow or got lost, and the entry was changed again meanwhile) is never taken for another phone's change (29 Dec 2026: links
+  // made quickly one after the other were undone)
+  if (push.length) { S = { ...S, sent: { ...(S.sent || {}), ...Object.fromEntries(push.map(p => [p.id, [...((S.sent || {})[p.id] || []), p.u].slice(-20)])) } }; save(); }
   try {
-    const res = await callServer(S.link, { since: S.link.since || 0, push });
+    const res = await callServer(S.link, { since: S.link.since || 0, push, later: 1 });
     if (!S.link) return; // disconnected while this was running
     // changes the sheet did not take (the entry changed on another phone first): named as this phone had them, then replaced
     // by the sheet's copy — unless they were edited again while this request ran (they go again, and are refused again)
-    const before = stampsNow(), lostIds = new Set((res.older || []).filter(id => push.some(p => p.id === id && p.u === before.get(id))));
+    const older = new Set(res.older || []), copyOf = new Map((res.pull || []).map(p => [p.id, p.u])), own = new Map([...older].filter(id => ((S.sent || {})[id] || []).includes(copyOf.get(id))).map(id => [id, copyOf.get(id)]));
+    const before = stampsNow(), lostIds = new Set([...older].filter(id => !own.has(id) && push.some(p => p.id === id && p.u === before.get(id))));
     const lostNow = [...lostIds].map(id => ({ id, what: recordLabel(id), at: stampSec() }));
     const changed = applyPull(res.pull || [], new Map([...lostIds].map(id => [id, before.get(id)]))) || !!(res.forget || []).length;
     if (changed) repairImportedMoves(); // a device on an old version may have sent mistaken expenses
@@ -262,8 +267,12 @@ async function syncNow() {
     const accepted = new Set(res.kinds || OLD_SERVER_KINDS), notAllowed = new Set(res.refused || []);
     const refused = new Set([...push.filter(p => !accepted.has(p.k)).map(p => p.id), ...notAllowed]);
     const sent = new Map(push.map(p => [p.id, p.u])), now = stampsNow(), was = S.link;
-    S = { ...S, link: { ...S.link, since: res.seq, sheet: sheetOk(res.sheet) || (can('money') ? S.link.sheet : ''), v: res.version || 2, logins: !!(res.logins || S.link.logins), ...(res.rate > 0 ? { rate: res.rate } : {}), push: res.push || null }, dirty: S.dirty.filter(id => !lostIds.has(id) && (refused.has(id) || !sent.has(id) || (now.get(id) || 0) !== sent.get(id))) };
-    S = { ...S, base: Object.fromEntries(Object.entries(S.base || {}).filter(([id]) => S.dirty.includes(id))) }; // sent: the next edit starts from the new copy
+    S = { ...S, link: { ...S.link, since: res.seq, sheet: sheetOk(res.sheet) || (can('money') ? S.link.sheet : ''), v: res.version || 2, logins: !!(res.logins || S.link.logins), ...(res.rate > 0 ? { rate: res.rate } : {}), push: res.push || null }, dirty: S.dirty.filter(id => !lostIds.has(id) && (own.has(id) || refused.has(id) || !sent.has(id) || (now.get(id) || 0) !== sent.get(id))) };
+    // sent: the next edit starts from the copy the sheet has now, and so does one made while this was on its way
+    const has = new Map(push.filter(p => !refused.has(p.id) && !older.has(p.id)).map(p => [p.id, p.u])); (res.stamps || []).forEach(([id, su]) => { if (has.has(id) && Number.isFinite(su)) has.set(id, su); }); own.forEach((u, id) => has.set(id, u));
+    const waiting = new Set(S.dirty), still = o => Object.entries(o || {}).filter(([id]) => waiting.has(id));
+    S = { ...S, base: { ...Object.fromEntries(still(S.base)), ...Object.fromEntries([...has].filter(([id]) => waiting.has(id))) }, sent: Object.fromEntries(still(S.sent).map(([id, l]) => [id, has.has(id) ? [has.get(id)] : l])) };
+    if (own.size) syncAgain = true; // it goes again at once, now from the right copy
     // entries an office manager may no longer see (moved to another project or place), a task given to somebody else: the old copies go, unless changed here
     const forget = new Set((res.forget || []).filter(id => !S.dirty.includes(id)));
     if (forget.size) S = { ...S, expenses: S.expenses.filter(e => !forget.has(e.id)), needs: S.needs.filter(n => !forget.has(n.id)), reports: S.reports.filter(h => !forget.has(h.task)), files: S.files.filter(f => !forget.has(f.for)) };
@@ -282,17 +291,22 @@ async function syncNow() {
     if (S.dirty.some(id => !sent.has(id))) syncAgain = true; // more waiting than one batch: send the rest straight after
     sync = notAllowed.size ? { state: 'error', at: stampSec(), err: notAllowedMsg([...notAllowed]) }
       : refused.size ? { state: 'error', at: stampSec(), err: OUTDATED_MSG } : { state: 'ok', at: stampSec(), err: '' };
+    if (res.tidy) tidyLater();
     if (changed) news(!was.since);
     if ((changed || was.logins !== S.link.logins || was.v !== S.link.v) && !typing()) render();
   } catch (e) {
     if (e.code === 'LOGIN' && S.link) return signedOutByServer(e.message);
-    sync = { ...sync, state: e.offline ? 'offline' : 'error', err: e.message };
+    if (e.timedOut) { sync = { ...sync, state: 'error', err: `The Google Sheet is slow to answer just now. Everything is saved on this ${thisDevice()} and goes by itself.` }; syncAgain = true; }
+    else sync = { ...sync, state: e.offline ? 'offline' : 'error', err: e.message };
   } finally {
     syncBusy = false; paintSync();
     if (syncAgain) { syncAgain = false; scheduleSync(); }
     if (sync.state === 'ok' || sync.state === 'error') { uploadFiles(); warmLetterhead(); }
   }
 }
+// the slow part (script v34: the sheet's readable tabs, the filing in Drive) is asked for once nothing is waiting: nobody waits for it
+let tidyTimer = 0;
+function tidyLater() { clearTimeout(tidyTimer); tidyTimer = setTimeout(() => { if (!S || !S.link) return; if (syncBusy || S.dirty.length) return tidyLater(); callServer(S.link, { op: 'tidy' }).catch(() => { /* the next sync asks again */ }); }, TIDY_AFTER_MS); }
 const typing = () => { const a = document.activeElement; return !!a && $('#main').contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
 
 // what the sheet and this device know of each other, in plain words: [icon, colour, what, more]
