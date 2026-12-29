@@ -7,8 +7,8 @@ const path = require('path');
 const vm = require('vm');
 
 const ctx = vm.createContext({ TextEncoder });
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/calc.js'), 'utf8') + '\n;this.api = { payDays, workerLedger, salaryBefore, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros };', ctx);
-const { payDays, workerLedger, salaryBefore, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros } = ctx.api;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/calc.js'), 'utf8') + '\n;this.api = { payDays, workerLedger, salaryBefore, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, pastedLines, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros };', ctx);
+const { payDays, workerLedger, salaryBefore, amountInWords, jpegToPdf, pdfPages, advancesUsd, dueOn, regularDue, invoiceTotals, invoiceState, findRegulars, guessCat, orderShares, spendByProject, findDoubles, salaryDue, advancePlan, seesEntry, landedCost, pastedLines, splitCents, sellPrice, belowList, stockBook, niceUp, suggestPrice, tally, moneyHabits, curDoubt, isWage, payKey, withZeros } = ctx.api;
 const plain = x => JSON.parse(JSON.stringify(x));
 
 /* ---------- a start date moved past months already paid (25 Dec 2026) ---------- */
@@ -378,6 +378,16 @@ const t0 = Date.now(); findDoubles(many); assert.ok(Date.now() - t0 < 500, `6,00
 
   // zeros left out of an amount in pounds: what was probably meant
   assert.deepStrictEqual([[35, 35000], [350, 35000], [3500, 35000], [7, 0], [35, 0], [350, 0], [2, 0]].map(([n, usual]) => withZeros(n, usual, RATE)), [35000, 35000, 35000, 0, 35000, 35000, 0], 'nearest to the usual; else the first worth a dollar; else nothing to offer');
+}
+
+/* ---------- a supplier's list pasted into goods received (29 Dec 2026) ---------- */
+{
+  const got = pastedLines('Binding wire 1.8 mm | 10 | rolls | 1,254.50 | 0.25 | Tools & hardware\n\nSample tube\t20\t\t$344\r\nBricks|5');
+  assert.deepStrictEqual(plain(got), { bad: [], rows: [
+    { nname: 'Binding wire 1.8 mm', qty: 10, nunit: 'rolls', amt: 1254.5, w: 0.25, cat: 'Tools & hardware' },
+    { nname: 'Sample tube', qty: 20, nunit: 'pcs', amt: 344, w: '', cat: '' }, { nname: 'Bricks', qty: 5, nunit: 'pcs', amt: 0, w: '', cat: '' }] });
+  assert.deepStrictEqual(plain(pastedLines('Item | How many\nA | 0\nB | -2\nC | 3 | pcs | ten\n| 4\nD | 1').bad), [1, 2, 3, 4, 5], 'a heading, nothing, less than nothing, words for a number, no name: said, never guessed');
+  assert.deepStrictEqual(plain(pastedLines('')), { rows: [], bad: [] });
 }
 
 console.log('Pay maths, words and PDF: all checks passed');

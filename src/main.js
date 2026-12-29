@@ -103,6 +103,7 @@ const ACTIONS = {
   deleteReceipt: b => deleteReceipt(b.dataset.id),
   landedPdf: b => landedPdf(b.dataset.id),
   addRecvLine: () => { $('.rlines').insertAdjacentHTML('beforeend', recvLine()); refreshReceive($('#sheet form')); },
+  pasteRecv: () => pasteReceive($('#sheet form')),
   delRecvLine: b => { if ($$('.rline').length > 1) b.closest('.rline').remove(); refreshReceive($('#sheet form')); },
   addCostLine: () => { $('.clines').insertAdjacentHTML('beforeend', costLine({ t: 'duty', split: 'value' })); refreshReceive($('#sheet form')); },
   delCostLine: b => { b.closest('.cline').remove(); refreshReceive($('#sheet form')); },

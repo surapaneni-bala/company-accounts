@@ -293,7 +293,7 @@ function pricesSheet() {
 
 /* ---------- goods received: an import, every cost in its currency, the landed cost of one ---------- */
 const delLine = (act, what) => `<button type="button" class="x" data-act="${act}" aria-label="Remove this ${what}">×</button>`;
-const recvLine = (l = {}) => `<div class="rline"><div class="ln-top"><select name="m" aria-label="Item">${itemOptions(l.m, `<option value="__new" ${l.m === '__new' ? 'selected' : ''}>A new item…</option>`)}</select>${delLine('delRecvLine', 'line')}</div>
+const recvLine = (l = {}) => `<div class="rline" data-cat="${esc(l.cat || '')}"><div class="ln-top"><select name="m" aria-label="Item">${itemOptions(l.m, `<option value="__new" ${l.m === '__new' ? 'selected' : ''}>A new item…</option>`)}</select>${delLine('delRecvLine', 'line')}</div>
   <div class="rnew" ${l.m === '__new' ? '' : 'hidden'}><label><span>New item</span><input name="nname" placeholder="e.g. Rebar 12 mm × 12 m" value="${esc(l.nname || '')}" maxlength="160" autocomplete="off"></label><label><span>Unit</span><input name="nunit" list="dl-unit" value="${esc(l.nunit || 'pcs')}" maxlength="20" autocomplete="off"></label></div>
   <div class="rnums"><label><span>How many</span><input name="qty" inputmode="decimal" value="${esc(l.qty ?? '')}" autocomplete="off"></label>
     <label><span>Line total</span><input name="amt" inputmode="decimal" value="${esc(l.amt ?? '')}" autocomplete="off"></label>
@@ -335,6 +335,10 @@ async function receiveForm(id) {
       <div class="fld wu-pick"><span>Weights in</span><div class="segs"><label><input type="radio" name="wu" value="t" ${ton ? 'checked' : ''}><span>Tons</span></label><label><input type="radio" name="wu" value="kg" ${ton ? '' : 'checked'}><span>kg</span></label></div></div>
       <div class="rlines">${lines.map(recvLine).join('')}</div>
       <button type="button" class="btn small ghost" data-act="addRecvLine">${ico('plus')} Another line</button>
+      <details class="more"><summary>Paste a list</summary>
+        <label class="fld"><span>One item a line: item, how many, unit, line total, weight, group</span><textarea class="plain rpaste" rows="5" placeholder="Binding wire 1.8 mm | 10 | rolls | 254 | 0.25" spellcheck="false" autocomplete="off"></textarea></label>
+        <p class="muted ln-hint">Copy the columns from Excel in this order, or put | between them. The last three may be left out.</p>
+        <button type="button" class="btn small" data-act="pasteRecv">Fill the lines</button></details>
       <h3 class="subh">Every other cost</h3>
       <p class="muted ln-hint">Freight, duty, clearing… each in the money it was paid in, at that day's rate. If its payment is in Accounts already, leave “Not in Accounts” and link it afterwards on the import's page: it searches every payment.</p>
       <div class="clines">${d.costs.map(costLine).join('')}</div>
@@ -350,7 +354,7 @@ async function receiveForm(id) {
 // what the form says, as an import (y) for landedCost; bad = the first line or cost not filled in, with why
 function readReceive(f) {
   const v = Object.fromEntries(new FormData(f)), wu = v.wu === 'kg' ? 1 : 1000, gcur = BUY_CURS.includes(v.gcur) ? v.gcur : 'USD';
-  const rows = $$('.rline', f).map(el => ({ el, m: $('[name=m]', el).value, nname: clean($('[name=nname]', el).value), nunit: clean($('[name=nunit]', el).value) || 'pcs',
+  const rows = $$('.rline', f).map(el => ({ el, cat: el.dataset.cat, m: $('[name=m]', el).value, nname: clean($('[name=nname]', el).value), nunit: clean($('[name=nunit]', el).value) || 'pcs',
     qty: parseNum($('[name=qty]', el).value), amt: parseNum($('[name=amt]', el).value), kgText: $('[name=kg]', el).value.trim() }))
     .filter(r => r.m || r.nname || r.qty || r.amt);
   rows.forEach(r => { const w = r.kgText ? parseNum(r.kgText) : 0; r.kg = w === null ? null : Math.round(w * wu * 1000) / 1000; });
@@ -363,6 +367,16 @@ function readReceive(f) {
   const badLine = rows.find(r => !(r.m && r.m !== '__new' ? itemOf(r.m) : r.nname) || !(r.qty > 0) || r.amt === null || r.kg === null);
   const badCost = costs.find(c => c.amt === null || (c.cur !== 'USD' && !(c.rate > 0)));
   return { v, rows, costs, y, badLine, badCost };
+}
+// a pasted list becomes lines of the form, after the ones filled in already; nothing is put in when a line cannot be read
+function pasteReceive(f) {
+  const box = $('.rpaste', f), { rows, bad } = pastedLines(box.value);
+  if (bad.length || !rows.length) { box.focus(); return formErr(f, null, bad.length ? `Line ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''} of the list cannot be read. Each needs the item, then how many, with | or a tab between them.` : 'Paste the list first.'); }
+  $$('.rline', f).forEach(el => { if (!$$('select, [name=nname], [name=qty], [name=amt], [name=kg]', el).some(x => x.value.trim())) el.remove(); });
+  const known = new Map(live(S.stock).map(m => [m.name.toLowerCase(), m.id]));
+  $('.rlines', f).insertAdjacentHTML('beforeend', rows.map(r => recvLine({ ...r, m: known.get(r.nname.toLowerCase()) || '__new' })).join(''));
+  box.value = ''; box.closest('details').open = false; formErr(f, null, '');
+  refreshReceive(f); toast(`${rows.length} line${rows.length === 1 ? '' : 's'} filled in`);
 }
 function refreshReceive(f) {
   $$('.rline', f).forEach(el => { $('.rnew', el).hidden = $('[name=m]', el).value !== '__new'; });
@@ -403,7 +417,7 @@ function saveReceive(f) {
   if (r.err) return formErr(f, null, `To spread the costs, type ${r.err}.`);
   const by = myName() || S.lastBy || '';
   // new items first (each line points at its item), then the import, then the payments it made in Accounts
-  rows.forEach(row => { if (row.m === '__new') { const same = live(S.stock).find(m => m.name.toLowerCase() === row.nname.toLowerCase()); row.m = same ? same.id : newItem({ name: row.nname, unit: row.nunit, cat: guessCat(row.nname), markup: DEFAULT_MARKUP }, by); } });
+  rows.forEach(row => { if (row.m === '__new') { const same = live(S.stock).find(m => m.name.toLowerCase() === row.nname.toLowerCase()); row.m = same ? same.id : newItem({ name: row.nname, unit: row.nunit, cat: row.cat || guessCat(row.nname), markup: DEFAULT_MARKUP }, by); } });
   const sup = live(S.suppliers).find(u => u.name.toLowerCase() === clean(v.from).toLowerCase());
   let id = old && old.id;
   if (!old) { const [[nid], seq] = nextIds('Y', 1, S.seq); update({ seq }); id = nid; }
