@@ -26,7 +26,7 @@ function notices() {
   if (admin) adminNotices(add);
   decidedNotices(add, uid, me);
   if (can('staff')) staffNotices(add);
-  if (can('staff') && live(S.stock).length) stockNotices(add, admin, uid);
+  if (can('staff') && (live(S.stock).length || seesCost())) stockNotices(add, admin, uid);
   const mine = admin ? [] : [...waiting(), ...priceWaits()].filter(c => c.by === me), [m] = mine;
   if (m) add('mine', 'clock', `${plural(mine.length, 'change')} of yours waiting for an admin`, m.target ? tellAsk(m).t.replace(/^.*? wants to /, 'You asked to ') : `The price on ${m.no}`, !m.target ? 'openInvoice' : m.kind === 'W' ? 'openWorker' : 'open', { id: m.target || m.id, kind: m.kind || '' }, { ...INFO, at: newest(mine) });
   companyNotices(add);
@@ -102,6 +102,10 @@ function stockNotices(add, admin, uid) {
   if (tally.length) add('tally', 'ship', `${tally.length === 1 ? 'An import has' : `${tally.length} imports have`} costs that do not match Accounts`, someNames(tally.map(y => y.ref || fmtDate(y.date)), 2), 'stockIn', {}, { go: 'Check' });
   const low = items.filter(m => m.min > 0 && (b[m.id] ? b[m.id].qty : 0) <= m.min && !(b[m.id] && b[m.id].qty < 0)), check = pricesToCheck();
   if (low.length) add('low', 'down', `${plural(low.length, 'item')} running low`, some(low), 'stock', {}, INFO);
+  const ask = toAskAbout(), way = openLoads(), late = way.filter(isLate), rest = restPays();
+  if (ask.length) add('wayask', 'truck', ask.length === 1 ? 'Are goods coming for a payment?' : `Are goods coming for ${ask.length} payments?`, ask.length === 1 ? `${money(ask[0].amount, ask[0].cur)} to ${ask[0].paidTo}` : `Large payments to ${someNames([...new Set(ask.map(e => e.paidTo))], 2)}`, ...(ask.length === 1 ? ['wayAsk', { id: ask[0].id }] : ['stockWay', {}]), { go: 'Answer', at: newest(ask) });
+  if (late.length) add('waylate', 'truck', late.length === 1 ? `${late[0].to} is late` : `${late.length} trucks are late`, late.length === 1 ? `It was expected on ${fmtDate(late[0].eta)}` : someNames(late.map(r => r.to), 2), ...(late.length === 1 ? ['openLoad', { id: late[0].id }] : ['stockWay', {}]), { go: 'Check', tone: 'warn' });
+  if (rest.length) add('wayrest', 'link', rest.length === 1 ? 'Part of a payment is not used yet' : `Part of ${rest.length} payments is not used yet`, rest.length === 1 ? `${money(rest[0].free, rest[0].e.cur)} of what ${rest[0].e.paidTo} was paid` : someNames([...new Set(rest.map(x => x.e.paidTo))], 2), 'stockWay', {}, INFO);
   if (check.length) add('pricecheck', 'tag', `${plural(check.length, 'selling price')} to check`, `New landed costs: ${some(check)}`, 'prices', {}, { ...INFO, go: 'Check' });
 }
 // what others entered since an admin last checked: payments, money received, invoices, stock moves, deliveries, employees
@@ -111,7 +115,7 @@ function toReview() {
   return Object.entries(REVIEW_KINDS).flatMap(([k, key]) => live(S[key] || []).filter(r => !r.stub && String(r.createdAt || '') > since && (uid ? r.uid && r.uid !== uid : r.by && r.by !== me)).map(r => [k, r]))
     .sort((a, b) => String(b[1].createdAt).localeCompare(String(a[1].createdAt)));
 }
-const OPEN_ACT = { I: 'openInvoice', O: 'openOut', D: 'openDelivery', W: 'openWorker', Y: 'openReceipt' };
+const OPEN_ACT = { I: 'openInvoice', O: 'openOut', D: 'openDelivery', W: 'openWorker', Y: 'openReceipt', J: 'openLoad' };
 const entryRow = (k, r) => (k === 'E' || k === 'R' ? itemRow(r, k, true)
   : `<button class="row" data-act="${OPEN_ACT[k]}" data-id="${esc(r.id)}"><span class="dot">${{ I: '🧾', O: '−', D: '🚚', W: '👷' }[k]}</span><span class="main"><span class="t"><span class="tt">${esc(whatIs(k, r))}</span></span><span class="s">${esc([r.by && `by ${r.by}`, fmtAbs(r.createdAt)].filter(Boolean).join(' · '))}</span></span></button>`);
 function reviewSheet() {

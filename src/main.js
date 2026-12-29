@@ -97,11 +97,14 @@ const ACTIONS = {
   stockCat: b => { stockQ = ''; goStock('stock', b.dataset.v); },
   linkPay: b => payPicker(b.dataset.id, b.dataset.w),
   pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
-  unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.e),
+  unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.w, b.dataset.e), partPay: b => partPay(b.dataset.id, b.dataset.w, b.dataset.e), settleGap: b => settleGap(b.dataset.id, b.dataset.w), unsettle: b => unsettle(b.dataset.id, b.dataset.w),
+  placePay: b => placePicker(b.dataset.id), pickPlace: b => pickPlace(b.dataset.id, b.dataset.w, b.dataset.e), restOk: b => restOk(b.dataset.id),
   receiveForm: b => receiveForm(b.dataset.id),
   openReceipt: b => receiptDetail(b.dataset.id),
   deleteReceipt: b => deleteReceipt(b.dataset.id),
   landedPdf: b => landedPdf(b.dataset.id),
+  wayAsk: b => wayAsk(b.dataset.id), wayNo: b => wayNo(b.dataset.e), wayGoods: b => goodsForm(b.dataset.id, b.dataset.i, b.dataset.e), wayCost: b => wayCost(b.dataset.e), wayCosts: b => costsForm(b.dataset.id), openLoad: b => loadDetail(b.dataset.id), loadStage: b => loadStage(b.dataset.id, b.dataset.v),
+  loadForm: b => loadForm(b.dataset.id), deleteLoad: b => deleteLoad(b.dataset.id), dropGoods: b => dropGoods(b.dataset.id, +b.dataset.i), moveGoods: b => moveGoods(b.dataset.id, +b.dataset.i), arrive: b => arriveForm(b.dataset.id), countLoad: b => countLoad(b.dataset.id), reopenLoad: b => reopenLoad(b.dataset.id), stockWay: () => goStock('way'),
   addRecvLine: () => { $('.rlines').insertAdjacentHTML('beforeend', recvLine()); refreshReceive($('#sheet form')); },
   pasteRecv: () => pasteReceive($('#sheet form')),
   delRecvLine: b => { if ($$('.rline').length > 1) b.closest('.rline').remove(); refreshReceive($('#sheet form')); },
@@ -235,7 +238,7 @@ const ACTIONS = {
   delLine: b => { const all = $$('.iline'); if (all.length > 1) b.closest('.iline').remove(); else $$('input', b.closest('.iline')).forEach(i => (i.value = '')); refreshInvoice($('#sheet form')); },
 };
 const FORMS = { card: saveCard, wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
-  signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, bundle: saveBundle, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
+  signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, wayGoods: saveGoods, wayCosts: saveCosts, load: saveLoad, arrive: saveArrival, countLoad: sendCount, bundle: saveBundle, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
   stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, taskPayFind: f => { $('#taskPays').innerHTML = taskPayRows(f.dataset.id, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
   taskQuick: quickTask, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, budgets: saveBudgets, exchange: saveExchange };
 
@@ -295,7 +298,8 @@ document.addEventListener('input', e => {
   if (t.form && t.form.dataset.form === 'inspect') keepInspDraft(t.form, t);
   if (t.form && t.form.dataset.form === 'order') refreshOrder(t.form, t);
   // the warehouse
-  if (t.form && t.form.dataset.form === 'receive') refreshReceive(t.form);
+  if (t.form && ['receive', 'wayGoods', 'wayCosts'].includes(t.form.dataset.form)) refreshReceive(t.form);
+  if (t.form && t.form.dataset.form === 'arrive') arriveCheck(t.form);
   if (t.form && t.form.dataset.form === 'stockFilter') filterStock(t.form);
   if (t.form && t.form.dataset.form === 'taskPayFind') $('#taskPays').innerHTML = taskPayRows(t.form.dataset.id, t.value);
   if (t.form && t.form.dataset.form === 'payFind') $('#payList').innerHTML = payRows(t.form.dataset.id, t.form.dataset.w, t.value);
@@ -331,7 +335,8 @@ document.addEventListener('change', e => {
   if (t.form && t.form.dataset.form === 'pay' && t.name === 'month') refreshPay(t.form, t);
   if (t.name === 'm' && t.closest('.iline')) pickStockLine(t.closest('.iline'), true);
   if (t.name === 'cur' && t.form && t.form.dataset.form === 'invoice') $$('.iline', t.form).forEach(r => pickStockLine(r, false));
-  if (t.form && t.form.dataset.form === 'receive') refreshReceive(t.form);
+  if (t.form && ['receive', 'wayGoods', 'wayCosts'].includes(t.form.dataset.form)) refreshReceive(t.form);
+  if (t.form && t.form.dataset.form === 'arrive') arriveCheck(t.form);
   if (t.form && t.form.dataset.form === 'stockOut') refreshOut(t.form);
   if (t.name === 'how' && t.form && t.form.dataset.form === 'delivery') refreshDelivery(t.form);
   if (t.name === 'sigby' && t.form && t.form.dataset.form === 'dnReceipt') refreshDnReceipt(t.form);

@@ -390,4 +390,26 @@ const t0 = Date.now(); findDoubles(many); assert.ok(Date.now() - t0 < 500, `6,00
   assert.deepStrictEqual(plain(pastedLines('')), { rows: [], bad: [] });
 }
 
+/* ---------- one payment linked in several places; a truck's costs over several sellers (29 Dec 2026) ---------- */
+{
+  const { payParts, inPayCur, shareLoad, dealPays } = ctx;
+  const same = (a, b, why) => assert.strictEqual(JSON.stringify(a), JSON.stringify(b), why);
+  same(payParts(31152, [undefined]), [31152], 'one place without a cut: all of it');
+  same(payParts(31152, [26182.78, undefined]), [26182.78, 4969.22], 'the rest goes to the place without a cut');
+  same(payParts(31152, [26182.78, 1000]), [26182.78, 1000], 'what is given to nobody stays free');
+  same(payParts(27000, [26182.78, 4969.22]), [26182.78, 817.22], 'the payment made smaller: never more than was paid');
+  same(payParts(100, [undefined, undefined]), [100, 0], 'never counted twice');
+  same(payParts(0.3, [0.1, 0.2]), [0.1, 0.2], 'cents add up');
+  same([inPayCur(1000, 'USD', undefined, { cur: 'SSP', rate: 4500 }), inPayCur(3700000, 'UGX', 3700, { cur: 'USD' }), inPayCur(5, 'USD', undefined, { cur: 'SSP' }), inPayCur(7, 'USD', undefined, { cur: 'USD' })], [4500000, 1000, null, 7], 'in the money of the payment');
+  const l = shareLoad([{ kg: 8900, usd: 26182.78 }, { kg: 1100, usd: 6459.1 }], [{ amt: 2500, split: 'kg' }, { amt: 5584, split: 'value' }, { amt: 0.01, split: 'kg' }]);
+  same(l.map(x => [x.by, Math.round(x.shares.reduce((a, b) => a + b, 0) * 100) / 100]), [['kg', 2500], ['value', 5584], ['kg', 0.01]], 'every cost is given out whole');
+  same(l[0].shares, [2225, 275], 'by weight'); same(l[1].shares, [4479.05, 1104.95], 'by value, as the owner worked it out by hand');
+  same(shareLoad([{ usd: 10 }, { kg: 5, usd: 30 }], [{ amt: 40, split: 'kg' }])[0], { by: 'value', shares: [10, 30] }, 'a weight missing: by value');
+  same(dealPays('USD', [2225, 275], [{ id: 'a', cur: 'USD', amount: 2000 }, { id: 'b', cur: 'USD', amount: 500 }]), [{ a: 2000, b: 225 }, { b: 275 }], 'filled one after the other, to the cent');
+  same(dealPays('USD', [60, 40], [{ id: 'a', cur: 'USD', amount: 90 }]), [{ a: 60 }, { a: 30 }], 'paid too little: the last is short');
+  same(dealPays('USD', [60, 40, 0], [{ id: 'a', cur: 'USD', amount: 110 }]), [{ a: 60 }, { a: 50 }, {}], 'paid too much: the last one that has a share keeps it');
+  same(dealPays('USD', [75, 25], [{ id: 'a', cur: 'SSP', amount: 450000 }]), [{ a: 337500 }, { a: 112500 }], 'paid in pounds: in proportion');
+  same(shareLoad([{}, {}], [{ amt: 5, split: 'kg' }])[0], { by: 'even', shares: [2.5, 2.5] }, 'nothing known: evenly');
+}
+
 console.log('Pay maths, words and PDF: all checks passed');

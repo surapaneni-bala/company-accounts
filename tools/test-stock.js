@@ -208,4 +208,18 @@ assert.strictEqual(post({ op: 'file', token: mary4, id: 'F-OW1-0001' }).ok, fals
   assert.ok(!seen.some(p => /^E-OW1-009[1-5]$/.test(p.id)), 'nor the payments for the import');
 }
 
+/* ---------- goods on the way: an office manager sees what comes and counts it, never what it cost (29 Dec 2026) ---------- */
+{
+  const load = (id, x = {}) => ({ id, k: 'J', u: 950, d: { id, load: 1, to: 'Truck 7', out: '2026-12-29', who: [], st: 'paid', goods: [{ from: 'Sample Steel', origin: 'Uganda', what: 'Steel', ref: 'PI-9', gcur: 'USD', note: 'secret', gpay: ['E-OW1-0091'], gcut: { 'E-OW1-0091': 50 }, lines: [{ m: 'M-OW1-0001', qty: 5, amt: 60, kg: 20 }, { t: 'Tube', unit: 'pcs', qty: 4, amt: 40 }] }], costs: [{ t: 'freight', amt: 30, cur: 'USD', split: 'kg' }], uid: ownerId, ...x } });
+  assert.deepStrictEqual(sync(owner, [load('J-OW1-0001')]).refused, []);
+  const seen = sync(mary4).pull.find(p => p.id === 'J-OW1-0001');
+  assert.deepStrictEqual([seen.d.stub, seen.d.costs, seen.d.goods], [true, undefined, [{ from: 'Sample Steel', what: 'Steel', lines: [{ m: 'M-OW1-0001', qty: 5 }, { t: 'Tube', unit: 'pcs', qty: 4 }] }]], 'what comes and how many; no invoice, cost or payment');
+  assert.deepStrictEqual(sync(mary4, [load('J-AG1-0001'), { ...load('J-OW1-0001'), u: 999 }]).refused, ['J-AG1-0001', 'J-OW1-0001'], 'she neither opens nor changes one');
+  const count = { id: 'Q-AG1-0091', k: 'Q', u: 960, d: { id: 'Q-AG1-0091', to: 'admins', text: 'I counted the goods of Truck 7. Everything came.', about: { k: 'J', id: 'J-OW1-0001', what: 'On the way: Truck 7' }, count: { load: 'J-OW1-0001', n: [[5, 4]] }, by: 'Mary', createdAt: '2026-12-29T10:00:00', uid: post({ op: 'users', token: owner }).users.find(u => u.username === 'mary').id } };
+  assert.deepStrictEqual(sync(mary4, [count]).refused, [], 'her count reaches the admins'); assert.deepStrictEqual(sync(owner).pull.find(p => p.id === 'Q-AG1-0091').d.count.n, [[5, 4]]);
+  for (const bad of [{ st: 'gone' }, { goods: 'x' }, { goods: [{ from: 'A', lines: [{ t: 'Tube', qty: 0, amt: 1 }] }] }, { costs: [{ t: 'freight', amt: -1, cur: 'USD', split: 'kg' }] }, { eta: 'soon' }]) assert.deepStrictEqual(sync(owner, [load('J-OW1-0002', bad)]).refused, ['J-OW1-0002'], JSON.stringify(bad));
+  assert.deepStrictEqual(sync(owner, [{ id: 'J-OW1-0003', k: 'J', u: 950, d: { id: 'J-OW1-0003', to: 'Dubai', out: '2026-12-01', who: ['Owner'], uid: ownerId } }]).refused, [], 'an old buying trip is still one');
+  assert.ok(!sync(mary4).pull.some(p => p.id === 'J-OW1-0003'), 'and stays with the admins');
+}
+
 console.log('Warehouse: all checks passed');

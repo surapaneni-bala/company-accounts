@@ -18,7 +18,7 @@ const FILE_COLS = ['fileId', 'uid', 'key']; // key = the phone's id for the file
 // the first bytes of each kind of file allowed: a file must be what it says it is
 const MAGIC = { 'image/jpeg': [0xFF, 0xD8, 0xFF], 'image/png': [0x89, 0x50, 0x4E, 0x47], 'application/pdf': [0x25, 0x50, 0x44, 0x46] };
 const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'application/pdf': '.pdf' };
-const VIEW_TABS = ['Summary', 'Expenses', 'Money Received', 'Cash & Bank moves', 'USD to SSP', 'Ledger', 'Change Log', 'Employees', 'Regular payments', 'Bank accounts', 'Documents', 'Invoices', 'Stock', 'Stock moves', 'Imports', 'Import costs', 'Deliveries', 'Buying list', 'Suppliers', 'Trips', 'Files'];
+const VIEW_TABS = ['Summary', 'Expenses', 'Money Received', 'Cash & Bank moves', 'USD to SSP', 'Ledger', 'Change Log', 'Employees', 'Regular payments', 'Bank accounts', 'Documents', 'Invoices', 'Stock', 'Stock moves', 'Imports', 'Import costs', 'Deliveries', 'Buying list', 'Suppliers', 'Trips', 'On the way', 'Files'];
 // record kinds: Expense, Received, Project, Log, Settings, Transfer (cash ↔ bank move),
 // Change request (an office manager's edit, delete or advance, waiting for an admin), Worker (employee),
 // File (a photo or PDF kept in the company Google Drive: slip, voucher, receipt, attachment, ID photo …),
@@ -140,7 +140,7 @@ const SHAPES = {
     && dayOr_(d.issued) && dayOr_(d.valid) && (d.worker === undefined || SAFE_ID.test(d.worker)) && (d.frame === undefined || (Array.isArray(d.frame) && d.frame.length === 3 && d.frame.every(num_)))
     && (d.made === undefined || (isObj_(d.made) && dayOr_(d.made.visit) && dayOr_(d.made.id))),
   J: d => str_(d.to) && d.to.length > 0 && DATE_RE.test(d.out) && (!d.back || DATE_RE.test(d.back)) && Array.isArray(d.who) && d.who.length <= 20 && d.who.every(str_) && strs_(d, ['country', 'purpose', 'note'])
-    && (d.budget === undefined || (num_(d.budget) && d.budget >= 0)),
+    && (d.budget === undefined || (num_(d.budget) && d.budget >= 0)) && (d.load === undefined || loadOk_(d)),
   // a question or an alert (owner, 3 Nov 2026): to whom (a login's id, or 'admins') and what about (an entry: its kind, id and a
   // line saying what it is, as the one asked may not see that entry; or up to 20 of them, owner 9 Nov 2026) — or re = the question
   // a reply answers. state: done = sorted, open = opened again; the newest message that says decides
@@ -167,6 +167,11 @@ const extras_ = d => (d.rate === undefined || (num_(d.rate) && d.rate > 0)) && (
   && (d.repay === undefined || (num_(d.repay) && d.repay >= 0)) // an employee's advance, taken back this much a month (0: all at once)
   && (d.back === undefined || (num_(d.back) && d.back >= 0)) // what came off a salary for an advance
   && (d.imp === undefined || SAFE_ID.test(d.imp)) && (d.dn === undefined || SAFE_ID.test(d.dn)); // a cost of an import (goods received), of a delivery
+// a truck or container on its way (owner, 29 Dec 2026): each seller's goods with their invoice, and the costs of the whole truck
+const loadOk_ = d => ['paid', 'loaded', 'border', 'arrived'].indexOf(d.st) >= 0 && (!d.eta || DATE_RE.test(d.eta)) && (d.got === undefined || (isObj_(d.got) && DATE_RE.test(d.got.date)))
+  && Array.isArray(d.goods) && d.goods.length <= 60 && d.goods.every(g => isObj_(g) && strs_(g, ['from', 'origin', 'what', 'ref', 'note']) && CUR_CODE.test(g.gcur || 'USD') && (g.grate === undefined || (num_(g.grate) && g.grate > 0)) && (g.amt === undefined || (num_(g.amt) && g.amt >= 0))
+    && Array.isArray(g.lines) && g.lines.length <= 300 && g.lines.every(l => isObj_(l) && (l.m === undefined ? str_(l.t) && l.t.length > 0 : SAFE_ID.test(l.m)) && num_(l.qty) && l.qty > 0 && num_(l.amt) && l.amt >= 0 && (l.kg === undefined || (num_(l.kg) && l.kg >= 0))))
+  && Array.isArray(d.costs) && d.costs.length <= 40 && d.costs.every(c => isObj_(c) && str_(c.t) && num_(c.amt) && c.amt >= 0 && CUR_CODE.test(c.cur) && (c.rate === undefined || (num_(c.rate) && c.rate > 0)) && ['kg', 'value', 'qty'].indexOf(c.split) >= 0);
 const str_ = v => typeof v === 'string';
 const isObj_ = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const money_ = d => typeof d.amount === 'number' && isFinite(d.amount) && AT_RE.test(d.at) && CURS.indexOf(d.cur) >= 0;
@@ -179,7 +184,7 @@ const FIX_KINDS_ = ['date', 'amount', 'project', 'payee', 'receipt', 'twice', 'c
 const FIX_TEXT_ = { date: 'wrong date', amount: 'wrong amount', project: 'wrong project or place', payee: 'wrong person paid or reason', receipt: 'receipt missing', twice: 'entered twice', check: 'please check' };
 const MAX_BIG_RECORD = 40000; // a stock count, an invoice or a delivery note may list many items (review, 2 Nov 2026)
 const LOCK_WAIT_MS = 25000;
-const VERSION = 32; // shown when the web app link is opened in a browser
+const VERSION = 33; // shown when the web app link is opened in a browser
 const FMT = {
   USD: '"$"#,##0.00;[Red]-"$"#,##0.00',
   SSP: '"SSP "#,##0.00;[Red]-"SSP "#,##0.00',
@@ -410,12 +415,16 @@ function seesOf_(raw) { try { return raw ? cleanSees_(JSON.parse(String(raw))) :
 const stripCost_ = rec => { const d = Object.assign({}, rec.d); delete d.markup; return { id: rec.id, k: rec.k, u: rec.u, d: d }; };
 const receivedOnly_ = rec => ({ id: rec.id, k: rec.k, u: rec.u, d: { id: rec.d.id, date: rec.d.date, ref: rec.d.ref || '', lines: rec.d.lines.map(l => ({ m: l.m, qty: l.qty })), stub: true,
   createdAt: rec.d.createdAt, deleted: rec.d.deleted } });
+// a truck on its way: whose goods, what and how many, to count them in; no invoice, cost or payment
+const loadOnly_ = rec => ({ id: rec.id, k: rec.k, u: rec.u, d: { id: rec.d.id, load: 1, to: rec.d.to, out: rec.d.out, who: [], st: rec.d.st, steps: rec.d.steps || {}, eta: rec.d.eta || '', got: rec.d.got ? { date: rec.d.got.date } : undefined, stub: true,
+  goods: rec.d.goods.map(g => ({ from: g.from || '', what: g.what || '', lines: g.lines.map(l => ({ m: l.m, t: l.t, unit: l.unit, qty: l.qty })) })), by: rec.d.by, createdAt: rec.d.createdAt, deleted: rec.d.deleted } });
 function saleStub_(rec) {
   const d = rec.d, lines = (d.items || []).filter(it => it.m);
   return lines.length ? { id: rec.id, k: rec.k, u: rec.u, d: { id: d.id, type: d.type, date: d.date, items: lines.map(it => ({ m: it.m, qty: it.qty })), stub: true,
     cancelled: d.cancelled, deleted: d.deleted, ok: d.ok, createdAt: d.createdAt } } : null;
 }
 function managerView_(user, rec) {
+  if (rec.k === 'J' && rec.d.load) return loadOnly_(rec);
   if (MONEY_KINDS.indexOf(rec.k) >= 0 || BUY_KINDS.indexOf(rec.k) >= 0) return null;
   if (rec.k === 'M') return stripCost_(rec);
   if (rec.k === 'Y') return receivedOnly_(rec);
@@ -1943,9 +1952,17 @@ function buying_(ss, c, items, sups, trips, reports) {
       items.filter(n => (n.quotes || []).some(q => q.sup === u.id)).length, items.filter(n => n.order && n.order.sup === u.id).length, u.note || '']),
     [], [110, 200, 90, 200, 100, 150, 150, 130, 180, 90, 90, 260], null);
   dataTab_(ss, c.company, 'Trips', '#1d4ed8', ['No.', 'Destination', 'Country', 'Who travelled', 'Left on', 'Back on', 'Days', 'Purpose', 'Items on the list', 'Items ordered', 'Trip costs USD', 'Trip costs SSP', 'Note', 'Budget USD', 'Goods ordered USD'],
-    trips.filter(j => !j.deleted).sort((a, b) => (a.out < b.out ? -1 : 1)).map(j => [j.id, j.to, j.country || '', j.who.join(', '), j.out, j.back || '', j.back ? daysBetween_(j.out, j.back) + 1 : '', j.purpose || '',
+    trips.filter(j => !j.deleted && !j.load).sort((a, b) => (a.out < b.out ? -1 : 1)).map(j => [j.id, j.to, j.country || '', j.who.join(', '), j.out, j.back || '', j.back ? daysBetween_(j.out, j.back) + 1 : '', j.purpose || '',
       items.filter(n => n.trip === j.id).length, items.filter(n => n.order && (n.order.trip === j.id || n.trip === j.id)).length, (cost[j.id + '|USD'] || 0) / 100, (cost[j.id + '|SSP'] || 0) / 100, j.note || '', j.budget || '', goodsUsd(j.id)]),
     ['', '', '', '', 'date', 'date', 'num', '', 'num', 'num', 'USD', 'SSP', '', 'USD', 'USD'], [110, 200, 100, 200, 105, 105, 60, 200, 90, 90, 120, 130, 260, 120, 140], null);
+  // trucks on their way: a row for each seller's goods and for each cost of the whole truck
+  const STAGE = { paid: 'Paid', loaded: 'Loaded', border: 'At the border', arrived: 'Arrived' };
+  dataTab_(ss, c.company, 'On the way', '#b45309', ['No.', 'Truck / container', 'Stage', 'Expected on', 'Arrived on', 'Goods or cost', 'Seller', 'Country', 'What', 'Invoice no.', 'Currency', 'Amount', '1 USD =', 'In USD', 'Note'],
+    trips.filter(j => !j.deleted && j.load).sort((a, b) => (a.out < b.out ? 1 : -1)).reduce((all, j) => { const head = [j.id, j.to, STAGE[j.st] || '', j.eta || '', j.got ? j.got.date : ''];
+      const row = (kind, from, land, what, ref, cur, amt, rate, note) => head.concat([kind, from, land, what, ref, cur, amt || '', rate || '', amt ? usd_(Math.round(amt * 100) / 100, { cur: cur, rate: rate }) : '', note]);
+      return all.concat(j.goods.map(g => row('Goods', supName(g.sup) || g.from || '', g.origin || '', g.lines.length ? g.lines.map(l => l.qty + ' × ' + (l.t || l.m)).join('; ').slice(0, 1000) : g.what || '', g.ref || '', g.gcur || 'USD', g.lines.length ? g.lines.reduce((t, l) => t + l.amt, 0) : g.amt, g.grate, g.note || '')),
+        j.costs.map(x => row('Cost', '', '', x.t + (x.what ? ': ' + x.what : ''), '', x.cur, x.amt, x.rate, ''))); }, []),
+    ['', '', '', 'date', 'date', '', '', '', '', '', '', 'num', 'num', 'USD', ''], [110, 200, 110, 105, 105, 100, 180, 100, 320, 130, 80, 110, 80, 120, 240], null);
 }
 
 /* ---------- the morning email: what needs doing today ---------- */
@@ -2015,7 +2032,8 @@ function alertLines_(recs, t, phones) {
   taskLines_(recs, t, d => !d.priv, true).forEach(l => lines.push(l));
   const own = phones ? 0 : N.filter(n => n.priv && taskLines_(recs, t, d => d.id === n.id, true).length).length; // the email only counts the private ones; their admin's phone names them
   if (own) lines.push(own + ' private task' + (own === 1 ? '' : 's') + ' to see to: open Tasks in the app');
-  live('J').forEach(j => {
+  live('J').filter(j => j.load && !j.got && j.eta && daysBetween_(t, j.eta) <= 0).forEach(j => lines.push((j.eta === t ? 'EXPECTED TODAY: ' : 'TRUCK LATE: ') + j.to + (j.eta === t ? '' : ' was expected on ' + j.eta)));
+  live('J').filter(j => !j.load).forEach(j => {
     const left = daysBetween_(t, j.out), open = N.filter(n => n.trip === j.id && ['idea', 'tobuy'].indexOf(n.status) >= 0).length;
     if ([7, 1, 0].indexOf(left) >= 0) lines.push('Trip ' + (left ? 'in ' + left + ' day' + (left === 1 ? '' : 's') : 'TODAY') + ': ' + j.to + (j.who.length ? ' (' + j.who.join(', ') + ')' : '') + ' — ' + open + ' item' + (open === 1 ? '' : 's') + ' on its buying list');
   });

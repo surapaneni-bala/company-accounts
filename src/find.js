@@ -22,6 +22,7 @@ function findAll(q) {
     can('staff') && ['Invoices', some(of('invoices'), x => [x.no, (clientOf(x.client) || {}).name, x.title], x => ({ t: x.no, s: (clientOf(x.client) || {}).name || '', ic: 'receipt', act: 'openInvoice', data: { id: x.id } }))],
     can('projects') && ['Projects', some(of('projects'), p => [p.name], p => ({ t: p.name, s: '', ic: 'tower', act: 'openProject', data: { id: p.id } }))],
     can('staff') && ['Warehouse', some(of('stock'), m => [m.name, m.cat], m => ({ t: m.name, s: m.cat || '', ic: 'box', act: 'openItem', data: { id: m.id } }))],
+    can('staff') && ['On the way', some(loads(), r => [r.to, ...r.goods.flatMap(g => [sellerOf(g), g.what, g.ref, ...g.lines.map(lineName)])], r => ({ t: r.to, s: etaText(r), ic: 'truck', act: 'openLoad', data: { id: r.id } }))],
     can('staff') && ['Clients', some(of('clients'), c => [c.name, c.phone, c.email], c => ({ t: c.name, s: c.phone || '', ic: 'people', act: 'openClient', data: { id: c.id } }))],
     can('staff') && ['Documents', some(of('docs').filter(v => docKinds().includes(v.kind)), v => [v.title, v.docNo, v.owner], v => ({ t: v.title, s: v.expires ? `Expires ${fmtDate(v.expires)}` : '', ic: 'doc', act: 'openDoc', data: { id: v.id } }))],
     ['Tasks', some(of('needs'), n => [n.t, n.div, n.whoN, taskPlace(n), n.notes], n => ({ t: n.t, s: [taskPlace(n), n.div, taskState(n).label].filter(Boolean).join(' · '), ic: 'list', act: 'openNeed', data: { id: n.id } }))],

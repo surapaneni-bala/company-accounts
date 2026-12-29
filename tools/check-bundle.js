@@ -46,7 +46,7 @@ const file = () => ({ brookfield: 1, title: 'Sample truck',
   await w.until("!bundle && S.receipts.length === 2 && S.files.length + outbox.length === 4");
   const y = await w.run("(({ ref, from, gpay, costs, lines, lc }) => ({ ref, from, gpay, pay: S.expenses.find(e => e.id === costs[0].pay).paidTo, lines: lines.map(l => [itemOf(l.m).name, itemOf(l.m).cat, l.qty]), lc, tally: untallied(S.receipts[1]) }))(S.receipts[1])");
   assert.deepStrictEqual(y, { ref: 'INV-7', from: 'Sample Steel', gpay: ['E-A-1'], pay: 'Sample Driver', lines: [['Old pipe', 'Steel', 10], ['New <b>tube</b>', 'Steel tubes & pipes', 5]], lc: [60, 240], tally: 0 });
-  assert.deepStrictEqual(await w.run("[S.expenses.length, S.expenses.filter(e => e.imp).length, costTally(S.receipts[0].costs[0]).ok, S.stock.length, S.stock[2].price > 0]"), [4, 3, true, 3, true]);
+  assert.deepStrictEqual(await w.run("[S.expenses.length, S.expenses.filter(e => e.imp).length, tallyAt(S.receipts[0], '0').ok, S.stock.length, S.stock[2].price > 0]"), [4, 3, true, 3, true]);
   ok('one code saves payments, goods, new items with prices, links, papers and pictures; the rest is left out');
   await w.until("syncNow().then(() => !outbox.length && !S.dirty.length)", 20000);
   const rows = site.post({ key, since: 0, push: [] }).pull || await w.run("0"), have = await w.run("S.files.filter(f => f.fileId).map(f => [f.for.slice(0, 2), f.type, f.paper || ''])");

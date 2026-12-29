@@ -364,7 +364,7 @@ const editPart = c => (c.action ? {} : Object.fromEntries(Object.entries(c.after
   && !(c.kind === 'P' && f !== 'name' && !c.after.value && !(c.before || {}).value)))); // an office manager never sees a project's value: her empty box is no change
 // (records without a date and amount are named by what they are: a sync error must never fail on them)
 const NAMED = { G: r => `Regular payment: ${r.name}`, B: r => `Bank account: ${r.bank}`, V: r => `Document: ${r.title}`, K: r => `Client: ${r.name}`, I: r => `${r.type === 'quote' ? 'Quotation' : 'Invoice'} ${r.no}`,
-  N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `Trip: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
+  N: r => `Task: ${r.t}`, H: r => `Report: ${r.text.slice(0, 60)}`, U: r => `Supplier: ${r.name}`, J: r => `${r.load ? 'On the way' : 'Trip'}: ${r.to}`, X: r => `Change to SSP: ${money(r.usd, 'USD')} → ${money(r.ssp, 'SSP')}`,
   M: r => `Stock item: ${r.name}`, Y: r => `Goods received ${r.date}${r.ref ? ' · ' + r.ref : ''}`, O: r => `Goods out ${r.date} · ${(OUT_KIND[r.kind] || [r.kind])[0]}`, D: r => `Delivery note ${r.no}`, Z: r => `Cards: ${r.name}` };
 const whatIs = (kind, r) => (kind === 'P' ? `Project "${r.name}"` : kind === 'W' ? `Employee ${r.name}`
   : kind === 'A' ? `Day not worked: ${(workerOf(r.worker) || {}).name || r.worker}, ${fmtDate(r.date)}${r.note ? ` (${r.note})` : ''}` : NAMED[kind] ? NAMED[kind](r) : describe(kind, r));

@@ -43,7 +43,8 @@ const VALID = {
   U: d => typeof d.id === 'string' && typeof d.name === 'string',
   X: d => typeof d.id === 'string' && AT_RE.test(d.at) && Number.isFinite(d.usd) && d.usd > 0 && Number.isFinite(d.ssp) && d.ssp > 0 && ACCOUNTS.includes(d.from) && ACCOUNTS.includes(d.to),
   Z: d => typeof d.id === 'string' && typeof d.name === 'string' && (d.frame === undefined || (Array.isArray(d.frame) && d.frame.length === 3 && d.frame.every(Number.isFinite))),
-  J: d => typeof d.id === 'string' && typeof d.to === 'string' && DATE_RE.test(d.out) && Array.isArray(d.who) && d.who.every(w => typeof w === 'string'),
+  J: d => typeof d.id === 'string' && typeof d.to === 'string' && DATE_RE.test(d.out) && Array.isArray(d.who) && d.who.every(w => typeof w === 'string')
+    && (d.load === undefined || (Array.isArray(d.goods) && d.goods.every(g => g && Array.isArray(g.lines) && g.lines.every(l => l && Number.isFinite(l.qty))) && (d.stub === true || Array.isArray(d.costs)))),
   F: d => typeof d.id === 'string' && /^[\w-]{10,100}$/.test(d.fileId) && typeof d.name === 'string' && FILE_MIMES.includes(d.mime) && SAFE_ID.test(d.for) && typeof d.type === 'string',
 };
 const DATE_RE = /^\d{4}-\d\d-\d\d$/;
@@ -53,11 +54,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 // what a Google Sheet script from before cash/bank moves can store
 const OLD_SERVER_KINDS = ['E', 'R', 'P', 'L', 'S'];
 const OUTDATED_MSG = 'The Google Sheet script needs updating before some new records (employees, files, days not worked …) can reach the sheet. Everything else is syncing; those are kept safe on this device.';
-const NEWEST_SCRIPT = 32; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
+const NEWEST_SCRIPT = 33; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
 // What an older script still keeps on the phones: the version that first stores it. From NEEDED_SCRIPT on, everything goes
 // up and a newer script only improves things — said quietly, never as a warning (owner, 23 Oct 2026: the message showed
 // "needed" while everything worked).
-const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them']];
+const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them'], [33, 'office managers see what is on the way and can count it']];
 const NEEDED_SCRIPT = 23, SCRIPT_GAINS = [[16, 'regular payments, bank details, documents and invoices'], [19, 'the buying list, suppliers and trips'], [20, 'SSP changes and photos on detail lines'], [22, 'what you let an office manager see'], [23, 'the warehouse — stock, goods received, goods out and delivery notes']];
 // what a record is, in a few words: messages about changes the sheet did not take say which ones
 function recordLabel(id) {

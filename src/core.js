@@ -698,6 +698,7 @@ async function saveExpense(f) {
     await keepSlip(f, id);
     toast(`${money(amount, rec.cur)} to ${rec.paidTo} saved ✓`);
     if (v.sign) { render(); return slipSheet('E', id); }
+    if (mayBeGoods(expenseOf(id)) && seesCost()) { render(); return wayAsk(id); } // a large payment to a seller abroad: are goods coming? (way.js)
     if (needOf(v.need)) { render(); return needDetail(v.need); } // back to its task, which asks for the bank slip
   }
   closeSheet(); render();

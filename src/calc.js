@@ -325,6 +325,42 @@ function tally(amt, cur, rate, pays) {
   const about = pays.some(p => p.cur !== cur), want = Math.round(amt * 100), diff = cents - want;
   return { paid: cents / 100, diff: diff / 100, ok: about ? Math.abs(diff) <= Math.max(100, want / 100) : diff === 0, about };
 }
+// One payment, several places (owner, 29 Dec 2026: "deduct this amount from this payment so I can link the balance to another one"):
+// cuts = what each place says it takes of it, in the payment's own money (undefined = whatever the others leave). → what counts in
+// each place, never more in all than was paid: after the payment is made smaller, the last place is short and says so.
+function payParts(amount, cuts) {
+  let left = Math.round(amount * 100);
+  const take = c => { const x = Math.max(0, Math.min(left, c)); left -= x; return x / 100; }, out = cuts.map(c => (c === undefined ? 0 : take(Math.round(c * 100))));
+  const rest = cuts.indexOf(undefined);
+  if (rest >= 0) out[rest] = take(left);
+  return out;
+}
+// an amount in one currency (rate = how many of it made 1 USD) in the money of a payment: what a cost still needs of it; null without a rate
+function inPayCur(amt, cur, rate, p) {
+  if (p.cur === cur) return amt;
+  const usd = toUsd(amt, cur, rate), n = usd === null ? 0 : p.cur === 'USD' ? usd : p.rate > 0 ? usd * p.rate : 0;
+  return Math.round(n * 100) / 100 || null;
+}
+// A truck or container with several sellers' goods: each cost of the whole load shared over them, to the cent — by weight when every
+// one has its weight, else by value. goods: [{ kg, usd }], costs: [{ amt, split }] → per cost [{ share per goods }] in the cost's money
+function shareLoad(goods, costs) {
+  const kgs = goods.map(g => g.kg || 0), usd = goods.map(g => g.usd || 0), heavy = kgs.every(k => k > 0), worth = usd.some(v => v > 0);
+  return costs.map(c => { const by = c.split === 'kg' && heavy ? kgs : worth ? usd : goods.map(() => 1); return { by: by === kgs ? 'kg' : worth ? 'value' : 'even', shares: splitCents(Math.round(c.amt * 100), by).map(x => x / 100) }; });
+}
+// A cost's (or the goods') payments dealt out over shares of it, when a truck becomes one delivery per seller: → per share
+// { payment: how much of it }, in each payment's own money; every payment is given out whole. In one currency the shares are filled
+// one after the other, to the cent, and what was paid more or less stays with the last; between two currencies, in proportion.
+function dealPays(cur, shares, pays) {
+  const out = shares.map(() => ({})), need = shares.map(s => Math.round(s * 100)), even = pays.some(p => p.cur !== cur), last = shares.reduce((l, s, i) => (s > 0 ? i : l), 0);
+  pays.forEach(p => {
+    let left = Math.round(p.amount * 100);
+    const put = (i, x) => { if (x > 0) { out[i][p.id] = (Math.round((out[i][p.id] || 0) * 100) + x) / 100; left -= x; } };
+    if (even) (splitCents(left, shares) || []).forEach((x, i) => put(i, x));
+    else need.forEach((n, i) => { const x = Math.min(left, n); need[i] -= x; put(i, x); });
+    put(last, left);
+  });
+  return out;
+}
 /* ---------- the right money (owner, 23 Dec 2026): a payment form that stayed in dollars saves pounds as dollars ---------- */
 // what payments of a kind usually come to, in dollars: by who was paid, by the reason, and all day wages together
 const WAGE_RE = /\b(dai?ly|day ?work|helpers?|masons?|labou?r(?:ers?)?|wages?|over ?time|porters?|carpenters?|painters?|steel ?fixers?|casuals?)\b/i;

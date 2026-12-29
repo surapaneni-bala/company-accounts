@@ -45,7 +45,7 @@ const scriptV = fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8
 const appV = fs.readFileSync(path.join(root, 'src', 'sync.js'), 'utf8').match(/^const NEWEST_SCRIPT = (\d+);/m)[1];
 if (scriptV !== appV) throw new Error(`Code.gs is version ${scriptV} but src/sync.js NEWEST_SCRIPT is ${appV}`);
 
-const js = ['core.js', 'ui.js', 'calc.js', 'files.js', 'slipread.js', 'slip.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'cardpage.js', 'invoices.js', 'advances.js', 'buying.js', 'tasks.js', 'taskpage.js', 'tasklink.js', 'suppliers.js', 'buypdf.js', 'stock.js', 'bundle.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
+const js = ['core.js', 'ui.js', 'calc.js', 'files.js', 'slipread.js', 'slip.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'cardpage.js', 'invoices.js', 'advances.js', 'buying.js', 'tasks.js', 'taskpage.js', 'tasklink.js', 'suppliers.js', 'buypdf.js', 'stock.js', 'paylinks.js', 'way.js', 'bundle.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
 // a build whose code does not even parse must never reach a phone (a stray comment once ate a closing brace)
 new (require('vm').Script)(js, { filename: 'app.js' });
 // the look: base (what was there), system (the shared parts), then one file an area
