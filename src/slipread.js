@@ -101,3 +101,20 @@ function readSlip(text) {
   };
 }
 const clean1 = v => String(v || '').replace(/\s+/g, ' ').trim();
+
+/* ---------- the papers of a truck (owner, 29 Dec 2026) ---------- */
+// South Sudan's customs bill and the freight association's bill: what for, how much, its number and its day. One file may hold several papers.
+const TRUCK_BILLS = [
+  { t: 'duty', what: 'Customs bill', is: /total\s+tax/i, sum: /total\s+tax\W{0,6}((?:[a-z]{3}\b|\$)?\W{0,3}[\d,]+(?:\.\d+)?)/i, ref: /(?<!bill\s)(?<!transaction\s)reference\s+number\W{0,4}([A-Z0-9]{5,12})\b/gi, day: /date\s+declared\W{0,4}(.{6,24})/i },
+  { t: 'port', what: 'Freight association bill', is: /freight\s+forwarders\s+association/i, from: /bill\s+reference\s+no\b/i, sum: /\btotal\s+((?:USD|SSP)\W{0,3}[\d,]+(?:\.\d+)?)/i, ref: /bill\s+reference\s+n(?:o|umber)\W{0,4}([A-Z0-9]{5,12})\b/gi, day: /bill\s+reference\s+no\W{0,4}[A-Z0-9]{5,12}\s+date\W{0,4}(.{6,24})/i }];
+// the bank's page inside a longer text: from its heading to its last line
+const BANK_PAGE = /(?:transaction advice|payment details receipt)[\s\S]{0,1500}?(?:for inquiries|deal reference number[^\n]*|$)/i;
+const INVOICE_SUM = /(?:grand\s+total|total\s+amount|gross\s+amount|total\s+payable|amount\s+due|invoice\s+total)\W{0,4}((?:[a-z]{3}\b|US\$|\$)?\W{0,3}\d[\d,]*(?:\.\d+)?)/i;
+// → { bills, slip (the bank's, not a shop's), invoice (its number, and its total when that is clearly said), plates }. An invoice's table of
+// items is not read: a photo's words come out of it in any order, and a guessed quantity is worse than none.
+function readTruckPaper(text) {
+  const one = clean1(text), first = re => ([...one.matchAll(re)].map(m => m[1]).find(x => x === x.toUpperCase()) || ''), bank = String(text || '').match(BANK_PAGE), slip = readSlip(bank ? bank[0] : text);
+  const bills = TRUCK_BILLS.filter(b => b.is.test(one)).flatMap(b => { const m = (b.from ? one.slice(Math.max(0, one.search(b.from))).slice(0, 900) : one).match(b.sum), n = m && moneyIn(m[1]); return n && n.n > 0 ? [{ t: b.t, what: b.what, ref: first(b.ref), amount: n.n, cur: n.cur, at: dayOnSlip((one.match(b.day) || [])[1] || '').slice(0, 10) }] : []; });
+  const no = [...one.matchAll(/\b(?:invoice|proforma|quotation)\s+(?:no|number)\b\W{0,4}([a-z0-9][\w/-]{3,30})/gi)].map(m => m[1]).find(x => /\d/.test(x)) || '', sum = moneyIn((one.match(INVOICE_SUM) || [])[1] || '');
+  return { bills, slip: slip && slip.state !== 'blank' && slip.kind !== 'paper' ? slip : null, invoice: !bills.length && (no || (sum && /\b(invoice|proforma|quotation|order)\b/i.test(one))) ? { ref: no, amount: sum ? sum.n : 0, cur: sum ? sum.cur : '' } : null, plates: [...new Set((one.match(/\b(?:[A-Z]{3}\d{3}[A-Z]){1,2}\b|\b[A-Z]{3} \d{3} ?[A-Z]\b/g) || []).flatMap(x => x.replace(/ /g, '').match(/.{7}/g)))] };
+}

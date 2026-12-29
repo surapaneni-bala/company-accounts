@@ -3,7 +3,7 @@
 // Usage: node tools/build.js && node tools/check-way.js [folder for pictures]   (Chrome on port 9333 or CDP=…, see tools/layout-check.js)
 'use strict';
 const assert = require('assert'), path = require('path');
-const { startSite, openWindow, pause } = require('./browser-kit');
+const { startSite, openWindow, pause } = require('./browser-kit'), { advice } = require('./sample-slips');
 const shots = process.argv[2], ok = what => console.log(`  ok  ${what}`);
 const back = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
 (async () => {
@@ -83,6 +83,32 @@ const back = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
   await w.run("unlinkPay('Y-A-2', 'g', 'E-A-4'), unlinkPay('Y-A-2', 'g', 'E-A-1')"); assert.deepStrictEqual(await w.run("[expenseOf('E-A-4').imp || '', expenseOf('E-A-1').imp, S.receipts[1].gpay || []]"), ['', 'Y-A-1', []]);
   ok('travel money is not asked about; goods change truck with their payments; an arrival can be undone; a payment moves whole and is let go');
   await w.until("syncNow().then(() => !S.dirty.length)", 20000); assert.deepStrictEqual(await w.run('S.refused || []'), []); ok('the sheet took all of it');
+  /* ---------- a truck's papers are read, looked over, and become its costs ---------- */
+  const long = n => new Date(Date.now() - n * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }), day = n => back(n).split('-').reverse().join('/');
+  const customs = `TAX INVOICE PAYMENT\nREFERENCE NUMBER: SMPQRST\nTOTAL TAX USD 5584.00\nDATE DECLARED: ${long(9)}\nVEHICLE REG NO AAA111BCCC222D\nCUSTOMS DIVISION`, fee = `Invoice\nBILL REFERENCE NO:\nSMPFEEX\nDATE:\n${long(9)}\n1 Administrative fee 630\nTotal USD: 1000\nSouth Sudan freight Forwarders Association | AAA111B`;
+  const papers = { 'customs.pdf': customs, 'both.pdf': `${fee}\n${customs}`, 'invoice.pdf': 'SAMPLE MARBLE LTD\nInvoice No. SM-118\nTotal Amount: USD 8,000.00', 'unknown.pdf': 'a photo of a road' };
+  await w.run((texts, slip, at) => {
+    const e = (n, amount, paidTo, reason, day) => ({ id: `E-P-${n}`, cur: 'USD', amount, paidTo, reason, mode: 'Bank', at: `${day}T10:00`, createdAt: stampSec() });
+    update({ expenses: [...S.expenses, e(1, 5584, 'Sample Clearing', 'Custom duty truck', at[8]), e(2, 1000, 'Sample Clearing', 'Association fee', at[8]), e(3, 1000, 'Someone Else', 'Fuel', at[9]), e(4, 9000, 'Sample Marble', 'Marble', at[20]), e(5, 5584, 'Old Truck', 'Customs', at[90])] });
+    window.__texts = texts; photoText = async p => { if (!(p.name in window.__texts)) throw Object.assign(new Error('No internet'), { offline: true }); return window.__texts[p.name]; };
+    window.__give = (id, names) => { closeAll(); id ? loadDetail(id) : goStock('way'); const i = document.querySelector(`[data-way="${id}"]`), d = new DataTransfer(); names.forEach(n => d.items.add(new File([n === 'slip.pdf' ? Uint8Array.from(atob(slip), c => c.charCodeAt(0)) : 'x'], n, { type: 'application/pdf' }))); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); };
+    newLoad({ to: 'Truck AAA 111B' }, 'x');
+  }, papers, advice({ to: 'SAMPLE MARBLE LTD', amount: '9,000.00', date: day(20) }).toString('base64'), { 8: back(8), 9: back(9), 20: back(20), 90: back(90) });
+  const give = async (id, names) => { await w.run((a, b) => window.__give(a, b), id, names); await w.until("!!document.querySelector('form[data-form=wayPapers]')"); }, sheet = "document.querySelector('#sheet').innerText";
+  await give('', ['both.pdf', 'customs.pdf', 'invoice.pdf', 'unknown.pdf', 'gone.pdf']); await pause(300); if (shots) await w.shot(path.join(shots, 'way-papers.png'));
+  const seen = await w.run(() => { const f = document.querySelector('form[data-form=wayPapers]'); return { truck: loadOf(f.elements.load.value).to, rows: paperJob.rows.map((x, i) => [x.kind, x.t || '', x.amt || 0, f.elements[`pay${i}`] ? f.elements[`pay${i}`].value : '-']) }; });
+  assert.deepStrictEqual(seen, { truck: 'Truck AAA 111B', rows: [['cost', 'duty', 5584, 'E-P-1'], ['cost', 'port', 1000, 'E-P-2'], ['keep', 'duty', 5584, '-'], ['goods', '', 8000, ''], ['keep', '', 0, '-'], ['keep', '', 0, '-']] }, 'the truck by its number plate, each bill with its own payment, the same bill only once');
+  assert.match(await w.run(sheet), /on the truck already, or in another of these papers[\s\S]*Not recognised[\s\S]*no internet/); assert.strictEqual(await w.run('loads().at(-1).costs.length'), 0, 'nothing is kept before it is saved');
+  await w.run(() => { const f = document.querySelector('form[data-form=wayPapers]'); f.elements.from3.value = 'Sample Marble'; f.requestSubmit(); }); await w.until("loads().at(-1).costs.length === 2 && filesFor(loads().at(-1).id).length === 5"); const tp = await w.run('loads().at(-1).id');
+  assert.deepStrictEqual(await w.run(x => { const r = loadOf(x); return [r.costs.map(c => [c.t, c.what, c.amt, c.split, c.pay]), r.goods.map(g => [g.from, g.ref, g.amt, g.gpay || 0]), r.costs.every((_, i) => tallyAt(r, String(i)).ok), expenseOf('E-P-1').imp === x]; }, tp), [[['duty', 'Customs bill SMPQRST', 5584, 'value', 'E-P-1'], ['port', 'Freight association bill SMPFEEX', 1000, 'kg', 'E-P-2']], [['Sample Marble', 'SM-118', 8000, 0]], true, true]);
+  await pause(300); if (shots) await w.shot(path.join(shots, 'way-papers-kept.png'));
+  await give(tp, ['customs.pdf', 'slip.pdf']); assert.deepStrictEqual(await w.run(() => paperJob.rows.map((x, i) => [x.kind, (document.querySelector(`[name=pay${i}]`) || {}).value || ''])), [['keep', ''], ['goods', 'E-P-4']], "a bill given again is known, a seller's slip finds its payment");
+  await w.run("document.querySelector('form[data-form=wayPapers]').requestSubmit()"); await w.until("(loads().at(-1).goods[0].gpay || []).length === 1 && filesFor(loads().at(-1).id).length === 7 && !document.querySelector('form[data-form=wayPapers]')"); assert.deepStrictEqual(await w.run(x => { const r = loadOf(x); return [r.goods.length, r.costs.length, r.goods[0].amt, tallyAt(r, 'g0').diff]; }, tp), [1, 2, 8000, 1000], 'the same seller, not a second time');
+  await w.run(x => { const g = loadOf(x).goods[0]; unlinkPay(x, 'g0', g.gpay[0]); }, tp); await give(tp, ['invoice.pdf']);
+  assert.deepStrictEqual(await w.run(() => { const f = document.querySelector('form[data-form=wayPapers]'); return [f.elements.from0.value, f.elements.pay0.value, f.elements.pay0.options[0].value]; }), ['Sample Marble', '', 'E-P-4'], "an invoice alone: the seller by name, that seller's payments to choose from, none chosen for the person"); await w.run('sheetTyped = false, closeAll()');
+  await w.until("syncNow().then(() => !S.dirty.length)", 20000); assert.deepStrictEqual(await w.run('S.refused || []'), []);
+  ok('papers: the customs and association bills find their payments and become costs; twice the same is noticed; unread papers are kept');
+
   /* ---------- an office manager counts a truck in; the admin finds the count filled in ---------- */
   await w.run(x => { const was = S; const mine = { ...session }; session = { ...session, user: { ...session.user, role: 'manager', name: 'Sample Manager' } }; S = { ...S, trips: S.trips.map(({ costs, ...j }) => ({ ...j, stub: true })) };
     goStock('way'); window.__page = document.querySelector('#main').innerText; loadDetail(x); window.__truck = document.querySelector('#sheet').innerText; countLoad(x); const f = document.querySelector('form[data-form=countLoad]'); f.elements.n0_0.value = '99'; f.elements.n0_1.value = '50'; f.elements.n1_0.value = '40'; f.requestSubmit(); const q = S.questions.at(-1); session = mine; S = { ...was, questions: [...(was.questions || []), q] }; }, t7);

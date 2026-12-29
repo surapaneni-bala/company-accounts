@@ -151,3 +151,7 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .wy-lines { list-style: none; width: 100%; margin: 8px 0 4px; padding: 10px 12px; border-radius: 14px; background: var(--fill); display: grid; gap: 6px; font-size: var(--t-sub); } .wy-lines li { display: flex; justify-content: space-between; gap: 14px; } .wy-lines span { min-width: 0; overflow-wrap: anywhere; } .wy-lines b { flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
 .way-short legend { font-weight: 500; margin-bottom: 6px; padding: 0; } .way-short { border: 0; padding: 0; margin: 14px 0; } .way-short .segs { grid-template-columns: 1fr 1fr; } .way-short small { display: block; margin-top: 8px; }
 .wy-f .state { margin: 0; }
+.pp-for:has(option:not([value=""]):checked) { grid-template-columns: 1fr; } .pp-for:has(option:not([value=""]):checked) .fld + .fld { display: none; }
+.inset + .btn.small { margin-top: 12px; }
+.pp > .cost-row { row-gap: 10px; } .pp .cost-row > span > small { display: block; overflow-wrap: anywhere; } .pp-in { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 4px 12px; } .pp-in .fld { margin: 0; min-width: 0; } .pp-in select, .pp-in input { background: var(--card, #fff); } .pp-note { grid-column: 1 / -1; margin: 0; font-size: var(--t-foot); color: var(--ink-2); }
+label.slip-pick[class] + .subh { margin-top: 26px; }

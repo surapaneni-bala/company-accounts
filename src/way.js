@@ -77,6 +77,7 @@ function wayBody() {
   const row = (act, id, icon, tone, t, s, amt) => `<button class="row go" data-act="${act}" data-id="${esc(id)}"><span class="ntile ${tone}">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${esc(t)}</span></span><span class="s">${esc(s)}</span></span><span class="amt">${amt}</span></button>`;
   return `${ask.length ? `<h3 class="subh">Are goods coming for ${ask.length === 1 ? 'this' : 'these'}?</h3><div class="card list inset">${ask.slice(0, 3).map(e => row('wayAsk', e.id, 'cash', 'in', e.paidTo, [e.reason, fmtDate(e.at.slice(0, 10))].filter(Boolean).join(' · '), money(e.amount, e.cur))).join('')}</div>${ask.length > 3 ? `<p class="muted ln-hint">And ${ask.length - 3} more, once these are answered.</p>` : ''}` : ''}
     ${open.length ? `${ask.length ? '<h3 class="subh">On the way</h3>' : ''}<div class="wy-list">${open.map(loadCard).join('')}</div>` : ask.length ? '' : empty('Nothing is on the way', admin ? 'After a large payment to a seller abroad the app asks if goods are coming. A slot can also be opened here at any time.' : 'Trucks and containers on their way show here once an admin has entered them.')}
+    ${admin && S.expenses.length ? paperButton('', 'Read a truck’s papers', 'Customs bill, association fee, bank slips, invoices') : ''}
     ${rest.length ? `<h3 class="subh">Paid, not used for goods yet</h3><div class="card list inset">${rest.map(({ e, free }) => row('placePay', e.id, 'link', 'quiet', e.paidTo, `Left of ${money(e.amount, e.cur)}, ${fmtDate(e.at.slice(0, 10))}`, money(free, e.cur))).join('')}</div>` : ''}
     ${done.length ? `<details class="more"><summary>Arrived (${done.length})</summary><div class="card list inset">${done.map(r => row('openLoad', r.id, 'tick', 'quiet', r.to, etaText(r), r.stub ? '' : money(loadUsd(r), 'USD'))).join('')}</div></details>` : ''}`;
 }
@@ -112,7 +113,7 @@ function loadDetail(id) {
       ${r.costs.length ? `<div class="card list inset">${r.got ? r.costs.map(c => `<div class="cost-row"><span>${esc(COST_NAME[c.t] || c.t)}<small class="muted">${esc(c.what || '')}</small></span><b>${esc(cost(c.amt, c.cur))}</b></div>`).join('') : costRows(r)}</div>` : '<p class="muted">Truck, customs, clearing: typed once here, and shared over the goods when it arrives.</p>'}
       ${miss.length ? `<p class="note">Usually also paid, and not entered yet: ${esc(costWords(miss))}.</p>` : ''}
       ${r.got ? '' : `<button class="btn small ghost" data-act="wayCosts" data-id="${esc(id)}">${ico(r.costs.length ? 'pen' : 'plus')} ${r.costs.length ? 'Add or change the costs' : 'Add its costs'}</button>`}
-      <h3 class="subh">Papers</h3>${filesBlock(id)}${attachButton(id, `${ico('clip')} Add the packing list, customs papers…`)}
+      <h3 class="subh">Papers</h3>${filesList(papersOf(r))}${r.got ? attachButton(id, `${ico('clip')} Add a paper`) : paperButton(id, 'Add papers', 'Customs bill, association fee, bank slips, invoices: the app reads them')}
       ${r.got ? '' : `<div class="two gap"><button class="btn ghost" data-act="loadForm" data-id="${esc(id)}">${ico('pen')} Name and day</button><button class="btn danger" data-act="deleteLoad" data-id="${esc(id)}">${ico('trash')} Delete</button></div>`}` : ''}`);
   comeBack(() => loadDetail(id));
 }
@@ -245,8 +246,8 @@ async function moveGoods(id, i) {
 function costsForm(id, eid) {
   const r = loadOf(id), e = eid && expenseOf(eid);
   if (!r || r.got || !seesCost()) return;
-  const guess = e && [['duty', /customs|duty/i], ['clearing', /clear/i], ['port', /border|permit/i], ['handling', /offload|loading/i]].find(([, re]) => re.test(`${e.paidTo} ${e.reason}`));
-  const add = e ? [{ t: guess ? guess[0] : 'freight', what: clean(e.reason || e.paidTo).slice(0, 120), amt: e.amount, cur: e.cur, rate: e.rate, split: guess && ['duty', 'clearing'].includes(guess[0]) ? 'value' : 'kg', pay: e.id }] : r.costs.length ? [] : [{ t: 'freight' }];
+  const guess = e && costGuess(`${e.paidTo} ${e.reason}`);
+  const add = e ? [{ t: guess, what: clean(e.reason || e.paidTo).slice(0, 120), amt: e.amount, cur: e.cur, rate: e.rate, split: splitOf(guess), pay: e.id }] : r.costs.length ? [] : [{ t: 'freight' }];
   openSheet(`${head('Costs of the whole truck', 'stock', r.to)}
     <form data-form="wayCosts" data-id="${esc(id)}" data-seen="${esc(JSON.stringify(r.costs))}">
       <p class="muted ln-hint">Each cost once, for everything on it. When it arrives the app shares it over the sellers’ goods.</p>
