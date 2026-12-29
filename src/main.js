@@ -235,7 +235,7 @@ const ACTIONS = {
   delLine: b => { const all = $$('.iline'); if (all.length > 1) b.closest('.iline').remove(); else $$('input', b.closest('.iline')).forEach(i => (i.value = '')); refreshInvoice($('#sheet form')); },
 };
 const FORMS = { card: saveCard, wages: saveWages, wrongMoney: saveWrongMoney, pushSetup: savePushSetup, ask: saveAsk, reply: saveReply, expense: saveExpense, credit: saveCredit, move: saveMove, assign: saveAssign, bulk: saveBulk, project: saveProject, settings: saveSettings, setup: doSetup, join: doJoin, connect: doConnect, import: doImport,
-  signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
+  signin: doSignIn, setupLogins: doSetupLogins, user: saveUserForm, password: doChangePassword, slip: saveSlip, worker: saveWorker, profile: saveProfile, repay: saveRepay, item: saveItem, receive: saveReceive, bundle: saveBundle, stockOut: saveStockOut, count: saveCount, delivery: saveDelivery, dnReceipt: saveDnReceipt,
   stockFilter: filterStock, payFind: f => { $('#payList').innerHTML = payRows(f.dataset.id, f.dataset.w, f.elements.q.value); }, taskPayFind: f => { $('#taskPays').innerHTML = taskPayRows(f.dataset.id, f.elements.q.value); }, shopFind: f => showShop(f.elements.q.value, ''), stockMonth: f => stockReport(f.elements.month.value), left: saveLeft, pay: savePay, final: saveFinal, absence: saveAbsence, contacts: saveContacts, checkPaper, regular: saveRegular, bank: saveBank, doc: saveDoc, renew: saveRenew, alerts: saveAlerts, client: saveClient, invoice: saveInvoice, take: saveTake, empAdvance: saveEmpAdvance,
   taskQuick: quickTask, task: saveTask, report: saveReport, taskFilter: filterTasks, need: saveNeed, quote: saveQuote, order: saveOrder, ship: saveShip, supplier: saveSupplier, inspect: saveInspection, budgets: saveBudgets, exchange: saveExchange };
 
@@ -319,6 +319,8 @@ document.addEventListener('change', e => {
     refreshRate(t.form);
   }
   if (t.dataset.attach !== undefined) attachPicked(t);
+  if (t.dataset.bundle !== undefined) bundlePicked(t);
+  if (t.form && t.form.dataset.form === 'bundle') bundleCount(t.form);
   if (t.name === 'cardPhoto') cardPicked(t);
   if (t.dataset.slip !== undefined && t.type === 'file') slipPicked(t);
   if (t.dataset.specpic !== undefined) { specPicked(t.closest('.spec-row'), t.files[0]); t.value = ''; }

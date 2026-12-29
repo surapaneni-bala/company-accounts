@@ -125,3 +125,15 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 /* air between a card or note and the buttons under it; boxes side by side stand on one line */
 .btn + .facts, .note + .two, .facts + .two, .facts + .note, .note + .btn, .note + .note { margin-top: 14px; } .two:has(> .fld) { align-items: end; }
 .ssp-big .neg { color: var(--out); } .sugg { padding: 4px 0 14px; } .sugg > .row { padding-bottom: 4px; } .sugg > .btn { margin: 0 16px; width: auto; }
+/* a prepared file, looked over before it is saved (bundle.js) */
+.bn-row { padding: 13px 16px; } .bn-row + .bn-row { border-top: 1px solid var(--line); }
+.bn-row > label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; cursor: pointer; }
+.bn-main { display: grid; gap: 3px; justify-items: start; overflow-wrap: anywhere; } .bn-amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bn-row input, .bn-pic input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+.bn-row details { margin: 8px 0 0 34px; } .bn-row summary { cursor: pointer; color: var(--brand); font-weight: 600; } .bn-row ul { margin: 6px 0 0; padding-left: 18px; columns: 220px 2; color: var(--muted); }
+.bn-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(132px, 100%), 1fr)); gap: 12px; }
+.bn-pic { position: relative; display: grid; align-content: start; gap: 6px; padding-bottom: 10px; border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); overflow: hidden; cursor: pointer; }
+.bn-pic img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--field); } .bn-pic > :not(img):not(input) { margin-inline: 10px; overflow-wrap: anywhere; } .bn-pic > span { font-weight: 600; line-height: 1.3; }
+.bn-pic input { position: absolute; top: 8px; left: 8px; z-index: 1; } .bn-pic:has(input:not(:checked)) img { opacity: .38; }
+.bn-pic:has(input:focus-visible), .bn-row > label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 420px) { .bn-row > label { grid-template-columns: auto minmax(0, 1fr); } .bn-amt { grid-column: 2; } }

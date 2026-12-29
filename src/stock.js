@@ -135,7 +135,7 @@ function stockBody() {
   return `<form data-form="stockFilter">${searchBox('q', 'Item, code or shelf', stockQ)}</form>
     <div id="stockList">${stockResults(list, b)}</div>
     <h2 class="subh">Lists and prices</h2>
-    <div class="card list wh-tools">${seesCost() ? toolRow('itemForm', 'plus', 'New stock item', 'Before any of it has arrived') + toolRow('prices', 'tag', 'Selling prices', 'Set them, and see which to raise') : ''}${toolRow('stockPdf', 'doc', 'Stock list', 'PDF to send or print')}${toolRow('countPdf', 'print', 'Count sheet', 'PDF to fill in by hand')}</div>`;
+    <div class="card list wh-tools">${seesCost() ? toolRow('itemForm', 'plus', 'New stock item', 'Before any of it has arrived') + toolRow('prices', 'tag', 'Selling prices', 'Set them, and see which to raise') + bundleButton() : ''}${toolRow('stockPdf', 'doc', 'Stock list', 'PDF to send or print')}${toolRow('countPdf', 'print', 'Count sheet', 'PDF to fill in by hand')}</div>`;
 }
 function stockResults(list, b) {
   const words = stockQ.trim().toLowerCase().split(/\s+/).filter(Boolean), qty = m => (b[m.id] ? b[m.id].qty : 0), some = n => `${n} item${n === 1 ? '' : 's'}`;
