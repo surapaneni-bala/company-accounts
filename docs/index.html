@@ -1180,6 +1180,9 @@ body.desk .wh-cats, body.desk .wh-items { grid-template-columns: repeat(auto-fil
 .inset + .btn.small { margin-top: 12px; }
 .pp > .cost-row { row-gap: 10px; } .pp .cost-row > span > small { display: block; overflow-wrap: anywhere; } .pp-in { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 4px 12px; } .pp-in .fld { margin: 0; min-width: 0; } .pp-in select, .pp-in input { background: var(--card, #fff); } .pp-note { grid-column: 1 / -1; margin: 0; font-size: var(--t-foot); color: var(--ink-2); }
 label.slip-pick[class] + .subh { margin-top: 26px; }
+/* the likely payment of a cost: one press */
+.cost-pays .pay-hint { border: 0; font: inherit; display: inline-flex; align-items: center; gap: 11px; max-width: 100%; margin: 8px 0 2px; padding: 9px 15px 9px 12px; border-radius: 13px; background: var(--in-soft); color: var(--in); text-align: left; transition: transform .16s var(--ease); } .pay-hint:active { transform: scale(.98); } .pay-hint span { min-width: 0; } .pay-hint b { display: block; font-weight: 600; font-size: calc(15px * var(--fs, 1)); } .pay-hint small { display: block; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
+@media (hover: hover) { .pay-hint:hover { box-shadow: inset 0 0 0 1.5px var(--in); } }
 
 /* ---------- documents: one tile a company, vehicles, personal (vault.js) ---------- */
 .doc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: 12px; margin: 4px 0 18px; }
@@ -1427,7 +1430,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = 'd9f765a0f3'; // filled in by tools/build.js
+const APP_VERSION = 'b8d26ba5b2'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -4615,7 +4618,7 @@ const slipRows = id => { const l = slipFiles().filter(f => f.for === id), i = (l
 // else's whenever it has internet. The newest copy of each record wins (stamp u).
 const SYNC_DELAY_MS = 2000;
 const SYNC_EVERY_MS = 2 * 60 * 1000;
-const SYNC_TIMEOUT_MS = 45000, SLOWEST_BPS = 4000; // a request gets 45 s plus the time its body takes at 32 kbps: a voucher can go up on a weak phone connection
+const SYNC_TIMEOUT_MS = 60000, OLD_SCRIPT_MS = 150000, TIDY_AFTER_MS = 6000, SLOWEST_BPS = 4000; // a script before v34 took a minute for one change; a request gets that plus the time its body takes at 32 kbps: a voucher can go up on a weak phone connection
 const APP_URL = 'https://app.b-e-p-l.com/';
 // the order is the order records are sent in: an employee before a change request about them, files last
 // (the sheet only takes a file record whose entry it already has)
@@ -4665,11 +4668,11 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 // what a Google Sheet script from before cash/bank moves can store
 const OLD_SERVER_KINDS = ['E', 'R', 'P', 'L', 'S'];
 const OUTDATED_MSG = 'The Google Sheet script needs updating before some new records (employees, files, days not worked …) can reach the sheet. Everything else is syncing; those are kept safe on this device.';
-const NEWEST_SCRIPT = 33; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
+const NEWEST_SCRIPT = 34; // apps-script/Code.gs VERSION: admins are told when their sheet runs an older one
 // What an older script still keeps on the phones: the version that first stores it. From NEEDED_SCRIPT on, everything goes
 // up and a newer script only improves things — said quietly, never as a warning (owner, 23 Oct 2026: the message showed
 // "needed" while everything worked).
-const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them'], [33, 'office managers see what is on the way and can count it']];
+const OPTIONAL_GAINS = [[21, 'it is safer when two phones change the same entry'], [24, 'questions reach your staff and theirs reach you'], [25, 'notifications reach phones'], [26, 'notification checks say what is wrong'], [27, 'notifications at any hour'], [28, 'salary cannot be marked paid without a payment'], [30, 'tasks reach the person they are given to'], [31, 'a payment is filled in from a screenshot or a photo of its slip'], [32, 'ID and visiting cards reach every phone that may make them'], [33, 'office managers see what is on the way and can count it'], [34, 'every change is saved in seconds instead of a minute']];
 const NEEDED_SCRIPT = 23, SCRIPT_GAINS = [[16, 'regular payments, bank details, documents and invoices'], [19, 'the buying list, suppliers and trips'], [20, 'SSP changes and photos on detail lines'], [22, 'what you let an office manager see'], [23, 'the warehouse — stock, goods received, goods out and delivery notes']];
 // what a record is, in a few words: messages about changes the sheet did not take say which ones
 function recordLabel(id) {
@@ -4750,7 +4753,7 @@ function inviteHint(f) {
 async function callServer(link, body) {
   const who = ['login', 'setup', 'linkWait'].includes(body.op) ? {} : signedIn() ? { token: session.token } : { key: link.k };
   // sees: 1 = this app knows what an office manager may be given (sheet script v22 sends it only then)
-  const text = JSON.stringify({ device: `${S ? S.dev : ''} ${browserName()}`.trim(), ...body, ...who, sees: 1 }), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), SYNC_TIMEOUT_MS + text.length / SLOWEST_BPS * 1000);
+  const text = JSON.stringify({ device: `${S ? S.dev : ''} ${browserName()}`.trim(), ...body, ...who, sees: 1 }), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ((link.v || 2) < 34 || body.op === 'tidy' ? OLD_SCRIPT_MS : SYNC_TIMEOUT_MS) + text.length / SLOWEST_BPS * 1000);
   let res;
   // text/plain body = no CORS preflight, which Apps Script cannot answer
   try { res = await fetch(link.u, { method: 'POST', body: text, signal: ctl.signal }); }
@@ -4858,12 +4861,17 @@ async function syncNow() {
   if (syncBusy || filesFirst()) { syncAgain = true; return; }
   syncBusy = true; sync = { ...sync, state: 'syncing' }; paintSync();
   const push = nextBatch();
+  // the stamps of what goes now, kept until the sheet is known to have them: a copy of this device's own that comes back (the answer
+  // was slow or got lost, and the entry was changed again meanwhile) is never taken for another phone's change (29 Dec 2026: links
+  // made quickly one after the other were undone)
+  if (push.length) { S = { ...S, sent: { ...(S.sent || {}), ...Object.fromEntries(push.map(p => [p.id, [...((S.sent || {})[p.id] || []), p.u].slice(-20)])) } }; save(); }
   try {
-    const res = await callServer(S.link, { since: S.link.since || 0, push });
+    const res = await callServer(S.link, { since: S.link.since || 0, push, later: 1 });
     if (!S.link) return; // disconnected while this was running
     // changes the sheet did not take (the entry changed on another phone first): named as this phone had them, then replaced
     // by the sheet's copy — unless they were edited again while this request ran (they go again, and are refused again)
-    const before = stampsNow(), lostIds = new Set((res.older || []).filter(id => push.some(p => p.id === id && p.u === before.get(id))));
+    const older = new Set(res.older || []), copyOf = new Map((res.pull || []).map(p => [p.id, p.u])), own = new Map([...older].filter(id => ((S.sent || {})[id] || []).includes(copyOf.get(id))).map(id => [id, copyOf.get(id)]));
+    const before = stampsNow(), lostIds = new Set([...older].filter(id => !own.has(id) && push.some(p => p.id === id && p.u === before.get(id))));
     const lostNow = [...lostIds].map(id => ({ id, what: recordLabel(id), at: stampSec() }));
     const changed = applyPull(res.pull || [], new Map([...lostIds].map(id => [id, before.get(id)]))) || !!(res.forget || []).length;
     if (changed) repairImportedMoves(); // a device on an old version may have sent mistaken expenses
@@ -4873,8 +4881,12 @@ async function syncNow() {
     const accepted = new Set(res.kinds || OLD_SERVER_KINDS), notAllowed = new Set(res.refused || []);
     const refused = new Set([...push.filter(p => !accepted.has(p.k)).map(p => p.id), ...notAllowed]);
     const sent = new Map(push.map(p => [p.id, p.u])), now = stampsNow(), was = S.link;
-    S = { ...S, link: { ...S.link, since: res.seq, sheet: sheetOk(res.sheet) || (can('money') ? S.link.sheet : ''), v: res.version || 2, logins: !!(res.logins || S.link.logins), ...(res.rate > 0 ? { rate: res.rate } : {}), push: res.push || null }, dirty: S.dirty.filter(id => !lostIds.has(id) && (refused.has(id) || !sent.has(id) || (now.get(id) || 0) !== sent.get(id))) };
-    S = { ...S, base: Object.fromEntries(Object.entries(S.base || {}).filter(([id]) => S.dirty.includes(id))) }; // sent: the next edit starts from the new copy
+    S = { ...S, link: { ...S.link, since: res.seq, sheet: sheetOk(res.sheet) || (can('money') ? S.link.sheet : ''), v: res.version || 2, logins: !!(res.logins || S.link.logins), ...(res.rate > 0 ? { rate: res.rate } : {}), push: res.push || null }, dirty: S.dirty.filter(id => !lostIds.has(id) && (own.has(id) || refused.has(id) || !sent.has(id) || (now.get(id) || 0) !== sent.get(id))) };
+    // sent: the next edit starts from the copy the sheet has now, and so does one made while this was on its way
+    const has = new Map(push.filter(p => !refused.has(p.id) && !older.has(p.id)).map(p => [p.id, p.u])); (res.stamps || []).forEach(([id, su]) => { if (has.has(id) && Number.isFinite(su)) has.set(id, su); }); own.forEach((u, id) => has.set(id, u));
+    const waiting = new Set(S.dirty), still = o => Object.entries(o || {}).filter(([id]) => waiting.has(id));
+    S = { ...S, base: { ...Object.fromEntries(still(S.base)), ...Object.fromEntries([...has].filter(([id]) => waiting.has(id))) }, sent: Object.fromEntries(still(S.sent).map(([id, l]) => [id, has.has(id) ? [has.get(id)] : l])) };
+    if (own.size) syncAgain = true; // it goes again at once, now from the right copy
     // entries an office manager may no longer see (moved to another project or place), a task given to somebody else: the old copies go, unless changed here
     const forget = new Set((res.forget || []).filter(id => !S.dirty.includes(id)));
     if (forget.size) S = { ...S, expenses: S.expenses.filter(e => !forget.has(e.id)), needs: S.needs.filter(n => !forget.has(n.id)), reports: S.reports.filter(h => !forget.has(h.task)), files: S.files.filter(f => !forget.has(f.for)) };
@@ -4893,17 +4905,22 @@ async function syncNow() {
     if (S.dirty.some(id => !sent.has(id))) syncAgain = true; // more waiting than one batch: send the rest straight after
     sync = notAllowed.size ? { state: 'error', at: stampSec(), err: notAllowedMsg([...notAllowed]) }
       : refused.size ? { state: 'error', at: stampSec(), err: OUTDATED_MSG } : { state: 'ok', at: stampSec(), err: '' };
+    if (res.tidy) tidyLater();
     if (changed) news(!was.since);
     if ((changed || was.logins !== S.link.logins || was.v !== S.link.v) && !typing()) render();
   } catch (e) {
     if (e.code === 'LOGIN' && S.link) return signedOutByServer(e.message);
-    sync = { ...sync, state: e.offline ? 'offline' : 'error', err: e.message };
+    if (e.timedOut) { sync = { ...sync, state: 'error', err: `The Google Sheet is slow to answer just now. Everything is saved on this ${thisDevice()} and goes by itself.` }; syncAgain = true; }
+    else sync = { ...sync, state: e.offline ? 'offline' : 'error', err: e.message };
   } finally {
     syncBusy = false; paintSync();
     if (syncAgain) { syncAgain = false; scheduleSync(); }
     if (sync.state === 'ok' || sync.state === 'error') { uploadFiles(); warmLetterhead(); }
   }
 }
+// the slow part (script v34: the sheet's readable tabs, the filing in Drive) is asked for once nothing is waiting: nobody waits for it
+let tidyTimer = 0;
+function tidyLater() { clearTimeout(tidyTimer); tidyTimer = setTimeout(() => { if (!S || !S.link) return; if (syncBusy || S.dirty.length) return tidyLater(); callServer(S.link, { op: 'tidy' }).catch(() => { /* the next sync asks again */ }); }, TIDY_AFTER_MS); }
 const typing = () => { const a = document.activeElement; return !!a && $('#main').contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
 
 // what the sheet and this device know of each other, in plain words: [icon, colour, what, more]
@@ -9281,9 +9298,10 @@ function tallySum(r) {
 }
 // the goods, or one cost: what it was, what it came to, its payments in Accounts and whether they add up to it
 function costRow(r, w, name, detail, amt, more = '') {
-  const s = slotOf(r, w), links = linkedTo(), pays = paysAt(r, w, links), t = tallyAt(r, w, links), at = `data-id="${esc(r.id)}" data-w="${w}"`, open = s.goods && !s.amt; // a truck's goods whose invoice is not typed yet
+  const s = slotOf(r, w), links = linkedTo(), pays = paysAt(r, w, links), t = tallyAt(r, w, links), at = `data-id="${esc(r.id)}" data-w="${w}"`, hint = seesCost() && !r.got && !t.ok && !t.err ? likelyPay(r, w, links) : null, open = s.goods && !s.amt; // a truck's goods whose invoice is not typed yet
   return `<div class="cost-row"><span>${name}<small class="muted">${esc(detail)}</small></span><b>${amt}</b>
   <div class="cost-pays">${pays.map(e => payOne(r, w, e, s.cur, s.rate)).join('')}${open ? stateTag('', 'pen', 'Type their invoice to see what is left to pay') : tallyNote(t, s.cur, s.goods)}
+    ${hint ? `<button type="button" class="pay-hint" data-act="quickPay" ${at} data-e="${esc(hint.id)}">${ico('link')}<span><b>Link ${esc(money(hint.amount, hint.cur))}</b><small>${esc([hint.paidTo, fmtDate(hint.at.slice(0, 10))].join(', '))}</small></span></button>` : ''}
     <div class="cost-acts"><button type="button" class="link" data-act="linkPay" ${at}>${ico('plus')} Link ${pays.length ? 'another' : 'a'} payment</button>${t.gap ? `<button type="button" class="link quiet" data-act="unsettle" ${at}>Undo the settling</button>` : pays.length && !t.ok && !t.err && !open ? `<button type="button" class="link" data-act="settleGap" ${at}>${ico('swap')} Sort out the ${t.diff > 0 ? 'extra' : 'difference'}</button>` : ''}</div>${more}</div></div>`;
 }
 const goodsPays = y => costRow(y, 'g', 'The goods', 'Their invoice', esc(cost(goodsAmt(y), y.gcur || 'USD')));
@@ -9296,11 +9314,18 @@ function leftToLink(r, w, links) {
 // the place a picker was opened for, as it was: costs have no number of their own, and another phone may change the record meanwhile
 let pickFor = '';
 const slotKey = (r, w) => { const s = r && slotOf(r, w), c = s && !s.goods ? r.costs[+w] : null; return !s ? 'gone' : JSON.stringify(c ? [c.t, c.what, c.amt, c.cur] : ['g', s.amt, s.cur, r.load ? s.name : '']); };
-const pageOf = id => (receiptOf(id) ? receiptDetail(id) : loadDetail(id));
+// the page again, where it was left: linking goes on with the next cost
+let pickTop = 0;
+function pageOf(id) {
+  const d = $('#sheet'), top = !d.open ? 0 : $('#payList', d) ? pickTop : $(`[data-w][data-id="${id}"]`, d) ? d.scrollTop : 0;
+  if (receiptOf(id)) receiptDetail(id); else loadDetail(id);
+  d.scrollTop = top;
+}
 function payPicker(id, which) {
   const r = holderOf(id), s = r && slotOf(r, which);
   if (!s || !seesCost()) return;
   pickFor = slotKey(r, which);
+  if (!$('#payList')) pickTop = $('#sheet').open ? $('#sheet').scrollTop : 0;
   const left = leftToLink(r, which);
   openSheet(`${head('Link a payment', 'stock', [s.goods ? (r.load ? s.name.replace(/^the g/, 'G') : `Goods · ${holderName(r)}`) : s.name, s.amt && cost(s.amt, s.cur)].filter(Boolean).join(' · '))}
     ${left.amt ? `<div class="it-top"><div class="dbig">${esc(cost(left.amt, left.cur))}</div><p class="muted">Still to link. Link as many payments as it took; of a bigger payment only this much is used, and the rest stays free for something else.</p></div>` : ''}
@@ -9316,16 +9341,27 @@ function overAt(u, e, links) {
 }
 const spareOf = (e, uses, links) => round2(freeOf(e, uses) + uses.reduce((t, u) => t + overAt(u, e, links), 0));
 const useName = u => (u.r.load || u.w !== 'g' ? `${slotName(u.r, u.w)}, ${holderName(u.r)}` : `goods received ${holderName(u.r)}`);
-function payRows(id, which, q) {
-  const r = holderOf(id), links = linkedTo();
-  if (!r || !slotOf(r, which)) return '';
-  const left = leftToLink(r, which, links), words = q.toLowerCase().split(/\s+/).filter(Boolean), day = r.date || r.out;
+// how likely each payment is the one for a place
+function payRank(r, which, links) {
+  const left = leftToLink(r, which, links), day = r.date || r.out;
   const days = e => Math.abs(Date.parse(e.at.slice(0, 10)) - Date.parse(day)) / 864e5;
   // likely: what is still to link, in its currency, or the same in another at the payment's rate (to 1 %, as the tally)
   const spare = new Map(), can = e => { if (!spare.has(e)) { const uses = links.get(e.id) || []; spare.set(e, { ...e, amount: uses.length ? spareOf(e, uses, links) : e.amount }); } return spare.get(e); };
   const conv = e => inCur(can(e), left.cur, left.rate), near = (e, by) => left.amt > 0 && conv(e) !== null && Math.abs(conv(e) - left.amt) <= by;
   const same = e => near(e, e.cur === left.cur ? 0.005 : Math.max(1, left.amt / 100)), close = e => near(e, left.amt * 0.02);
-  const score = e => (same(e) ? 0 : close(e) ? 1 : can(e).amount > 0 ? 2 : 3) * 1000 + Math.min(days(e), 999);
+  return { left, can, conv, same, days, score: e => (same(e) ? 0 : close(e) ? 1 : can(e).amount > 0 ? 2 : 3) * 1000 + Math.min(days(e), 999) };
+}
+// the one payment that is just what a place still needs, near its day: offered on the page itself, one press
+const LIKELY_DAYS = 45;
+function likelyPay(r, which, links) {
+  const k = payRank(r, which, links);
+  return k.left.amt ? live(S.expenses).filter(e => !e.worker && !e.from && k.same(e) && k.days(e) <= LIKELY_DAYS).sort((a, b) => k.days(a) - k.days(b))[0] : undefined;
+}
+function quickPay(id, w, eid) { const r = holderOf(id); if (!r || !slotOf(r, w)) return closeSheet(); pickFor = slotKey(r, w); return pickPay(id, w, eid); }
+function payRows(id, which, q) {
+  const r = holderOf(id), links = linkedTo();
+  if (!r || !slotOf(r, which)) return '';
+  const { left, can, conv, same, score } = payRank(r, which, links), words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hay = e => [e.paidTo, e.reason, e.location, e.note, String(e.amount), plain(e.amount), e.cur, ...(e.cur !== left.cur && conv(e) !== null ? [String(Math.round(conv(e))), plain(round2(conv(e)))] : []), e.at.slice(0, 10), fmtDate(e.at.slice(0, 10)), accountOf(e.mode), e.by].join(' ').toLowerCase();
   const list = live(S.expenses).filter(e => !e.worker && words.every(w => hay(e).includes(w))).sort((a, b) => (words.length ? byAt(b, a) : score(a) - score(b))).slice(0, 80);
   if (!list.length) return empty('No payment matches', 'Try fewer words, or only the amount.');
@@ -9379,7 +9415,14 @@ async function pickPay(id, which, eid) {
   const plan = was.ok && await howMuch(was.r, which, was.e, was.uses, was.links);
   if (was.ok && !plan) return;
   const now = look();
-  if (!now.ok || now.key !== was.key) { await say('This was changed on another phone meanwhile. Look at it again, then link it.'); return holderOf(id) ? pageOf(id) : closeSheet(); }
+  // changed meanwhile: the cost may stand in another line now, or need another amount. It is looked at anew, asking only if there is something to ask
+  if (now.ok && now.key !== was.key) return pickPay(id, which, eid);
+  if (!now.ok) {
+    const at = now.r && now.e ? slotsOf(now.r).find(w => slotKey(now.r, w) === pickFor) : undefined;
+    if (at !== undefined) return pickPay(id, at, eid);
+    if (!now.r) return closeSheet();
+    pageOf(id); return toast('This cost was changed. Choose its payment again.');
+  }
   const { r, e, uses, links } = now, edits = new Map(), cur = x => edits.get(x.id) || x;
   // the other places give up what is more than they need, and what else was typed for here; or all of it
   let take = plan.move ? Infinity : round2(plan.here - spareOf(e, uses, links));
@@ -9401,7 +9444,7 @@ async function partPay(id, w, eid) {
   const others = was.uses.filter(x => x !== was.u), max = round2(was.e.amount - others.reduce((t, x) => t + (x.cut === undefined ? 0 : x.part), 0)), n = await typePart(was.e, was.u.part, max);
   if (n === null || n === was.u.part) return;
   const { r, e, key } = look();
-  if (key !== was.key) { await say('This payment was linked or changed on another phone meanwhile. Look at it again.'); return pageOf(id); }
+  if (key !== was.key) return partPay(id, w, eid); // changed meanwhile: asked again, with what is left now
   const s = slotOf(r, w), { [eid]: _was, ...cut } = s.cut;
   keepLinks(new Map([[id, putSlot(r, w, { cut: n < e.amount ? { ...cut, [eid]: n } : cut })]]), [eid], ['Linked', id, `${money(n, e.cur)} of payment ${payLine(e)} counts for ${s.name} of ${holderName(r)}`], myName() || S.lastBy || '');
   const rest = freeOf(e, linkedTo().get(eid) || []);
@@ -9427,7 +9470,7 @@ async function settleGap(id, w) {
   const note = why === 'other' ? clean(await askText('Why is the difference right?', '', 'Settle it') || '').slice(0, 120) : '';
   if (why === 'other' && !note) return;
   const now = look(), by = myName() || S.lastBy || '';
-  if (now.key !== was.key) { await say('This was changed on another phone meanwhile. Look at it again.'); return holderOf(id) ? pageOf(id) : closeSheet(); }
+  if (now.key !== was.key) return holderOf(id) ? settleGap(id, w) : closeSheet(); // changed meanwhile: asked again, with the difference as it is now
   if (why !== 'free') {
     keepLinks(new Map([[id, putSlot(now.r, w, { gap: { d: now.t.diff, why, ...(note ? { note } : {}), by, at: today() } })]]), [], ['Settled', id, `${s.name} of ${holderName(now.r)}: ${d} ${over ? 'more' : 'less'} paid. ${note || GAP_WHY[why]}`], by);
     toast('Settled ✓'); return pageOf(id);
@@ -12572,7 +12615,7 @@ const ACTIONS = {
   stockTab: b => goStock(b.dataset.v),
   stockCat: b => { stockQ = ''; goStock('stock', b.dataset.v); },
   linkPay: b => payPicker(b.dataset.id, b.dataset.w),
-  pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
+  quickPay: b => quickPay(b.dataset.id, b.dataset.w, b.dataset.e), pickPay: b => pickPay(b.dataset.id, b.dataset.w, b.dataset.e),
   unlinkPay: b => unlinkPay(b.dataset.id, b.dataset.w, b.dataset.e), partPay: b => partPay(b.dataset.id, b.dataset.w, b.dataset.e), settleGap: b => settleGap(b.dataset.id, b.dataset.w), unsettle: b => unsettle(b.dataset.id, b.dataset.w),
   placePay: b => placePicker(b.dataset.id), pickPlace: b => pickPlace(b.dataset.id, b.dataset.w, b.dataset.e), restOk: b => restOk(b.dataset.id),
   receiveForm: b => receiveForm(b.dataset.id),

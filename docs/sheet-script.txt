@@ -184,7 +184,7 @@ const FIX_KINDS_ = ['date', 'amount', 'project', 'payee', 'receipt', 'twice', 'c
 const FIX_TEXT_ = { date: 'wrong date', amount: 'wrong amount', project: 'wrong project or place', payee: 'wrong person paid or reason', receipt: 'receipt missing', twice: 'entered twice', check: 'please check' };
 const MAX_BIG_RECORD = 40000; // a stock count, an invoice or a delivery note may list many items (review, 2 Nov 2026)
 const LOCK_WAIT_MS = 25000;
-const VERSION = 33; // shown when the web app link is opened in a browser
+const VERSION = 34; // shown when the web app link is opened in a browser
 const FMT = {
   USD: '"$"#,##0.00;[Red]-"$"#,##0.00',
   SSP: '"SSP "#,##0.00;[Red]-"SSP "#,##0.00',
@@ -278,12 +278,15 @@ function sync_(req) {
   users_().forEach(u => { roles[u.id] = { role: u.role, off: u.off || 0 }; });
   const result = merge_(rows, req.push, Number(req.since) || 0, user, uploads_(), codeOnly, roles), hidden = hiddenFor_(result.rows, viewer);
   let warning = '';
-  if (result.changed) {
-    sh.getRange(2, 1, result.rows.length, 5).setValues(result.rows);
+  if (result.changed) writeRows_(sh, rows.length, result);
+  // drawing the readable tabs and filing in Drive took a minute, and the phone waited for it (owner, 29 Dec 2026: "it should be done
+  // immediately"). An app that knows it (later) is answered first and asks for that part afterwards (tidy_)
+  const later = req.later === 1 && PropertiesService.getScriptProperties().getProperty('FILES_LAYOUT') === LAYOUT && (!result.changed || tidyNote_(result));
+  if (result.changed && !later) {
     // the records are saved; a problem drawing the readable tabs must never stop syncing
     try { rebuild_(ss, result.rows.map(toRec_)); } catch (err) { warning = 'The readable tabs could not be refreshed: ' + err.message; Logger.log(warning); }
   }
-  try { // filing in Drive never stops a sync
+  if (!later) try { // filing in Drive never stops a sync
     if (PropertiesService.getScriptProperties().getProperty('FILES_LAYOUT') !== LAYOUT) organizeAll_(result.rows);
     else organize_(result.rows, result.touched, result.trash);
   } catch (err) { console.error('Filing in Drive: ' + err.message); }
@@ -302,7 +305,42 @@ function sync_(req) {
     ok: true, version: VERSION, seq: result.seq, sheet: user && user.role !== 'admin' ? '' : ss.getUrl(), kinds: KINDS, // the sheet shows every balance
     pull: pull, refused: result.refused, older: (result.older || []).filter(id => pull.some(r => r.id === id)), stamps: result.stamps || [], me: user ? public_(user) : null, forget: forget, rate: newestRate_(result.rows, null, roles),
     logins: !!user || users_().length > 0, warning: warning, push: user ? pushPublic_() : null,
+    tidy: req.later === 1 && !!PropertiesService.getScriptProperties().getProperty('TIDY'),
   };
+}
+// Only the records that changed are written: the whole list again took seconds. New ones go at the end; their block starts at the last
+// old row, so it begins inside the sheet, which then grows by itself.
+const FEW_ROWS = 25;
+function writeRows_(sh, had, result) {
+  const ids = new Set(result.touched), at = [];
+  result.rows.forEach((r, i) => { if (i < had && ids.has(String(r[0]))) at.push(i); });
+  if (!had || at.length > FEW_ROWS) { sh.getRange(2, 1, result.rows.length, 5).setValues(result.rows); return; }
+  at.forEach(i => sh.getRange(i + 2, 1, 1, 5).setValues([result.rows[i]]));
+  if (result.rows.length > had) sh.getRange(had + 1, 1, result.rows.length - had + 1, 5).setValues(result.rows.slice(had - 1));
+}
+// What still has to be drawn and filed, kept until it is done: { ids, trash }. False when the note is too long to keep (then it is done at once)
+const TIDY_NOTE_MAX = 8000, TIDY_MAX_S = 330;
+function tidyNote_(result) {
+  const props = PropertiesService.getScriptProperties(), was = JSON.parse(props.getProperty('TIDY') || '{"ids":[],"trash":[]}');
+  const note = JSON.stringify({ ids: Array.from(new Set(was.ids.concat(result.touched))), trash: Array.from(new Set(was.trash.concat(result.trash))), n: (was.n || 0) + 1 });
+  if (note.length > TIDY_NOTE_MAX) return false;
+  props.setProperty('TIDY', note);
+  return true;
+}
+// Asked for by an app once it has nothing more to send. It holds nobody up: the lock is given back before the work, and one at a time does it.
+// The note goes only when nothing was added to it meanwhile, so a change is never left undrawn; cut short, it is all done again next time.
+function tidy_() {
+  const props = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache(), lock = LockService.getScriptLock(), note = props.getProperty('TIDY');
+  if (!note || cache.get('TIDYING')) return { ok: true, tidy: !!note };
+  cache.put('TIDYING', '1', TIDY_MAX_S);
+  const ss = SpreadsheetApp.getActive(), rows = readAll_(syncTab_(ss)), job = JSON.parse(note);
+  lock.releaseLock();
+  try {
+    rebuild_(ss, rows.map(toRec_));
+    organize_(rows, job.ids, job.trash);
+    if (lock.tryLock(LOCK_WAIT_MS)) { if (props.getProperty('TIDY') === note) props.deleteProperty('TIDY'); lock.releaseLock(); }
+  } finally { cache.remove('TIDYING'); }
+  return { ok: true, tidy: !!props.getProperty('TIDY') };
 }
 
 // Who is asking: a signed-in person (token), or a phone with the company code (no login, full access as before).
@@ -945,6 +983,7 @@ function account_(req) {
     if (!may) return { ok: false, error: 'Only an admin can do this.' };
     return req.op === 'alerts' ? alerts_(req) : nextInvoiceNo_(who.user);
   }
+  if (req.op === 'tidy') { const who = who_(req); return who.error ? { ok: false, error: who.error, code: who.code } : tidy_(); }
   if (req.op === 'login') return login_(req);
   if (req.op === 'linkWait') return linkWait_(req);
   if (req.op === 'setup') return setupLogins_(req);
@@ -1517,7 +1556,10 @@ function toRec_(r) { return { id: String(r[0]), k: String(r[1]), u: Number(r[2])
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 /* ---------- readable tabs ---------- */
+let tabMarks_ = {}; // read once, put away while the tabs are drawn: cut short, all of them are drawn again next time
 function rebuild_(ss, all) {
+  const props = PropertiesService.getScriptProperties();
+  tabMarks_ = JSON.parse(props.getProperty('TAB_MARKS') || '{}'); props.deleteProperty('TAB_MARKS');
   const recs = all.filter(r => SHAPES[r.k] && SHAPES[r.k](r.d)); // a damaged record is left out instead of breaking every tab
   const of = k => recs.filter(r => r.k === k).map(r => r.d);
   const projects = Object.create(null);
@@ -1548,6 +1590,7 @@ function rebuild_(ss, all) {
   VIEW_TABS.forEach((name, i) => {
     if (ss.getSheets()[i + 1].getName() !== name) { ss.setActiveSheet(ss.getSheetByName(name)); ss.moveActiveSheet(i + 2); }
   });
+  props.setProperty('TAB_MARKS', JSON.stringify(tabMarks_));
 }
 const byAt_ = (a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : String(a.createdAt || '') < String(b.createdAt || '') ? -1 : String(a.createdAt || '') > String(b.createdAt || '') ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 // entries from older app versions may say Card, Cheque or Mobile money
@@ -1610,7 +1653,11 @@ function table_(sh, r, head, rows, fmts, total) {
   }
   return r + data.length;
 }
+// a tab whose rows are as they were is left alone (drawing one takes seconds): what it was drawn from is kept as a short mark
+const mark_ = v => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v), Utilities.Charset.UTF_8)).slice(0, 16);
 function dataTab_(ss, company, name, color, head, rows, fmts, widths, totalCols) {
+  const mark = mark_([VERSION, company, head, rows]), old = ss.getSheetByName(name);
+  if (old && tabMarks_[name] === mark && old.getLastRow() >= 3 + rows.length) return;
   const sh = freshTab_(ss, name, color);
   title_(sh, company + ' — ' + name, 'Updated ' + now_() + ' · use the filter buttons in the header row to search');
   const last = 3 + rows.length;
@@ -1623,6 +1670,7 @@ function dataTab_(ss, company, name, color, head, rows, fmts, widths, totalCols)
   sh.setFrozenRows(3);
   widths.forEach((w, j) => sh.setColumnWidth(j + 1, w));
   if (rows.length) sh.getRange(3, 1, rows.length + 1, head.length).createFilter();
+  tabMarks_[name] = mark;
 }
 
 function summary_(ss, c) {
