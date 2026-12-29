@@ -1408,7 +1408,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = 'a251c1845a'; // filled in by tools/build.js
+const APP_VERSION = '1b00fd97b7'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -3064,7 +3064,11 @@ const TAKEN_PHOTO = [1280, 0.8]; // the payment photo as taken: a person and mon
 const FILE_ICON = { voucher: '🧾', receipt: '🧾', slip: '🧾', photo: '📷', attachment: '📎', profile: '🙂', idphoto: '🪪', letterhead: '📄', stamp: '🔵', statement: '📑', document: '📄', invoice: '🧾', quote: '📝', delivery: '🚚' };
 const FILE_NAME = { voucher: 'Payment voucher', receipt: 'Receipt', slip: 'Salary slip', photo: 'Photo', attachment: 'Attachment', profile: 'Profile photo', idphoto: 'ID photo', letterhead: 'Letterhead', stamp: 'Company stamp', statement: 'Statement', document: 'Document', invoice: 'Invoice', quote: 'Quotation' , delivery: 'Delivery note'};
 let outbox = [];          // files waiting to upload (their details; the bytes stay in IndexedDB)
-let uploading = false, uploadErr = '';
+let uploading = false, uploadErr = '', uploadSince = 0;
+// Several files waiting: they go up first and the sheet is told of them together, since it redraws all its tabs (a minute) each time
+// it is told of a change (29 Dec 2026: 66 pictures would have taken more than an hour). Never held longer than this.
+const FILES_FIRST_MS = 5 * 60 * 1000;
+const filesFirst = () => uploading && outbox.length > 1 && Date.now() - uploadSince < FILES_FIRST_MS;
 let shown = null;         // the file on screen, kept in memory so "Send" opens the share sheet straight from the tap
 
 /* IndexedDB: one store per app copy (the test copy has its own KEY) */
@@ -3147,6 +3151,7 @@ async function uploadFailure(e) {
   if (e.code === 'LOGIN') return '';
   if (!e.offline) return `a file could not be uploaded: ${e.message}`;
   if (e.timedOut || !await answers(S.link.u)) return SLOW_MSG;
+  if (S.files.length) return 'the Google Sheet is busy — they try again by themselves.'; // it has kept files before, so it may use Drive
   return can('settings') ? DRIVE_MSG : 'the Google Sheet cannot save files yet — tell the owner (it needs permission to use Google Drive).';
 }
 /* ---------- cancelled papers: the money on an entry changed after its voucher, receipt or slip was signed ---------- */
@@ -3322,11 +3327,16 @@ const uploadFails = new Map();
 async function uploadFiles() {
   if (uploading || !S || !S.link || mustSignIn() || (S.link.v || 2) < 4) return;
   uploading = true;
+  if (!uploadSince) uploadSince = Date.now();
+  let more = false; // files added while these went up go up straight after
   try {
     if (can('settings') && S.link.v >= 9) await queueStamps(); // the sheet bins the unstamped original from script v9
     if (!outbox.length) return;
     paintSync();
+    const these = new Set(outbox.map(o => o.id));
+    let stopped = false;
     for (const meta of [...outbox].sort((a, b) => (uploadFails.has(a.id) ? 1 : 0) - (uploadFails.has(b.id) ? 1 : 0))) {
+      if (syncBusy) { stopped = true; break; } // the sheet does one thing at a time: the sync calls this again when it is done
       let rec = await fileGet(meta.id);
       if (rec && rec.pending && forDeleted(rec.for)) await fileDel(meta.id); // its entry was deleted before it went up
       if (!rec || !rec.pending || forDeleted(rec.for)) { outbox = outbox.filter(x => x.id !== meta.id); continue; }
@@ -3337,7 +3347,7 @@ async function uploadFiles() {
       let res;
       // key: sent again after a lost answer, the sheet answers with the copy it already made (no second copy)
       try { res = await callServer(S.link, { op: 'upload', name: rec.name, mime: rec.mime, data: toB64(rec.data), key: rec.id }); }
-      catch (e) { const why = await uploadFailure(e); if (e.offline || e.code === 'LOGIN') { uploadErr = why; break; } uploadFails.set(meta.id, why); continue; }
+      catch (e) { const why = await uploadFailure(e); if (e.offline || e.code === 'LOGIN') { uploadErr = why; stopped = true; break; } uploadFails.set(meta.id, why); continue; }
       // a reply without the file's Drive number is not an upload (a record without one could never be filed): try again later
       if (!/^[\w-]{10,100}$/.test(String(res.fileId || ''))) { uploadFails.set(meta.id, 'the Google Sheet did not give it its Drive number — it is tried again by itself.'); continue; }
       const { data, pending, ...d } = rec, fresh = { ...d, fileId: res.fileId };
@@ -3347,9 +3357,14 @@ async function uploadFiles() {
       uploadFails.delete(meta.id);
       uploadErr = '';
     }
+    more = !stopped && outbox.some(o => !these.has(o.id));
     [...uploadFails.keys()].forEach(id => { if (!outbox.some(o => o.id === id)) uploadFails.delete(id); });
     if (uploadFails.size && !uploadErr) uploadErr = `${uploadFails.size} file${uploadFails.size === 1 ? '' : 's'} could not go up yet (see each one below) — the others are not held up.`;
-  } catch (e) { uploadErr = e.message; } finally { uploading = false; paintSync(); }
+  } catch (e) { uploadErr = e.message; } finally {
+    uploading = false; paintSync();
+    if (more) uploadFiles();
+    else { uploadSince = 0; if (syncAgain && !syncBusy) { syncAgain = false; scheduleSync(0); } }
+  }
 }
 
 // The file's bytes: the copy on this phone, or fetched from the company Drive (and kept for next time).
@@ -4766,7 +4781,7 @@ function dropMoney() {
 function scheduleSync(ms = SYNC_DELAY_MS) { if (S && S.link) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); } }
 async function syncNow() {
   if (!S || !S.link) return;
-  if (syncBusy) { syncAgain = true; return; }
+  if (syncBusy || filesFirst()) { syncAgain = true; return; }
   syncBusy = true; sync = { ...sync, state: 'syncing' }; paintSync();
   const push = nextBatch();
   try {
