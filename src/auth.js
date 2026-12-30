@@ -435,7 +435,9 @@ async function decide(id, ok) {
   if (ok && c.action === 'delete') patch[key] = S[key].map(x => (x.id === c.target ? { ...x, deleted: stampSec(), deletedBy: `${c.by} (approved by ${me})` } : x));
   if (ok && !c.action) patch[key] = S[key].map(x => (x.id === c.target ? { ...next, editedAt: stampSec(), editedBy: `${c.by} (approved by ${me})` } : x));
   update(patch);
-  render(); approvalsSheet(); toast(!ok ? 'Rejected — the entry stays as it was' : c.action === 'delete' ? 'Approved ✓ The entry is deleted' : c.action === 'advance' ? 'Approved ✓ The advance can be given now' : 'Approved ✓ The entry is changed');
+  // the card that was answered, if it is still on the screen; closed meanwhile, the list is not opened again
+  const row = $('#sheet').open && $(`#sheet [data-act=decide][data-id="${id}"]`), gone = row && row.closest('.ask-card');
+  render(); leaves(gone, '#sheet .ask-card, #sheet .price-card', () => { if (!gone || ($('#sheet').open && gone.isConnected)) approvalsSheet(); }); toast(!ok ? 'Rejected — the entry stays as it was' : c.action === 'delete' ? 'Approved ✓ The entry is deleted' : c.action === 'advance' ? 'Approved ✓ The advance can be given now' : 'Approved ✓ The entry is changed');
 }
 // An office manager's delete waits for an admin, like her edits.
 async function askDelete(k, id) {

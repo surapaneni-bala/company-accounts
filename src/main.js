@@ -445,7 +445,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const go = () => {
       const busy = [$('#lock'), $('#pw'), $('.askbox'), $('#sheet')].find(d => d && d.open);
       if (busy) return busy.addEventListener('close', () => setTimeout(go), { once: true });
-      reloading = true; markUpdate(); location.reload();
+      reloading = true; markUpdate(); unwindBack().then(() => location.reload());
     };
     if ($('#sheet').open) toast('A new version is ready. It opens when you close this window');
     go();

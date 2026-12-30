@@ -51,7 +51,7 @@ async function updateApp() {
     const reg = await navigator.serviceWorker.getRegistration(); // the one for this page only
     if (reg) await reg.unregister();
   } catch (e) { console.warn('Could not clear the old app files:', e.message); }
-  markUpdate();
+  markUpdate(); await unwindBack();
   location.replace(`${location.pathname}?v=${v}`); // a new address, so no stored copy can be used
 }
 const updateBanner = () => (newerVersion ? `<div class="banner new"><span>🆕 A new version of the app is ready.</span><button class="btn small" data-act="updateApp">Update now</button></div>` : '');

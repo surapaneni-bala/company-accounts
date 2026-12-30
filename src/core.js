@@ -207,9 +207,10 @@ function toast(msg, act) {
 // on top closes: an entry opened from a project or an employee goes back there after it is edited or closed.
 let here = null, back = null;
 function openSheet(html) {
-  const d = $('#sheet'); $('#sheetIn').innerHTML = html;
-  if (!d.open) { back = null; d.showModal(); lockOnTop(); }
-  here = null; sheetTyped = false;
+  const d = $('#sheet'), from = d.open && here ? { fn: here, key: sheetKey(), y: d.scrollTop } : null, first = !d.open; $('#sheetIn').innerHTML = html;
+  if (first) { back = null; d.showModal(); lockOnTop(); }
+  noteSheet(from, first);
+  here = null; sheetTyped = false; noteSteps();
   d.scrollTop = 0;
   ($('[autofocus]', d) || d).focus(); // the sheet itself (a ring round × looked like a mistake on iPhones); keyboard users go on from there
 }
@@ -295,13 +296,14 @@ function render() {
   $('#whoChip').hidden = !signedIn();
   $('#whoChip').textContent = signedIn() ? initials(session.user.name) : ''; $('#whoChip').setAttribute('aria-label', signedIn() ? `My account: ${session.user.name}` : '');
   // the company's logo where its name would be; inside a section, the section's name
-  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' })[tab] || 'Accounts';
+  const pageName = PAGE_NAME[tab];
   $('#coName').innerHTML = isDesk() ? pageName : tab === 'menu' || !can('staff') ? `<img class="co-logo" src="logo-wide.png" alt="${esc(S.company)}">` : pageName; // a desktop has the logo in its side bar
   main.dataset.tab = tab;
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
   const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
+  if (tab !== render.tab) noteTrail(render.tab, tab);
   if (render.tab === 'tasks') keepTasks();
   main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
   if (tab === 'tasks') tasksDrawn();
@@ -310,7 +312,7 @@ function render() {
   if (tab === 'staff' || tab === 'stock') loadThumbs();
   if (tab === 'sheet') paintBrandThumbs();
   render.tab = tab;
-  renderLock(); paintSync(); paintBell(); paintSide();
+  renderLock(); paintSync(); paintBell(); paintSide(); noteSteps();
 }
 
 let setupMode = ''; // '' = decide when drawn: an invite link in the address opens 'join'

@@ -15,7 +15,7 @@
 }
 @media (prefers-contrast: more) { :root { --muted: #3F4460; --faint: #5E637E; --line: #B9BED0; --edge: #7A8099; } }
 * { box-sizing: border-box; }
-html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no double-tap zoom on phones; text never enlarged by the browser on its own */
+html, dialog.sheet, .side nav, .tk-pane { touch-action: pan-y pinch-zoom; } html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no double-tap zoom on phones; text never enlarged by the browser on its own */
 /* Fit every phone (owner, 23 Oct 2026: "some pages are already zoomed"): nothing may make the page wider than the screen
    (a phone then zooms the whole page out), long words break, and a text box is never under 16px (an iPhone zooms into it).
    break-word, not anywhere: a word breaks only when it cannot fit at all, so buttons and labels keep whole words

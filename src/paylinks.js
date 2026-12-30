@@ -86,10 +86,13 @@ let pickFor = '';
 const slotKey = (r, w) => { const s = r && slotOf(r, w), c = s && !s.goods ? r.costs[+w] : null; return !s ? 'gone' : JSON.stringify(c ? [c.t, c.what, c.amt, c.cur] : ['g', s.amt, s.cur, r.load ? s.name : '']); };
 // the page again, where it was left: linking goes on with the next cost
 let pickTop = 0;
-function pageOf(id) {
+// w = the place that was just linked or settled: it shows for a moment, with its tick
+function pageOf(id, w) {
   const d = $('#sheet'), top = !d.open ? 0 : $('#payList', d) ? pickTop : $(`[data-w][data-id="${id}"]`, d) ? d.scrollTop : 0;
   if (receiptOf(id)) receiptDetail(id); else loadDetail(id);
   d.scrollTop = top;
+  const b = w !== undefined && $(`#sheet [data-act=linkPay][data-w="${w}"]`);
+  if (b) b.closest('.cost-row').classList.add('linked');
 }
 function payPicker(id, which) {
   const r = holderOf(id), s = r && slotOf(r, which);
@@ -205,7 +208,7 @@ async function pickPay(id, which, eid) {
   edits.set(id, putSlot(cur(r), which, { ids: [...s.ids, eid], cut: plan.here < e.amount ? { ...s.cut, [eid]: plan.here } : s.cut }));
   keepLinks(edits, [eid], ['Linked', id, `${s.name} of ${holderName(r)} ↔ ${plan.here < e.amount ? `${money(plan.here, e.cur)} of ` : ''}payment ${payLine(e)}`], myName() || S.lastBy || '');
   const rest = freeOf(e, linkedTo().get(eid) || []);
-  toast(rest > 0 ? `Linked ✓ ${money(rest, e.cur)} of it is free` : 'Linked ✓'); pageOf(id);
+  toast(rest > 0 ? `Linked ✓ ${money(rest, e.cur)} of it is free` : 'Linked ✓'); pageOf(id, which);
 }
 // how much of a linked payment counts here: the rest goes to the other places without an amount of their own, or stays free
 async function partPay(id, w, eid) {
@@ -218,7 +221,7 @@ async function partPay(id, w, eid) {
   const s = slotOf(r, w), { [eid]: _was, ...cut } = s.cut;
   keepLinks(new Map([[id, putSlot(r, w, { cut: n < e.amount ? { ...cut, [eid]: n } : cut })]]), [eid], ['Linked', id, `${money(n, e.cur)} of payment ${payLine(e)} counts for ${s.name} of ${holderName(r)}`], myName() || S.lastBy || '');
   const rest = freeOf(e, linkedTo().get(eid) || []);
-  toast(rest > 0 ? `${money(rest, e.cur)} of it is free now` : 'Saved ✓'); pageOf(id);
+  toast(rest > 0 ? `${money(rest, e.cur)} of it is free now` : 'Saved ✓'); pageOf(id, w);
 }
 function unlinkPay(id, w, eid) {
   const r = holderOf(id), s = r && slotOf(r, w);
@@ -243,7 +246,7 @@ async function settleGap(id, w) {
   if (now.key !== was.key) return holderOf(id) ? settleGap(id, w) : closeSheet(); // changed meanwhile: asked again, with the difference as it is now
   if (why !== 'free') {
     keepLinks(new Map([[id, putSlot(now.r, w, { gap: { d: now.t.diff, why, ...(note ? { note } : {}), by, at: today() } })]]), [], ['Settled', id, `${s.name} of ${holderName(now.r)}: ${d} ${over ? 'more' : 'less'} paid. ${note || GAP_WHY[why]}`], by);
-    toast('Settled ✓'); return pageOf(id);
+    toast('Settled ✓'); return pageOf(id, w);
   }
   // the newest payment gives its extra back first
   let extra = now.t.diff; const cut = { ...s.cut }, freed = [];

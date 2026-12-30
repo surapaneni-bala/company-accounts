@@ -158,3 +158,9 @@ label.slip-pick[class] + .subh { margin-top: 26px; }
 /* the likely payment of a cost: one press */
 .cost-pays .pay-hint { border: 0; font: inherit; display: inline-flex; align-items: center; gap: 11px; max-width: 100%; margin: 8px 0 2px; padding: 9px 15px 9px 12px; border-radius: 13px; background: var(--in-soft); color: var(--in); text-align: left; transition: transform .16s var(--ease); } .pay-hint:active { transform: scale(.98); } .pay-hint span { min-width: 0; } .pay-hint b { display: block; font-weight: 600; font-size: 15px; } .pay-hint small { display: block; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
 @media (hover: hover) { .pay-hint:hover { box-shadow: inset 0 0 0 1.5px var(--in); } }
+/* the place just linked: a green wash that fades, and its tick */
+.cost-row.linked { position: relative; isolation: isolate; } .cost-row.linked::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--in-soft); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cost-row.linked::before { animation: wash .9s ease-out; } @keyframes wash { from { opacity: 1; } }
+  .cost-row.linked .state.ok .ic { animation: ticked .42s var(--spring); } @keyframes ticked { from { opacity: 0; transform: scale(.3); } 60% { opacity: 1; transform: scale(1.35); } }
+}

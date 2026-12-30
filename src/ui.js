@@ -3,6 +3,7 @@
 // did; what is about to be shown is read once and each known emoji becomes its icon (text boxes, lists to choose from, messages
 // people typed and the PDFs keep theirs).
 const ICON = {
+  back: '<path d="M14.8 5 7.8 12l7 7"/>',
   text: '<path d="M3 18.5 8 6l5 12.5M4.7 14.5h6.6M14.5 18.5l3-7.5 3 7.5M15.6 16h3.8"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.6"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/>',
   bank: '<path d="M3.5 9.5 12 4l8.5 5.5zM5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/>',
@@ -128,9 +129,26 @@ async function leaveSheet() {
 }
 {
   const d = $('#sheet'); let from = null;
-  d.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && innerWidth <= 640 && e.target.closest('.sh-head') && !e.target.closest('button, a, input')) from = { y: e.clientY, t: e.timeStamp }; });
+  d.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.clientX > EDGE && innerWidth <= 640 && e.target.closest('.sh-head') && !e.target.closest('button, a, input')) from = { y: e.clientY, t: e.timeStamp }; });
   d.addEventListener('pointermove', e => { if (!from) return; const y = Math.max(0, e.clientY - from.y); d.classList.add('pull'); d.style.transform = `translateY(${y}px)`; });
   const up = e => { if (!from) return; const y = e.clientY - from.y, fast = y / Math.max(1, e.timeStamp - from.t) > .6; from = null; d.classList.remove('pull'); d.style.transform = ''; if (e.type === 'pointerup' && (y > 130 || (fast && y > 30))) leaveSheet(); };
   d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
-  d.addEventListener('cancel', e => { if (e.target === d && sheetTyped) { e.preventDefault(); leaveSheet(); } }); // Esc
+  d.addEventListener('cancel', e => { if (e.target === d && (sheetTyped || sheetSteps() > 1)) { e.preventDefault(); goBack(); } }); // Esc, and Android's back: one step
+}
+
+/* ---------- something dealt with leaves its list (owner, 30 Dec 2026) ---------- */
+// It slides out, the list is drawn again (then), and what stood under it moves up. Only transform and opacity, only what is on the
+// screen; at once for those who asked their phone for less motion. `then` always runs. sel = the cards or rows of that list
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, LEAVE_MS = 180, MOVE_UP_MS = 240;
+function leaves(el, sel, then) {
+  if (!el || calm()) return then();
+  const places = () => $$(sel).filter(x => x !== el).map(x => { const r = x.getBoundingClientRect(), last = $$('[data-id]', x).pop(); return { x, id: last && last.dataset.id, top: r.top, seen: r.height > 0 && r.top < innerHeight && r.bottom > 0 }; });
+  el.inert = true; el.classList.add('leaves');
+  setTimeout(() => {
+    const d = el.closest('dialog'), at = d && d.scrollTop, was = new Map(places().map(p => [p.id, p.top]));
+    then();
+    if (d) d.scrollTop = at; // the list stays where it was
+    places().filter(p => p.seen && was.has(p.id) && Math.abs(was.get(p.id) - p.top) > 1)
+      .forEach(p => p.x.animate([{ transform: `translateY(${was.get(p.id) - p.top}px)` }, { transform: 'none' }], { duration: MOVE_UP_MS, easing: 'cubic-bezier(.32,.72,0,1)' }));
+  }, LEAVE_MS);
 }

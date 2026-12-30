@@ -150,5 +150,12 @@ nav.tabs button:active svg { transform: scale(.9); } nav.tabs svg { transition: 
   @media (min-width: 641px) { dialog.sheet:not(.pwbox) { transform: translateY(14px); opacity: 0; } dialog.sheet:not(.pwbox)[open] { transform: none; opacity: 1; } @starting-style { dialog.sheet:not(.pwbox)[open] { transform: translateY(14px); opacity: 0; } } }
   dialog.sheet.pull { transition: none; }
   #main.enter > * { animation: enter .34s var(--ease) backwards; } @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+  @media (hover: hover) and (pointer: fine) { #main.enter > * { animation-duration: .16s; } } /* on a computer the pages follow each other quickly */
+  .leaves { animation: leaves .18s ease-in forwards; } @keyframes leaves { to { opacity: 0; transform: translateX(-32px); } }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .spin { animation-duration: 1.6s !important; } }
+
+/* sliding back from the left edge: the page (or what is open on it) follows the finger, and the name of the one before comes along */
+.slides { transition: none !important; will-change: transform; } dialog.sheet.slides::backdrop { transition: opacity .2s; }
+.back-hint { position: fixed; z-index: 5; left: 0; top: 50%; display: grid; justify-items: center; gap: 7px; font-size: var(--t-foot); font-weight: 600; white-space: nowrap; color: var(--ink-2); visibility: hidden; opacity: 0; pointer-events: none; } .back-hint.on { visibility: visible; }
+.back-hint .ic { display: block; width: 44px; height: 44px; margin: 0; padding: 11px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow); color: var(--brand); transition: background .15s, color .15s; } .back-hint.go .ic { background: var(--brand); color: #fff; } .back-hint.go { color: var(--brand); }

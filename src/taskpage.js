@@ -89,7 +89,7 @@ async function tickTask(b) {
   const open = taskOpen(n), row = b.closest('.tk-row');
   if (!open || !row) return needStep(n.id, open ? 'received' : 'tobuy');
   row.classList.add('done'); b.classList.add('on'); // seen ticked, then it goes to the done ones
-  setTimeout(() => needStep(n.id, 'received'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+  setTimeout(() => leaves(row, '.tk-row', () => needStep(n.id, 'received')), calm() ? 0 : 200);
 }
 function needStep(id, to) {
   const n = needOf(id), by = myName() || S.lastBy || '';
