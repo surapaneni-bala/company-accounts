@@ -31,7 +31,7 @@
 }
 @media (prefers-contrast: more) { :root { --muted: #3F4460; --faint: #5E637E; --line: #B9BED0; --edge: #7A8099; } }
 * { box-sizing: border-box; }
-html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no double-tap zoom on phones; text never enlarged by the browser on its own */
+html, dialog.sheet, .side nav, .tk-pane { touch-action: pan-y pinch-zoom; } html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no double-tap zoom on phones; text never enlarged by the browser on its own */
 /* Fit every phone (owner, 23 Oct 2026: "some pages are already zoomed"): nothing may make the page wider than the screen
    (a phone then zooms the whole page out), long words break, and a text box is never under 16px (an iPhone zooms into it).
    break-word, not anywhere: a word breaks only when it cannot fit at all, so buttons and labels keep whole words
@@ -623,8 +623,15 @@ nav.tabs button:active svg { transform: scale(.9); } nav.tabs svg { transition: 
   @media (min-width: 641px) { dialog.sheet:not(.pwbox) { transform: translateY(14px); opacity: 0; } dialog.sheet:not(.pwbox)[open] { transform: none; opacity: 1; } @starting-style { dialog.sheet:not(.pwbox)[open] { transform: translateY(14px); opacity: 0; } } }
   dialog.sheet.pull { transition: none; }
   #main.enter > * { animation: enter .34s var(--ease) backwards; } @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+  @media (hover: hover) and (pointer: fine) { #main.enter > * { animation-duration: .16s; } } /* on a computer the pages follow each other quickly */
+  .leaves { animation: leaves .18s ease-in forwards; } @keyframes leaves { to { opacity: 0; transform: translateX(-32px); } }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .spin { animation-duration: 1.6s !important; } }
+
+/* sliding back from the left edge: the page (or what is open on it) follows the finger, and the name of the one before comes along */
+.slides { transition: none !important; will-change: transform; } dialog.sheet.slides::backdrop { transition: opacity .2s; }
+.back-hint { position: fixed; z-index: 5; left: 0; top: 50%; display: grid; justify-items: center; gap: 7px; font-size: var(--t-foot); font-weight: 600; white-space: nowrap; color: var(--ink-2); visibility: hidden; opacity: 0; pointer-events: none; } .back-hint.on { visibility: visible; }
+.back-hint .ic { display: block; width: 44px; height: 44px; margin: 0; padding: 11px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow); color: var(--brand); transition: background .15s, color .15s; } .back-hint.go .ic { background: var(--brand); color: #fff; } .back-hint.go { color: var(--brand); }
 
 /* ---------- the first page, Accounts, history, projects, one entry, the payment forms ---------- */
 /* orange words that can still be read: the logo's orange, a little darker (4.5:1 on white) */
@@ -1184,6 +1191,12 @@ label.slip-pick[class] + .subh { margin-top: 26px; }
 /* the likely payment of a cost: one press */
 .cost-pays .pay-hint { border: 0; font: inherit; display: inline-flex; align-items: center; gap: 11px; max-width: 100%; margin: 8px 0 2px; padding: 9px 15px 9px 12px; border-radius: 13px; background: var(--in-soft); color: var(--in); text-align: left; transition: transform .16s var(--ease); } .pay-hint:active { transform: scale(.98); } .pay-hint span { min-width: 0; } .pay-hint b { display: block; font-weight: 600; font-size: calc(15px * var(--fs, 1)); } .pay-hint small { display: block; color: var(--ink-2); font-size: calc(13px * var(--fs, 1)); overflow-wrap: anywhere; }
 @media (hover: hover) { .pay-hint:hover { box-shadow: inset 0 0 0 1.5px var(--in); } }
+/* the place just linked: a green wash that fades, and its tick */
+.cost-row.linked { position: relative; isolation: isolate; } .cost-row.linked::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--in-soft); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cost-row.linked::before { animation: wash .9s ease-out; } @keyframes wash { from { opacity: 1; } }
+  .cost-row.linked .state.ok .ic { animation: ticked .42s var(--spring); } @keyframes ticked { from { opacity: 0; transform: scale(.3); } 60% { opacity: 1; transform: scale(1.35); } }
+}
 
 /* ---------- documents: one tile a company, vehicles, personal (vault.js) ---------- */
 .doc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 158px), 1fr)); gap: 12px; margin: 4px 0 18px; }
@@ -1438,7 +1451,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = 'f888d4c0df'; // filled in by tools/build.js
+const APP_VERSION = '37f1920964'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -1646,9 +1659,10 @@ function toast(msg, act) {
 // on top closes: an entry opened from a project or an employee goes back there after it is edited or closed.
 let here = null, back = null;
 function openSheet(html) {
-  const d = $('#sheet'); $('#sheetIn').innerHTML = html;
-  if (!d.open) { back = null; d.showModal(); lockOnTop(); }
-  here = null; sheetTyped = false;
+  const d = $('#sheet'), from = d.open && here ? { fn: here, key: sheetKey(), y: d.scrollTop } : null, first = !d.open; $('#sheetIn').innerHTML = html;
+  if (first) { back = null; d.showModal(); lockOnTop(); }
+  noteSheet(from, first);
+  here = null; sheetTyped = false; noteSteps();
   d.scrollTop = 0;
   ($('[autofocus]', d) || d).focus(); // the sheet itself (a ring round × looked like a mistake on iPhones); keyboard users go on from there
 }
@@ -1734,13 +1748,14 @@ function render() {
   $('#whoChip').hidden = !signedIn();
   $('#whoChip').textContent = signedIn() ? initials(session.user.name) : ''; $('#whoChip').setAttribute('aria-label', signedIn() ? `My account: ${session.user.name}` : '');
   // the company's logo where its name would be; inside a section, the section's name
-  const pageName = ({ menu: 'Overview', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' })[tab] || 'Accounts';
+  const pageName = PAGE_NAME[tab];
   $('#coName').innerHTML = isDesk() ? pageName : tab === 'menu' || !can('staff') ? `<img class="co-logo" src="logo-wide.png" alt="${esc(S.company)}">` : pageName; // a desktop has the logo in its side bar
   main.dataset.tab = tab;
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
   const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
+  if (tab !== render.tab) noteTrail(render.tab, tab);
   if (render.tab === 'tasks') keepTasks();
   main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
   if (tab === 'tasks') tasksDrawn();
@@ -1749,7 +1764,7 @@ function render() {
   if (tab === 'staff' || tab === 'stock') loadThumbs();
   if (tab === 'sheet') paintBrandThumbs();
   render.tab = tab;
-  renderLock(); paintSync(); paintBell(); paintSide();
+  renderLock(); paintSync(); paintBell(); paintSide(); noteSteps();
 }
 
 let setupMode = ''; // '' = decide when drawn: an invite link in the address opens 'join'
@@ -2416,6 +2431,7 @@ async function doRestore(file) {
 // did; what is about to be shown is read once and each known emoji becomes its icon (text boxes, lists to choose from, messages
 // people typed and the PDFs keep theirs).
 const ICON = {
+  back: '<path d="M14.8 5 7.8 12l7 7"/>',
   text: '<path d="M3 18.5 8 6l5 12.5M4.7 14.5h6.6M14.5 18.5l3-7.5 3 7.5M15.6 16h3.8"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.6"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/>',
   bank: '<path d="M3.5 9.5 12 4l8.5 5.5zM5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17"/>',
@@ -2541,11 +2557,28 @@ async function leaveSheet() {
 }
 {
   const d = $('#sheet'); let from = null;
-  d.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && innerWidth <= 640 && e.target.closest('.sh-head') && !e.target.closest('button, a, input')) from = { y: e.clientY, t: e.timeStamp }; });
+  d.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && e.clientX > EDGE && innerWidth <= 640 && e.target.closest('.sh-head') && !e.target.closest('button, a, input')) from = { y: e.clientY, t: e.timeStamp }; });
   d.addEventListener('pointermove', e => { if (!from) return; const y = Math.max(0, e.clientY - from.y); d.classList.add('pull'); d.style.transform = `translateY(${y}px)`; });
   const up = e => { if (!from) return; const y = e.clientY - from.y, fast = y / Math.max(1, e.timeStamp - from.t) > .6; from = null; d.classList.remove('pull'); d.style.transform = ''; if (e.type === 'pointerup' && (y > 130 || (fast && y > 30))) leaveSheet(); };
   d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
-  d.addEventListener('cancel', e => { if (e.target === d && sheetTyped) { e.preventDefault(); leaveSheet(); } }); // Esc
+  d.addEventListener('cancel', e => { if (e.target === d && (sheetTyped || sheetSteps() > 1)) { e.preventDefault(); goBack(); } }); // Esc, and Android's back: one step
+}
+
+/* ---------- something dealt with leaves its list (owner, 30 Dec 2026) ---------- */
+// It slides out, the list is drawn again (then), and what stood under it moves up. Only transform and opacity, only what is on the
+// screen; at once for those who asked their phone for less motion. `then` always runs. sel = the cards or rows of that list
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, LEAVE_MS = 180, MOVE_UP_MS = 240;
+function leaves(el, sel, then) {
+  if (!el || calm()) return then();
+  const places = () => $$(sel).filter(x => x !== el).map(x => { const r = x.getBoundingClientRect(), last = $$('[data-id]', x).pop(); return { x, id: last && last.dataset.id, top: r.top, seen: r.height > 0 && r.top < innerHeight && r.bottom > 0 }; });
+  el.inert = true; el.classList.add('leaves');
+  setTimeout(() => {
+    const d = el.closest('dialog'), at = d && d.scrollTop, was = new Map(places().map(p => [p.id, p.top]));
+    then();
+    if (d) d.scrollTop = at; // the list stays where it was
+    places().filter(p => p.seen && was.has(p.id) && Math.abs(was.get(p.id) - p.top) > 1)
+      .forEach(p => p.x.animate([{ transform: `translateY(${was.get(p.id) - p.top}px)` }, { transform: 'none' }], { duration: MOVE_UP_MS, easing: 'cubic-bezier(.32,.72,0,1)' }));
+  }, LEAVE_MS);
 }
 
 /* ---------- pay maths, amounts in words, one-page PDF ---------- */
@@ -5597,7 +5630,9 @@ async function decide(id, ok) {
   if (ok && c.action === 'delete') patch[key] = S[key].map(x => (x.id === c.target ? { ...x, deleted: stampSec(), deletedBy: `${c.by} (approved by ${me})` } : x));
   if (ok && !c.action) patch[key] = S[key].map(x => (x.id === c.target ? { ...next, editedAt: stampSec(), editedBy: `${c.by} (approved by ${me})` } : x));
   update(patch);
-  render(); approvalsSheet(); toast(!ok ? 'Rejected — the entry stays as it was' : c.action === 'delete' ? 'Approved ✓ The entry is deleted' : c.action === 'advance' ? 'Approved ✓ The advance can be given now' : 'Approved ✓ The entry is changed');
+  // the card that was answered, if it is still on the screen; closed meanwhile, the list is not opened again
+  const row = $('#sheet').open && $(`#sheet [data-act=decide][data-id="${id}"]`), gone = row && row.closest('.ask-card');
+  render(); leaves(gone, '#sheet .ask-card, #sheet .price-card', () => { if (!gone || ($('#sheet').open && gone.isConnected)) approvalsSheet(); }); toast(!ok ? 'Rejected — the entry stays as it was' : c.action === 'delete' ? 'Approved ✓ The entry is deleted' : c.action === 'advance' ? 'Approved ✓ The advance can be given now' : 'Approved ✓ The entry is changed');
 }
 // An office manager's delete waits for an admin, like her edits.
 async function askDelete(k, id) {
@@ -8314,7 +8349,7 @@ async function tickTask(b) {
   const open = taskOpen(n), row = b.closest('.tk-row');
   if (!open || !row) return needStep(n.id, open ? 'received' : 'tobuy');
   row.classList.add('done'); b.classList.add('on'); // seen ticked, then it goes to the done ones
-  setTimeout(() => needStep(n.id, 'received'), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380);
+  setTimeout(() => leaves(row, '.tk-row', () => needStep(n.id, 'received')), calm() ? 0 : 200);
 }
 function needStep(id, to) {
   const n = needOf(id), by = myName() || S.lastBy || '';
@@ -9406,10 +9441,13 @@ let pickFor = '';
 const slotKey = (r, w) => { const s = r && slotOf(r, w), c = s && !s.goods ? r.costs[+w] : null; return !s ? 'gone' : JSON.stringify(c ? [c.t, c.what, c.amt, c.cur] : ['g', s.amt, s.cur, r.load ? s.name : '']); };
 // the page again, where it was left: linking goes on with the next cost
 let pickTop = 0;
-function pageOf(id) {
+// w = the place that was just linked or settled: it shows for a moment, with its tick
+function pageOf(id, w) {
   const d = $('#sheet'), top = !d.open ? 0 : $('#payList', d) ? pickTop : $(`[data-w][data-id="${id}"]`, d) ? d.scrollTop : 0;
   if (receiptOf(id)) receiptDetail(id); else loadDetail(id);
   d.scrollTop = top;
+  const b = w !== undefined && $(`#sheet [data-act=linkPay][data-w="${w}"]`);
+  if (b) b.closest('.cost-row').classList.add('linked');
 }
 function payPicker(id, which) {
   const r = holderOf(id), s = r && slotOf(r, which);
@@ -9525,7 +9563,7 @@ async function pickPay(id, which, eid) {
   edits.set(id, putSlot(cur(r), which, { ids: [...s.ids, eid], cut: plan.here < e.amount ? { ...s.cut, [eid]: plan.here } : s.cut }));
   keepLinks(edits, [eid], ['Linked', id, `${s.name} of ${holderName(r)} ↔ ${plan.here < e.amount ? `${money(plan.here, e.cur)} of ` : ''}payment ${payLine(e)}`], myName() || S.lastBy || '');
   const rest = freeOf(e, linkedTo().get(eid) || []);
-  toast(rest > 0 ? `Linked ✓ ${money(rest, e.cur)} of it is free` : 'Linked ✓'); pageOf(id);
+  toast(rest > 0 ? `Linked ✓ ${money(rest, e.cur)} of it is free` : 'Linked ✓'); pageOf(id, which);
 }
 // how much of a linked payment counts here: the rest goes to the other places without an amount of their own, or stays free
 async function partPay(id, w, eid) {
@@ -9538,7 +9576,7 @@ async function partPay(id, w, eid) {
   const s = slotOf(r, w), { [eid]: _was, ...cut } = s.cut;
   keepLinks(new Map([[id, putSlot(r, w, { cut: n < e.amount ? { ...cut, [eid]: n } : cut })]]), [eid], ['Linked', id, `${money(n, e.cur)} of payment ${payLine(e)} counts for ${s.name} of ${holderName(r)}`], myName() || S.lastBy || '');
   const rest = freeOf(e, linkedTo().get(eid) || []);
-  toast(rest > 0 ? `${money(rest, e.cur)} of it is free now` : 'Saved ✓'); pageOf(id);
+  toast(rest > 0 ? `${money(rest, e.cur)} of it is free now` : 'Saved ✓'); pageOf(id, w);
 }
 function unlinkPay(id, w, eid) {
   const r = holderOf(id), s = r && slotOf(r, w);
@@ -9563,7 +9601,7 @@ async function settleGap(id, w) {
   if (now.key !== was.key) return holderOf(id) ? settleGap(id, w) : closeSheet(); // changed meanwhile: asked again, with the difference as it is now
   if (why !== 'free') {
     keepLinks(new Map([[id, putSlot(now.r, w, { gap: { d: now.t.diff, why, ...(note ? { note } : {}), by, at: today() } })]]), [], ['Settled', id, `${s.name} of ${holderName(now.r)}: ${d} ${over ? 'more' : 'less'} paid. ${note || GAP_WHY[why]}`], by);
-    toast('Settled ✓'); return pageOf(id);
+    toast('Settled ✓'); return pageOf(id, w);
   }
   // the newest payment gives its extra back first
   let extra = now.t.diff; const cut = { ...s.cut }, freed = [];
@@ -10796,7 +10834,7 @@ async function updateApp() {
     const reg = await navigator.serviceWorker.getRegistration(); // the one for this page only
     if (reg) await reg.unregister();
   } catch (e) { console.warn('Could not clear the old app files:', e.message); }
-  markUpdate();
+  markUpdate(); await unwindBack();
   location.replace(`${location.pathname}?v=${v}`); // a new address, so no stored copy can be used
 }
 const updateBanner = () => (newerVersion ? `<div class="banner new"><span>🆕 A new version of the app is ready.</span><button class="btn small" data-act="updateApp">Update now</button></div>` : '');
@@ -11567,6 +11605,133 @@ function chime() {
     a.resume();
     [[784, 0], [1175, .13]].forEach(([hz, at]) => { const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + at; o.frequency.value = hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .5); o.connect(g).connect(a.destination); o.start(t); o.stop(t + .55); });
   } catch (e) { /* a phone that will not play it: the banner is enough */ }
+}
+
+
+/* ---------- back, on every device: a slide from the left edge (owner, 30 Dec 2026) ---------- */
+// One step back: from what is open to what it was opened from, then the page behind it, then the page before that one, at last the
+// overview (× closes what is open, whatever it came from).
+// iPhone, iPad and the Mac app: the app follows the finger (or two fingers on the trackpad) itself. Android and the browsers of a
+// computer have a back of their own (a slide, a button, a key), which used to close the app: each step is a place in their history.
+const PAGE_NAME = { menu: 'Overview', home: 'Accounts', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' };
+const ownBack = isIPad || /iPhone|iPod/.test(navigator.userAgent) || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mac);
+let trail = []; // the pages to go back to, the newest last: { t, y = how far down it was }
+const rootPage = () => (can('staff') ? 'menu' : 'home');
+// called by render when another page is about to be drawn. A page that is on the way back already is not added a second time
+function noteTrail(from, to) {
+  const at = trail.findIndex(p => p.t === to);
+  trail = to === rootPage() ? [] : at >= 0 ? trail.slice(0, at) : from ? [...trail, { t: from, y: scrollY }] : [{ t: rootPage(), y: 0 }];
+}
+let sheets = []; // the same for what is open on the page: the ones it was opened from, each with what draws it again (comeBack)
+const sheetKey = () => (($('#sheetIn h2') || {}).textContent || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // one drawn again keeps its title
+function noteSheet(from, first) { // called by openSheet, with the one that was there
+  const key = sheetKey(), at = sheets.findIndex(s => s.key === key);
+  sheets = first ? [] : at >= 0 ? sheets.slice(0, at) : from && from.key !== key ? [...sheets, from] : sheets;
+}
+const sheetSteps = () => (!$('#sheet').open ? 0 : sheets.length ? sheets.length + 1 : back && back !== here ? 2 : 1);
+async function sheetBack() {
+  if (!await mayLeave()) return;
+  sheetTyped = false;
+  const s = sheets[sheets.length - 1];
+  if (!s) return closeSheet();
+  if (s.fn() === false) return closeAll(); // it is no longer there
+  $('#sheet').scrollTop = s.y;
+}
+const taskOpenHere = () => tab === 'tasks' && !!taskView.id && !taskWide(); // one task over its list
+const asksNow = () => !!$('dialog[open]:not(#sheet)'); // a question, the code or the password: answered first
+const backSteps = () => (!S || mustSignIn() || locked() ? 0 : sheetSteps() + (taskOpenHere() ? 1 : 0) + trail.length);
+async function goBack() {
+  if (asksNow()) return void ($('.askbox[open]') && $('.askbox[open]').close('')); // as Esc does; the code stays
+  if (!backSteps()) return;
+  if ($('#sheet').open) return sheetBack(); // what was typed is asked about
+  if (taskOpenHere()) return goTasks();
+  const p = trail[trail.length - 1];
+  tab = p.t; render(); scrollTo(0, p.y);
+}
+
+/* the back of Android and of a computer's browser: as many places in its history as there are steps */
+const BACK_ID = Math.random().toString(36).slice(2), BACK_MAX = 12;
+let places = 0, rewinding = null, backOff = false;
+function noteSteps() {
+  if (ownBack || backOff || noteSteps.soon) return;
+  noteSteps.soon = setTimeout(() => {
+    noteSteps.soon = 0;
+    if (rewinding || backOff) return;
+    const want = Math.min(backSteps(), BACK_MAX);
+    while (places < want) history.pushState({ back: BACK_ID, n: ++places }, '');
+    if (places > want) rewind(places - want); // closed in the app itself
+  });
+}
+// goes back in the history without a step in the app; the timer: a browser that does not answer must not stop it for good
+const rewind = n => (rewinding = new Promise(done => { rewind.done = done; setTimeout(done, 700); history.go(-n); }).then(() => { rewinding = null; noteSteps(); }));
+addEventListener('popstate', async e => {
+  if (ownBack) return;
+  const n = e.state && e.state.back === BACK_ID ? e.state.n : 0, was = places;
+  places = n;
+  if (rewinding) return rewind.done();
+  for (let i = was; i > n; i--) await goBack();
+  noteSteps(); // stayed after all (a form that was kept), or forward was pressed
+});
+// before the app starts again for a new version: nothing of the old one may be left to go back to
+const unwindBack = async () => { backOff = true; if (rewinding) await rewinding; if (places) await rewind(places); };
+if (!ownBack) addEventListener('pageshow', e => { if (e.persisted) location.reload(); }); // a kept copy of the page has old records
+$('#sheet').addEventListener('close', noteSteps); $('#lock').addEventListener('close', noteSteps);
+
+/* the slide itself: what is on top follows the finger; let go past a third of the way, or flicked, it goes */
+const EDGE = 28, SLIDE_MS = 170;
+let slide = null;
+const backHint = document.createElement('div'); backHint.className = 'back-hint'; backHint.setAttribute('aria-hidden', 'true'); document.body.append(backHint);
+function slideTo(x) {
+  slide.x = x; slide.el.style.transform = `translateX(${x}px)`;
+  if (slide.page) { backHint.style.transform = `translate(${slide.left + Math.min(x, 180) / 2}px, 0) translate(-50%, -50%)`; backHint.style.opacity = Math.max(0, Math.min(1, (x - 50) / 60)); backHint.classList.toggle('go', x > slide.w * .3); } // in the middle of the gap
+}
+async function slideEnd(yes) {
+  const { el, x, w, page } = slide, d = $('#sheet'), rest = (to, ms) => (calm() ? null : el.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${to}px)` }], { duration: ms, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' }));
+  slide = null;
+  const stay = !page && sheetTyped, go = yes && !stay, run = rest(go ? w : 0, go ? SLIDE_MS : 240);
+  if (run) await new Promise(r => setTimeout(r, go ? SLIDE_MS : 240));
+  backHint.classList.remove('on', 'go');
+  if (go) await goBack();
+  if (run) run.cancel();
+  el.style.transform = '';
+  if (yes && stay) goBack(); // back in its place, it asks
+  if (go && !page && d.open && !calm()) d.animate([{ opacity: 0, transform: 'translateX(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'ease-out' }); // the one before it
+  requestAnimationFrame(() => el.classList.remove('slides'));
+}
+document.addEventListener('pointerdown', e => {
+  if (slide || e.pointerType !== 'touch' || !e.isPrimary || e.clientX > EDGE || asksNow() || !backSteps() || (window.visualViewport && visualViewport.scale > 1.01) || e.target.closest('canvas, input[type=range], .framer, .place-see, .heads')) return;
+  const page = !$('#sheet').open;
+  slide = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t: e.timeStamp, x: 0, w: innerWidth, on: false, page, el: page ? $('#main') : $('#sheet'), left: page ? Math.max(0, $('#main').getBoundingClientRect().left - 16) : 0 };
+}, { passive: true });
+document.addEventListener('pointermove', e => {
+  if (!slide || e.pointerId !== slide.id) return;
+  const x = e.clientX - slide.x0, y = Math.abs(e.clientY - slide.y0);
+  if (!slide.on) {
+    if (x < -8 || (y > 10 && y > x)) { slide = null; return; } // scrolling
+    if (x < 10 || x < y) return;
+    slide.on = true; slide.el.classList.add('slides');
+    if (slide.page) { backHint.innerHTML = `${ico('back')}<span>${esc(taskOpenHere() ? 'All tasks' : PAGE_NAME[trail[trail.length - 1].t])}</span>`; backHint.classList.add('on'); }
+  }
+  slideTo(Math.max(0, x));
+}, { passive: true });
+const slideUp = e => {
+  if (!slide || e.pointerId !== slide.id) return;
+  if (!slide.on) { slide = null; return; }
+  slideEnd(e.type === 'pointerup' && (slide.x > slide.w * .3 || (slide.x > 40 && slide.x / Math.max(1, e.timeStamp - slide.t) > .5)));
+};
+document.addEventListener('pointerup', slideUp); document.addEventListener('pointercancel', slideUp);
+
+/* two fingers on a trackpad, where no browser does it: one step for one slide, and never while something there can scroll sideways */
+if (ownBack) {
+  const WHEEL_FAR = 140, WHEEL_GAP_MS = 180; let far = 0, last = 0, used = false;
+  addEventListener('wheel', e => {
+    if (e.timeStamp - last > WHEEL_GAP_MS) { far = 0; used = false; }
+    last = e.timeStamp;
+    if (used || e.ctrlKey || Math.abs(e.deltaX) < 2 * Math.abs(e.deltaY)) return;
+    for (let x = e.target; x && x !== document.body; x = x.parentElement) if (x.scrollLeft > 0) { used = true; return; }
+    far += e.deltaX;
+    if (far < -WHEEL_FAR) { used = true; if (!asksNow()) goBack(); }
+  }, { passive: true });
 }
 
 /* ---------- approvals an admin can understand (owner, 15 Nov 2026) ---------- */
@@ -13054,7 +13219,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const go = () => {
       const busy = [$('#lock'), $('#pw'), $('.askbox'), $('#sheet')].find(d => d && d.open);
       if (busy) return busy.addEventListener('close', () => setTimeout(go), { once: true });
-      reloading = true; markUpdate(); location.reload();
+      reloading = true; markUpdate(); unwindBack().then(() => location.reload());
     };
     if ($('#sheet').open) toast('A new version is ready. It opens when you close this window');
     go();
