@@ -530,8 +530,8 @@ const PHOTO_RATIO = 1.5, PHOTO_OUT = 900;
 const photoField = who => `<div class="fld photo-fld"><span>Photo of ${esc(who)} with the money <em>(optional)</em></span>
   <label class="btn ghost">📷 Take or choose a photo<input type="file" name="photo" accept="image/*" capture="environment" hidden></label>
   <div class="framer" hidden><canvas></canvas><i class="frame-guide"></i></div>
-  <div class="framer-tools" hidden><b aria-hidden="true">−</b><input type="range" name="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom the photo"><b aria-hidden="true">＋</b></div>
-  <p class="muted framer-hint" hidden>Move the photo with your finger and zoom in or out (all the way out shows the whole photo) — it goes on the slip exactly like this.</p>
+  ${zoomTools('zoom', 4, 'hidden')}
+  <p class="muted framer-hint" hidden>Drag the photo to move it. Pinch, or use − and ＋, to zoom (all the way out shows the whole photo). It goes on the slip exactly like this.</p>
   <p class="note reused-note" hidden>📷 The photo from the old voucher: use it as it is, move or zoom it, or take another.</p></div>`;
 const startFramer = input => input.files[0] && frameFile(input.form, input.files[0]).catch(e => say(e.message));
 // A round framer (a profile photo) is square, and never zooms out past filling it. crop: where it was framed before.
@@ -573,21 +573,10 @@ function zoomFramer(f, zoom, cx, cy) {
   drawFramer(f);
 }
 function framerEvents(f) {
-  const cv = $('.framer canvas', f), pts = new Map();
-  let pinch = null;
-  cv.onpointerdown = e => {
-    try { cv.setPointerCapture(e.pointerId); } catch { /* a finger that already left */ }
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: f._frame.zoom }; }
-  };
-  cv.onpointermove = e => {
-    if (!pts.has(e.pointerId)) return;
-    const was = pts.get(e.pointerId);
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 1) { f._frame.x += e.clientX - was[0]; f._frame.y += e.clientY - was[1]; drawFramer(f); }
-    else if (pinch) { const [a, b] = [...pts.values()], r = cv.getBoundingClientRect(); zoomFramer(f, pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); }
-  };
-  cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  const cv = $('.framer canvas', f), round = $('.framer', f).classList.contains('round');
+  cv.setAttribute('role', 'group'); cv.setAttribute('aria-label', 'The photo. Drag it, or use the arrow keys, to move it. Plus and minus zoom.');
+  panZoom(cv, { wheel: round, move: (dx, dy) => { f._frame.x += dx; f._frame.y += dy; drawFramer(f); },
+    zoom: (k, x, y) => { const r = cv.getBoundingClientRect(); zoomFramer(f, f._frame.zoom * k, x === undefined ? undefined : x - r.left, x === undefined ? undefined : y - r.top); } });
 }
 // the photo exactly as framed, as a 3 : 2 picture for the slip (zoomed out, the box's empty parts stay see-through)
 function framedPhoto(f) {

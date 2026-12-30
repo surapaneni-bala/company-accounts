@@ -55,4 +55,4 @@ async function sharePicture(cards, { wide: px = 1500 } = {}) {
     g.save(); g.shadowColor = 'rgba(28,31,80,.28)'; g.shadowBlur = 2.4 * k; g.shadowOffsetY = .9 * k; g.beginPath(); g.roundRect(x, y, w, h, (cards[0].w === ID.w ? 3.18 : .6) * k); g.fillStyle = '#fff'; g.fill(); g.restore(); g.save(); g.beginPath(); g.roundRect(x, y, w, h, (cards[0].w === ID.w ? 3.18 : .6) * k); g.clip(); g.drawImage(im, x, y, w, h); g.restore(); }
   return new Promise(ok => c.toBlob(ok, 'image/jpeg', .84));
 }
-window.CardKit = { draw: (kind, p, co) => Object.values(cards[kind](p, { name: 'Brookfield Enterprises Limited', ...co })), svg, cannot, loadImg, pressPdf, sharePicture };
+window.CardKit = { draw: (kind, p, co) => Object.values(cards[kind](p, { name: 'Brookfield Enterprises Limited', ...co })), svg, place, cannot, loadImg, pressPdf, sharePicture };

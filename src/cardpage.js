@@ -55,7 +55,7 @@ function cardsSheet() {
 }
 
 /* one person's cards: the picture, what is printed on it, and the two ways to take it away */
-let cardPic = null; // the photo on the card being made: { src, w, h, file (picked now) }
+let cardPic = null; // the photo on the card being made: { src, w, h, at: [zoom, x, y] (where the middle of the face is, 0-1), file (picked now) }
 const nextCardNo = () => `BE-${pad4(Math.max(0, ...live(S.cards).map(c => +(/^BE-(\d+)$/.exec(c.no || '') || [])[1] || 0)) + 1)}`;
 const pad4 = n => String(n).padStart(4, '0');
 function cardSheet(id, workerId, view = 'id') {
@@ -63,19 +63,17 @@ function cardSheet(id, workerId, view = 'id') {
   const c = cardOf(id) || live(S.cards).find(x => workerId && x.worker === workerId), w = workerOf((c && c.worker) || workerId), from = back;
   const d = { name: w ? w.name : '', job: w ? w.job : '', phone: w ? w.phone : '', no: nextCardNo(), issued: today(), valid: `${+today().slice(0, 4) + 1}-12-31`, ...c }, co = cardCompany(), missing = [!co.where.length && 'address', !co.phone && 'phone number', !co.web && 'website'].filter(Boolean);
   const box = (name, label, type = 'text', extra = '') => `<label class="fld"><span>${label}</span><input name="${name}" type="${type}" value="${esc(d[name] || '')}" autocomplete="off" ${extra}></label>`;
-  const range = (name, label, min, max) => `<label class="fld"><span>${label}</span><input type="range" name="${name}" min="${min}" max="${max}" step="0.01"></label>`;
   openSheet(`${head(d.name || 'New card', '', d.job || '')}
     <form data-form="card" data-id="${esc(c ? c.id : '')}" data-w="${esc(w ? w.id : '')}" data-view="${view}" ${c ? `data-was="${esc(c.editedAt || '')}"` : ''}>
       <div class="seg card-seg" role="group" aria-label="Which card">${Object.entries(CARD_KIND).map(([k, x]) => `<button type="button" data-act="cardView" data-k="${k}" class="${k === view ? 'on' : ''}" aria-pressed="${k === view}">${x.t}</button>`).join('')}</div>
       <div id="cardSee" class="card-see" aria-live="polite"><p class="muted">Drawing the card…</p></div>
+      <div class="photo-btns" data-for="id"><button type="button" class="btn ghost pic-move" data-act="placeOn" hidden>${ico('move')} Move or zoom the photo</button><label class="btn ghost">${ico('camera')} <span class="pic-w">Choose a photo</span><input type="file" name="cardPhoto" accept="image/*" class="file-in"></label></div>
       ${missing.length ? `<p class="note">The company’s ${joinAnd(missing)} ${missing.length > 1 ? 'are' : 'is'} not printed, because ${missing.length > 1 ? 'they are' : 'it is'} not in Settings → Letterhead.${can('settings') ? ' <button type="button" class="link" data-act="letterhead">Add it</button>' : ' Ask an admin.'}</p>` : ''}
       <div class="card-out"><button type="button" class="btn primary" data-act="cardOut" data-out="press">${ico('print')} PDF for the printer</button><button type="button" class="btn ghost" data-act="cardOut" data-out="share">${ico('send')} Picture to share</button></div>
       <p class="err" role="alert"></p>
       <h3 class="subh">What it says</h3>
       ${box('name', 'Full name', 'text', 'maxlength="60" required')}${box('job', 'Job', 'text', 'maxlength="60"')}
       <div data-for="id">
-        <div class="fld"><span>Photo</span><label class="btn ghost">${ico('camera')} <span class="pic-w">Choose a photo</span><input type="file" name="cardPhoto" accept="image/*" hidden></label></div>
-        <div class="card-frame" hidden>${range('fz', 'Larger or smaller', 1, 3)}<div class="two">${range('fx', 'Left or right', 0, 1)}${range('fy', 'Up or down', 0, 1)}</div></div>
         <div class="two">${box('no', 'Employee number', 'text', 'maxlength="14"')}<label class="fld"><span>Blood group</span><select name="blood"><option value="">Not printed</option>${BLOODS.map(b => `<option ${b === d.blood ? 'selected' : ''}>${b}</option>`).join('')}</select></label></div>
         ${box('sos', 'Phone in an emergency', 'tel', 'maxlength="30"')}
         <div class="two">${box('issued', 'Issued', 'date')}${box('valid', 'Valid until', 'date')}</div>
@@ -88,8 +86,8 @@ function cardSheet(id, workerId, view = 'id') {
     </form>`);
   back = from || cardsSheet;
   const f = $('#sheet form');
+  cardPic = placing = null;
   showCardView(f, view);
-  cardPic = null;
   drawCards(f);
   usePhoto(f, cardPhotoFile(c, w), c && c.frame);
 }
@@ -108,10 +106,9 @@ async function cardPicture(blob) {
   return { src, w: i.naturalWidth, h: i.naturalHeight };
 }
 function setCardPic(f, pic, [z, x, y]) {
-  cardPic = pic;
   const within = (v, a, b) => Math.min(b, Math.max(a, v));
-  f.elements.fz.value = within(z, 1, 3); f.elements.fx.value = within(x, 0, 1); f.elements.fy.value = within(y, 0, 1);
-  $('.card-frame', f).hidden = false; $('.pic-w', f).textContent = 'Choose another photo';
+  cardPic = { ...pic, at: [within(z, 1, CARD_ZOOM), within(x, 0, 1), within(y, 0, 1)] };
+  $('.pic-move', f).hidden = false; $('.pic-w', f).textContent = 'Choose another photo';
   drawCards(f);
 }
 async function cardPicked(input) { // a photo chosen for the card alone: their picture in the staff list stays
@@ -120,20 +117,20 @@ async function cardPicked(input) { // a photo chosen for the card alone: their p
   $('.err', f).textContent = '';
   try {
     const p = await prepareFile(file), pic = await cardPicture(new Blob([p.data], { type: p.mime }));
-    if (f.isConnected) setCardPic(f, { ...pic, file: p }, [1, .5, .44]);
+    if (f.isConnected) { setCardPic(f, { ...pic, file: p }, [1, .5, .44]); sheetTyped = true; placeCardPic(f); } // a new photo is placed by hand straight away
   } catch (e) { formErr(f, null, e.message); }
   input.value = '';
 }
 function showCardView(f, view) {
-  f.dataset.view = view;
+  f.dataset.view = view; placing = null; delete f.dataset.placing;
   $$('[data-for]', f).forEach(x => { x.hidden = x.dataset.for !== view; });
   $$('.card-seg button', f).forEach(b => { const on = b.dataset.k === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 // what is typed now, as the drawing wants it
 const cardFields = f => Object.fromEntries(['name', 'job', 'phone', 'whatsapp', 'email', 'no', 'blood', 'sos', 'issued', 'valid'].map(k => [k, clean(f.elements[k].value)]));
-const cardFrame = f => ['fz', 'fx', 'fy'].map(k => Math.round(f.elements[k].value * 100) / 100);
+const cardFrame = () => cardPic.at.map(n => Math.round(n * 1e4) / 1e4);
 function cardPair(K, f) {
-  const v = cardFields(f), [zoom, x, y] = cardFrame(f);
+  const v = cardFields(f), [zoom, x, y] = cardPic ? cardPic.at : [];
   return K.draw(f.dataset.view, { ...v, idNo: v.no, photo: cardPic && { ...cardPic, zoom, x, y } }, cardCompany());
 }
 async function drawCards(f) {
@@ -141,8 +138,9 @@ async function drawCards(f) {
   try {
     const K = await cardKit();
     if (!f.isConnected) return;
-    const v = cardFields(f), k = f.dataset.view, lost = [...new Set(Object.values(v).flatMap(K.cannot))], soft = k === 'id' && cardPic && Math.min(cardPic.w / 60, cardPic.h / 50) / f.elements.fz.value * 25.4 < 200;
-    see.innerHTML = `<div class="card-pair ${k}">${cardPair(K, f).map((c, i) => `<figure>${K.svg({ ...c, say: `${CARD_KIND[k].t}, ${i ? 'back' : 'front'}` })}</figure>`).join('')}</div><p class="muted center">${CARD_KIND[k].size}</p>
+    const v = cardFields(f), k = f.dataset.view, lost = [...new Set(Object.values(v).flatMap(K.cannot))], soft = k === 'id' && cardPic && cardPicSoft();
+    if (placing && k === 'id' && cardPic) return drawPlacing(f, K, see);
+    see.innerHTML = `<div class="card-pair ${k}">${cardPair(K, f).map((c, i) => `<figure${k === 'id' && !i && cardPic ? ' data-act="placeOn" title="Move or zoom the photo"' : ''}>${K.svg({ ...c, say: `${CARD_KIND[k].t}, ${i ? 'back' : 'front'}` })}</figure>`).join('')}</div><p class="muted center">${CARD_KIND[k].size}</p>
       ${lost.length ? `<p class="note">These letters cannot be printed and are left out: ${esc(lost.join(' '))}</p>` : ''}${k === 'id' && !cardPic ? '<p class="note">Add a photo before you print the ID card.</p>' : soft ? '<p class="note">This photo is small and may print soft. Use a larger one if you have it.</p>' : ''}`;
   } catch (e) { if (f.isConnected) see.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
 }
@@ -158,7 +156,7 @@ async function keepCard(f, made) {
   if (v.issued && v.valid && v.valid <= v.issued) return wrong('valid', 'It must end after the day it is issued');
   if (old && f.dataset.was !== (old.editedAt || '')) return wrong('', 'These cards were changed on another phone while you were typing. Close this and open it again.');
   const by = myName() || S.lastBy || '', pic = cardPic && cardPic.file, [[id], seq] = old ? [[old.id], S.seq] : nextIds('Z', 1, S.seq);
-  const rec = { ...old, id, ...(f.dataset.w ? { worker: f.dataset.w } : {}), ...v, ...(cardPic ? { frame: cardFrame(f) } : {}), made: { ...(old || {}).made, ...(made ? { [made]: today() } : {}) }, ...(old ? {} : { by, createdAt: stampSec() }) };
+  const rec = { ...old, id, ...(f.dataset.w ? { worker: f.dataset.w } : {}), ...v, ...(cardPic ? { frame: cardFrame() } : {}), made: { ...(old || {}).made, ...(made ? { [made]: today() } : {}) }, ...(old ? {} : { by, createdAt: stampSec() }) };
   const same = old && JSON.stringify(rec) === JSON.stringify(old) && !pic;
   if (!same) {
     const next = { ...rec, editedAt: stampSec(), editedBy: by };

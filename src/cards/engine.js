@@ -53,8 +53,13 @@ function svg(card, { bleed = false } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-b} ${-b} ${card.w + 2 * b} ${card.h + 2 * b}" width="${card.w + 2 * b}mm" height="${card.h + 2 * b}mm" role="img" aria-label="${card.say || 'Card'}">${card.items.map(one).join('')}</svg>`;
 }
 // a photo cut to fill a box: photo.x / photo.y = where the middle of the face is in the picture (0-1), at = how high it should sit in the box
-function photo(p, x, y, w, h, clip, { at = .5, zoom = 1 } = {}) {
+// (it always fills the box, so the place wanted is moved in as far as that needs)
+function place(im, [x, y, w, h], at) {
+  const k = Math.max(w / im.w, h / im.h) * (im.zoom || 1), W = im.w * k, H = im.h * k, cx = im.x ?? .5, cy = im.y ?? .5;
+  return { x: Math.min(x, Math.max(x + w - W, x + w / 2 - W * cx)), y: Math.min(y, Math.max(y + h - H, y + h * at - H * cy)), w: W, h: H };
+}
+function photo(p, x, y, w, h, clip, { at = .5 } = {}) {
   const im = p.photo; if (!im) return [];
-  const k = Math.max(w / im.w, h / im.h) * (im.zoom || 1) * zoom, W = im.w * k, H = im.h * k, cx = im.x ?? .5, cy = im.y ?? .5;
-  return [{ img: im, x: N(Math.min(x, Math.max(x + w - W, x + w / 2 - W * cx))), y: N(Math.min(y, Math.max(y + h - H, y + h * at - H * cy))), w: N(W), h: N(H), clip }];
+  const box = [x, y, w, h], o = place(im, box, at);
+  return [{ img: im, x: N(o.x), y: N(o.y), w: N(o.w), h: N(o.h), clip, box, at }];
 }

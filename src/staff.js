@@ -170,10 +170,10 @@ function saveRepay(f) {
 const profileField = (title, hint) => `<div class="fld photo-fld"><span>${title}</span>
   <label class="btn ghost">📷 Take or choose a photo<input type="file" name="photo" accept="image/*" hidden></label>
   <div class="framer round" hidden><canvas></canvas><i class="frame-guide"></i></div>
-  <div class="framer-tools" hidden><b aria-hidden="true">−</b><input type="range" name="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom the photo"><b aria-hidden="true">＋</b></div>
+  ${zoomTools('zoom', 4, 'hidden')}
   <p class="muted framer-hint" hidden>${hint}</p>
   <p class="note reused-note" hidden>The photo as it is now: move or zoom it, or take another.</p></div>`;
-const PROFILE_HINT = 'Move the photo with your finger and zoom in until the face fills the circle.';
+const PROFILE_HINT = 'Drag the photo and zoom in until the face fills the circle. Pinch, scroll, or use − and ＋.';
 async function profileSheet(id) {
   const w = workerOf(id), photo = latestFile(id, 'profile');
   if (!w) return;

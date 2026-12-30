@@ -7,6 +7,13 @@
 .card-pair.id { grid-template-columns: repeat(2, minmax(0, 210px)); } .card-pair.id svg { border-radius: 5.9% / 3.7%; }
 .card-pair.visit { grid-template-columns: minmax(0, 400px); } .card-pair.visit svg { border-radius: 2px; }
 .card-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; } .card-out .btn { margin: 0; } .card-out + .err { margin: 8px 0 0; } .card-out + .err:empty { display: none; }
-.card-frame { padding: 4px 0 2px; } .card-frame input[type=range] { width: 100%; height: 34px; margin: 0; padding: 0; accent-color: var(--brand); }
+.photo-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin: 0 0 10px; } .photo-btns .btn { margin: 0; } .photo-btns[hidden] { display: none; }
+.card-pair figure[data-act] { cursor: pointer; }
+/* placing the photo on the ID card itself (photomove.js) */
+.place { width: min(100%, 380px); } .place-see { overflow: hidden; border-radius: 16px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--card); box-shadow: 0 1px 2px rgba(28,31,80,.14), 0 16px 34px -16px rgba(28,31,80,.42); }
+.place-see.held { cursor: grabbing; } .place-see > svg { display: block; width: 100%; height: auto; } .place-see:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.place .framer-tools { margin-top: 16px; } .place-hint { margin: 6px 0 0; text-align: center; font-size: var(--t-foot); } .place .note { margin: 10px 0 0; }
+.place-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0 8px; } .place-btns .btn { margin: 0; padding-inline: 8px; }
+form[data-placing] :is(.card-seg, .card-out, .pic-move) { display: none; }
 .card-del { color: var(--out); }
 .note .link[data-act=letterhead] { display: inline; padding: 0; }

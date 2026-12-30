@@ -161,7 +161,7 @@ const ACTIONS = {
   delBank: b => deleteBank(b.dataset.id),
   copyBank: b => copyBank(b),
   docs: () => docsSheet(),
-  cards: () => cardsSheet(), card: b => cardSheet(b.dataset.id, b.dataset.w), cardView: b => { const f = b.closest('form'); showCardView(f, b.dataset.k); drawCards(f); }, cardOut: b => cardOut(b), cardDel: b => cardDelete(b.dataset.id),
+  cards: () => cardsSheet(), card: b => cardSheet(b.dataset.id, b.dataset.w), cardView: b => { const f = b.closest('form'); showCardView(f, b.dataset.k); drawCards(f); }, placeOn: b => placeCardPic(b.closest('form')), placeDone: b => endPlacing(b.closest('form')), placeBack: b => endPlacing(b.closest('form'), true), zoomStep, cardOut: b => cardOut(b), cardDel: b => cardDelete(b.dataset.id),
   addDoc: b => docForm(null, b.dataset.in),
   docGroup: b => docGroup(b.dataset.id),
   docCo: b => { b.closest('form').elements.owner.value = b.dataset.name; },
@@ -288,7 +288,8 @@ document.addEventListener('input', e => {
   if (t.name === 'rows' && t.form && t.form.dataset.form === 'import') previewImport(t.form);
   if (t.name === 'invite' && t.form) { inviteHint(t.form); if (parseInvite(t.value)) qrStart(); }
   if (t.id === 'cardQ') { $('#cardRes').innerHTML = cardRows(t.value); loadThumbs(); }
-  if (t.form && t.form.dataset.form === 'card' && t.type !== 'file') cardTyped(t.form);
+  if (t.name === 'cardZoom' && cardPic) shiftCardPic(t.form, 0, 0, t.value / cardPic.at[0]);
+  else if (t.form && t.form.dataset.form === 'card' && t.type !== 'file') cardTyped(t.form);
   if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
   if (t.form && t.form.dataset.form === 'taskFilter' && t.name === 'q') filterTasks(t.form);
