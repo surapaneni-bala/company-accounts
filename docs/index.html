@@ -308,12 +308,13 @@ a.btn { display: flex; align-items: center; justify-content: center; text-align:
 .nudge button:active { background: var(--line); }
 /* framing the payment photo */
 .framer { position: relative; width: 100%; aspect-ratio: 3 / 2; margin-top: 10px; border-radius: var(--r-sm); overflow: hidden; background: #fff; touch-action: none; } /* white like the slip */
-.framer canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.framer canvas { display: block; width: 100%; height: 100%; cursor: grab; } .framer canvas.held { cursor: grabbing; } .framer canvas:focus-visible { outline: 0; } .framer:has(canvas:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .frame-guide { position: absolute; inset: 0; pointer-events: none; border: 3px solid #26306B; border-radius: inherit;
   background-image: linear-gradient(to right, transparent calc(33.33% - 1px), rgba(255,255,255,.45) calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), rgba(255,255,255,.45) calc(66.66% - 1px) 66.66%, transparent 66.66%),
     linear-gradient(to bottom, transparent calc(33.33% - 1px), rgba(255,255,255,.45) calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), rgba(255,255,255,.45) calc(66.66% - 1px) 66.66%, transparent 66.66%); }
 .framer-tools { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: calc(22px * var(--fs, 1)); color: var(--muted); }
-.framer-tools input { flex: 1; }
+.framer-tools input { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0; accent-color: var(--brand); }
+.framer-tools button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--brand-soft); color: var(--brand); cursor: pointer; transition: transform .15s var(--ease); } .framer-tools button:active { transform: scale(.92); } .framer-tools .ic { width: 22px; height: 22px; margin: 0; }
 .framer-hint { margin: 6px 0 0; font-size: calc(14px * var(--fs, 1)); }
 /* framing a profile photo: a circle in a square; outside the circle is darkened */
 .framer.round { aspect-ratio: 1; max-width: 320px; margin: 10px auto 0; background: var(--brand-soft); }
@@ -1204,7 +1205,14 @@ label.slip-pick[class] + .subh { margin-top: 26px; }
 .card-pair.id { grid-template-columns: repeat(2, minmax(0, 210px)); } .card-pair.id svg { border-radius: 5.9% / 3.7%; }
 .card-pair.visit { grid-template-columns: minmax(0, 400px); } .card-pair.visit svg { border-radius: 2px; }
 .card-out { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; } .card-out .btn { margin: 0; } .card-out + .err { margin: 8px 0 0; } .card-out + .err:empty { display: none; }
-.card-frame { padding: 4px 0 2px; } .card-frame input[type=range] { width: 100%; height: 34px; margin: 0; padding: 0; accent-color: var(--brand); }
+.photo-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; margin: 0 0 10px; } .photo-btns .btn { margin: 0; } .photo-btns[hidden] { display: none; }
+.card-pair figure[data-act] { cursor: pointer; }
+/* placing the photo on the ID card itself (photomove.js) */
+.place { width: min(100%, 380px); } .place-see { overflow: hidden; border-radius: 16px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; background: var(--card); box-shadow: 0 1px 2px rgba(28,31,80,.14), 0 16px 34px -16px rgba(28,31,80,.42); }
+.place-see.held { cursor: grabbing; } .place-see > svg { display: block; width: 100%; height: auto; } .place-see:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.place .framer-tools { margin-top: 16px; } .place-hint { margin: 6px 0 0; text-align: center; font-size: var(--t-foot); } .place .note { margin: 10px 0 0; }
+.place-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0 8px; } .place-btns .btn { margin: 0; padding-inline: 8px; }
+form[data-placing] :is(.card-seg, .card-out, .pic-move) { display: none; }
 .card-del { color: var(--out); }
 .note .link[data-act=letterhead] { display: inline; padding: 0; }
 
@@ -1430,7 +1438,7 @@ body.desk.rail dialog.sheet:not(.pwbox):has(.find-top) { margin-top: 9vh; width:
 
 <script>
 'use strict';
-const APP_VERSION = 'b8d26ba5b2'; // filled in by tools/build.js
+const APP_VERSION = 'f888d4c0df'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -2436,6 +2444,7 @@ const ICON = {
   box: '<path d="M12 3.5 20 7.5v9l-8 4-8-4v-9zM4 7.5l8 4 8-4M12 11.5v9"/>',
   minus: '<path d="M5.5 12h13"/>', plus: '<path d="M12 5.5v13M5.5 12h13"/>',
   loop: '<path d="M4.5 11a7.5 7.5 0 0 1 13-4.5L20 9M20 4.5V9h-4.5M19.5 13a7.5 7.5 0 0 1-13 4.5L4 15M4 19.5V15h4.5"/>',
+  move: '<path d="M12 3.5v17M3.5 12h17M9.5 6 12 3.5 14.5 6M9.5 18l2.5 2.5 2.5-2.5M6 9.5 3.5 12 6 14.5M18 9.5l2.5 2.5-2.5 2.5"/>',
   undo: '<path d="M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-2"/>',
   chat: '<path d="M4 5.5h16v11h-9L6.5 20v-3.5H4z"/>',
   mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="m4 7.5 8 6 8-6"/>',
@@ -3643,8 +3652,8 @@ const PHOTO_RATIO = 1.5, PHOTO_OUT = 900;
 const photoField = who => `<div class="fld photo-fld"><span>Photo of ${esc(who)} with the money <em>(optional)</em></span>
   <label class="btn ghost">📷 Take or choose a photo<input type="file" name="photo" accept="image/*" capture="environment" hidden></label>
   <div class="framer" hidden><canvas></canvas><i class="frame-guide"></i></div>
-  <div class="framer-tools" hidden><b aria-hidden="true">−</b><input type="range" name="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom the photo"><b aria-hidden="true">＋</b></div>
-  <p class="muted framer-hint" hidden>Move the photo with your finger and zoom in or out (all the way out shows the whole photo) — it goes on the slip exactly like this.</p>
+  ${zoomTools('zoom', 4, 'hidden')}
+  <p class="muted framer-hint" hidden>Drag the photo to move it. Pinch, or use − and ＋, to zoom (all the way out shows the whole photo). It goes on the slip exactly like this.</p>
   <p class="note reused-note" hidden>📷 The photo from the old voucher: use it as it is, move or zoom it, or take another.</p></div>`;
 const startFramer = input => input.files[0] && frameFile(input.form, input.files[0]).catch(e => say(e.message));
 // A round framer (a profile photo) is square, and never zooms out past filling it. crop: where it was framed before.
@@ -3686,21 +3695,10 @@ function zoomFramer(f, zoom, cx, cy) {
   drawFramer(f);
 }
 function framerEvents(f) {
-  const cv = $('.framer canvas', f), pts = new Map();
-  let pinch = null;
-  cv.onpointerdown = e => {
-    try { cv.setPointerCapture(e.pointerId); } catch { /* a finger that already left */ }
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z: f._frame.zoom }; }
-  };
-  cv.onpointermove = e => {
-    if (!pts.has(e.pointerId)) return;
-    const was = pts.get(e.pointerId);
-    pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pts.size === 1) { f._frame.x += e.clientX - was[0]; f._frame.y += e.clientY - was[1]; drawFramer(f); }
-    else if (pinch) { const [a, b] = [...pts.values()], r = cv.getBoundingClientRect(); zoomFramer(f, pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); }
-  };
-  cv.onpointerup = cv.onpointercancel = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+  const cv = $('.framer canvas', f), round = $('.framer', f).classList.contains('round');
+  cv.setAttribute('role', 'group'); cv.setAttribute('aria-label', 'The photo. Drag it, or use the arrow keys, to move it. Plus and minus zoom.');
+  panZoom(cv, { wheel: round, move: (dx, dy) => { f._frame.x += dx; f._frame.y += dy; drawFramer(f); },
+    zoom: (k, x, y) => { const r = cv.getBoundingClientRect(); zoomFramer(f, f._frame.zoom * k, x === undefined ? undefined : x - r.left, x === undefined ? undefined : y - r.top); } });
 }
 // the photo exactly as framed, as a 3 : 2 picture for the slip (zoomed out, the box's empty parts stay see-through)
 function framedPhoto(f) {
@@ -4360,6 +4358,100 @@ async function saveStampPlace() {
 }
 // a setting kept on the latest letterhead or stamp record (the contacts, where the date goes on the stamp)
 const setBrand = (type, patch) => patchFile(latestFile('settings', type), patch);
+
+/* ---------- moving and zooming a photo with the hand (owner, 30 Dec 2026: "a very easy zoom and moving process") ---------- */
+// The same everywhere a photo is placed: one finger or the mouse moves it; two fingers, the wheel, a trackpad pinch, − and ＋ or the
+// slider zoom it; with the keyboard the arrows move it and + and - zoom. move(dx, dy) and zoom(times, x, y) are in screen pixels;
+// wheel: false leaves an ordinary scroll to the page (a photo in the middle of a long form).
+const ZOOM_STEP = 1.12, KEY_STEP = 8;
+function panZoom(el, { move, zoom, wheel = true }) {
+  if (el._hands) return; // another photo in the same box
+  el._hands = true;
+  const pts = new Map(), hold = () => { const [a, b] = [...pts.values()]; return b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1]) || 1] : [a[0], a[1], 1]; };
+  el.onpointerdown = e => {
+    if (e.button > 0) return;
+    try { el.setPointerCapture(e.pointerId); } catch { /* a finger that already left */ }
+    pts.set(e.pointerId, [e.clientX, e.clientY]); el.classList.add('held');
+  };
+  el.onpointermove = e => {
+    if (!pts.has(e.pointerId)) return;
+    const was = hold(); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const now = hold();
+    move(now[0] - was[0], now[1] - was[1]);
+    if (now[2] !== was[2]) zoom(now[2] / was[2], now[0], now[1]);
+  };
+  el.onpointerup = el.onpointercancel = e => { pts.delete(e.pointerId); el.classList.toggle('held', pts.size > 0); };
+  el.onwheel = e => { // a trackpad pinch arrives as a wheel with ctrlKey (Chrome, Edge, Firefox)
+    if (!wheel && !e.ctrlKey) return;
+    e.preventDefault();
+    const d = Math.max(-60, Math.min(60, e.deltaMode ? e.deltaY * 16 : e.deltaY));
+    zoom(Math.exp(-d * (e.ctrlKey ? .012 : .003)), e.clientX, e.clientY);
+  };
+  let g = 1; // … and as a gesture in Safari and the Mac app; fingers on a phone are counted above already
+  el.addEventListener('gesturestart', e => { e.preventDefault(); g = 1; });
+  el.addEventListener('gesturechange', e => { e.preventDefault(); if (!pts.size) { zoom(e.scale / g, e.clientX, e.clientY); g = e.scale; } });
+  el.ondragstart = () => false;
+  el.tabIndex = 0;
+  el.onkeydown = e => {
+    const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], z = { '+': 1, '=': 1, '-': -1 }[e.key];
+    if (!to && !z || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    if (to) move(to[0] * KEY_STEP, to[1] * KEY_STEP); else zoom(ZOOM_STEP ** z);
+  };
+}
+const zoomTools = (name, max, more = '') => `<div class="framer-tools" ${more}><button type="button" data-act="zoomStep" data-by="-1" aria-label="Smaller">${ico('minus')}</button><input type="range" name="${name}" min="1" max="${max}" step="0.01" value="1" aria-label="Zoom the photo"><button type="button" data-act="zoomStep" data-by="1" aria-label="Larger">${ico('plus')}</button></div>`;
+function zoomStep(b) {
+  const f = b.closest('form'), k = ZOOM_STEP ** +b.dataset.by;
+  if (f.dataset.form === 'card') shiftCardPic(f, 0, 0, k); else if (f._frame) zoomFramer(f, f._frame.zoom * k);
+}
+
+/* the photo on an ID card, placed on the card itself, as large as the sheet allows and in the shape that is printed */
+const CARD_ZOOM = 5, CARD_LOW = 57; // the most it can be enlarged; how many mm of the card's front are shown while placing it
+let placing = null; // { was: where it was, box, at (from the drawing) }
+function placeCardPic(f) {
+  if (!cardPic) return;
+  placing = { was: cardPic.at }; f.dataset.placing = '1';
+  drawCards(f).then(() => { const s = $('.place-see', f); if (s) { s.focus({ preventScroll: true }); $('#sheet').scrollTop = 0; } });
+}
+function endPlacing(f, back) {
+  if (placing && back && cardPic) cardPic.at = placing.was;
+  placing = null; delete f.dataset.placing;
+  drawCards(f);
+}
+function drawPlacing(f, K, see) {
+  const front = cardPair(K, f)[0], o = front.items.find(x => x.img), [x, y, w, h] = o.box, cx = x + w / 2, cy = y + h * o.at;
+  Object.assign(placing, { box: o.box, at: o.at, wide: front.w, K });
+  const face = (ink, line) => `<ellipse cx="${cx}" cy="${cy}" rx="9.6" ry="12.6" fill="none" stroke="${ink}" stroke-width="${line}" stroke-dasharray="1.6 1.1" pointer-events="none"/>`;
+  see.innerHTML = `<div class="place"><div class="place-see" role="group" aria-label="The photo on the card. Drag it, or use the arrow keys, to move it. Plus and minus zoom.">${K.svg({ ...front, say: 'ID card, front' }).replace('</svg>', `${face('rgba(24,28,66,.45)', .75)}${face('#fff', .4)}</svg>`)}</div>
+    ${zoomTools('cardZoom', CARD_ZOOM)}
+    <p class="muted place-hint">Drag the photo until the face fills the outline. Pinch or scroll to zoom. The outline is not printed.</p>
+    <p class="note place-soft">Enlarged this much, the photo may print soft. Use a larger one if you have it.</p>
+    <div class="place-btns"><button type="button" class="btn ghost" data-act="placeBack">${ico('undo')} Put it back</button><button type="button" class="btn primary" data-act="placeDone">Done</button></div></div>`;
+  const s = $('.place-see > svg', see);
+  s.setAttribute('viewBox', `0 0 ${front.w} ${CARD_LOW}`); s.removeAttribute('width'); s.removeAttribute('height');
+  const mm = () => front.w / s.getBoundingClientRect().width;
+  panZoom($('.place-see', see), {
+    move: (dx, dy) => shiftCardPic(f, dx * mm(), dy * mm()),
+    zoom: (k, px, py) => { const r = s.getBoundingClientRect(); shiftCardPic(f, 0, 0, k, px === undefined ? undefined : (px - r.left) * mm(), px === undefined ? undefined : (py - r.top) * mm()); },
+  });
+  shiftCardPic(f, 0, 0);
+}
+// moved by so many mm of the card, enlarged k times around a point of it (or the outline's middle). The drawing says where the photo
+// may be (it always fills its place), and that is what is kept: a push against the edge leaves nothing to be pulled back later.
+function shiftCardPic(f, dx, dy, k = 1, px, py) {
+  if (!placing || !placing.box || !cardPic) return;
+  const { box: [x, y, w, h], at, K } = placing, mx = x + w / 2, my = y + h * at, [z, cx, cy] = cardPic.at;
+  const put = (zoom, a, b) => K.place({ ...cardPic, zoom, x: a, y: b }, placing.box, at), p = put(z, cx, cy), to = Math.min(CARD_ZOOM, Math.max(1, z * k)), r = to / z;
+  px = px ?? mx; py = py ?? my;
+  const q = put(to, (mx - (px - (px - p.x) * r + dx)) / (p.w * r), (my - (py - (py - p.y) * r + dy)) / (p.h * r));
+  cardPic.at = [to, (mx - q.x) / q.w, (my - q.y) / q.h];
+  if (dx || dy || k !== 1) sheetTyped = true; // closing now asks first
+  const im = $('.place-see image', f);
+  im.setAttribute('x', q.x); im.setAttribute('y', q.y); im.setAttribute('width', q.w); im.setAttribute('height', q.h);
+  f.elements.cardZoom.value = to;
+  $('.place-soft', f).hidden = !cardPicSoft();
+}
+const cardPicSoft = () => Math.min(cardPic.w / 60, cardPic.h / 50) / cardPic.at[0] * 25.4 < 200; // under 200 dots an inch
 
 /* ---------- reading a payment slip (owner, 27 Dec 2026) ---------- */
 // The bank's PDF is read on this device: its words with their places on the page, so a label and its value stay together. A photo or
@@ -5868,10 +5960,10 @@ function saveRepay(f) {
 const profileField = (title, hint) => `<div class="fld photo-fld"><span>${title}</span>
   <label class="btn ghost">📷 Take or choose a photo<input type="file" name="photo" accept="image/*" hidden></label>
   <div class="framer round" hidden><canvas></canvas><i class="frame-guide"></i></div>
-  <div class="framer-tools" hidden><b aria-hidden="true">−</b><input type="range" name="zoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom the photo"><b aria-hidden="true">＋</b></div>
+  ${zoomTools('zoom', 4, 'hidden')}
   <p class="muted framer-hint" hidden>${hint}</p>
   <p class="note reused-note" hidden>The photo as it is now: move or zoom it, or take another.</p></div>`;
-const PROFILE_HINT = 'Move the photo with your finger and zoom in until the face fills the circle.';
+const PROFILE_HINT = 'Drag the photo and zoom in until the face fills the circle. Pinch, scroll, or use − and ＋.';
 async function profileSheet(id) {
   const w = workerOf(id), photo = latestFile(id, 'profile');
   if (!w) return;
@@ -6810,7 +6902,7 @@ async function saveAlerts(f, test = false) {
 /* ---------- visiting cards and ID cards (owner, 28 Dec 2026) ---------- */
 // Made on demand for employees and anyone else, by admins and the logins an admin allows (Settings → Logins). The cards
 // themselves are drawn by src/cards/*, a file of its own that is fetched the first time and kept for use without internet.
-const CARDS_SCRIPT = 32, CARDS_FILE = 'cards.js?v=3de9539be1';
+const CARDS_SCRIPT = 32, CARDS_FILE = 'cards.js?v=dbd1489d30';
 const mayCards = () => !signedIn() || session.user.role === 'admin' || session.user.cards === true;
 const CARD_KIND = { id: { t: 'ID card', size: '54 × 85.6 mm, like a bank card', file: 'ID-card' }, visit: { t: 'Visiting card', size: '85 × 55 mm', file: 'visiting-card' } };
 const BLOODS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'], CARD_ENDS_SOON = 30;
@@ -6864,7 +6956,7 @@ function cardsSheet() {
 }
 
 /* one person's cards: the picture, what is printed on it, and the two ways to take it away */
-let cardPic = null; // the photo on the card being made: { src, w, h, file (picked now) }
+let cardPic = null; // the photo on the card being made: { src, w, h, at: [zoom, x, y] (where the middle of the face is, 0-1), file (picked now) }
 const nextCardNo = () => `BE-${pad4(Math.max(0, ...live(S.cards).map(c => +(/^BE-(\d+)$/.exec(c.no || '') || [])[1] || 0)) + 1)}`;
 const pad4 = n => String(n).padStart(4, '0');
 function cardSheet(id, workerId, view = 'id') {
@@ -6872,19 +6964,17 @@ function cardSheet(id, workerId, view = 'id') {
   const c = cardOf(id) || live(S.cards).find(x => workerId && x.worker === workerId), w = workerOf((c && c.worker) || workerId), from = back;
   const d = { name: w ? w.name : '', job: w ? w.job : '', phone: w ? w.phone : '', no: nextCardNo(), issued: today(), valid: `${+today().slice(0, 4) + 1}-12-31`, ...c }, co = cardCompany(), missing = [!co.where.length && 'address', !co.phone && 'phone number', !co.web && 'website'].filter(Boolean);
   const box = (name, label, type = 'text', extra = '') => `<label class="fld"><span>${label}</span><input name="${name}" type="${type}" value="${esc(d[name] || '')}" autocomplete="off" ${extra}></label>`;
-  const range = (name, label, min, max) => `<label class="fld"><span>${label}</span><input type="range" name="${name}" min="${min}" max="${max}" step="0.01"></label>`;
   openSheet(`${head(d.name || 'New card', '', d.job || '')}
     <form data-form="card" data-id="${esc(c ? c.id : '')}" data-w="${esc(w ? w.id : '')}" data-view="${view}" ${c ? `data-was="${esc(c.editedAt || '')}"` : ''}>
       <div class="seg card-seg" role="group" aria-label="Which card">${Object.entries(CARD_KIND).map(([k, x]) => `<button type="button" data-act="cardView" data-k="${k}" class="${k === view ? 'on' : ''}" aria-pressed="${k === view}">${x.t}</button>`).join('')}</div>
       <div id="cardSee" class="card-see" aria-live="polite"><p class="muted">Drawing the card…</p></div>
+      <div class="photo-btns" data-for="id"><button type="button" class="btn ghost pic-move" data-act="placeOn" hidden>${ico('move')} Move or zoom the photo</button><label class="btn ghost">${ico('camera')} <span class="pic-w">Choose a photo</span><input type="file" name="cardPhoto" accept="image/*" class="file-in"></label></div>
       ${missing.length ? `<p class="note">The company’s ${joinAnd(missing)} ${missing.length > 1 ? 'are' : 'is'} not printed, because ${missing.length > 1 ? 'they are' : 'it is'} not in Settings → Letterhead.${can('settings') ? ' <button type="button" class="link" data-act="letterhead">Add it</button>' : ' Ask an admin.'}</p>` : ''}
       <div class="card-out"><button type="button" class="btn primary" data-act="cardOut" data-out="press">${ico('print')} PDF for the printer</button><button type="button" class="btn ghost" data-act="cardOut" data-out="share">${ico('send')} Picture to share</button></div>
       <p class="err" role="alert"></p>
       <h3 class="subh">What it says</h3>
       ${box('name', 'Full name', 'text', 'maxlength="60" required')}${box('job', 'Job', 'text', 'maxlength="60"')}
       <div data-for="id">
-        <div class="fld"><span>Photo</span><label class="btn ghost">${ico('camera')} <span class="pic-w">Choose a photo</span><input type="file" name="cardPhoto" accept="image/*" hidden></label></div>
-        <div class="card-frame" hidden>${range('fz', 'Larger or smaller', 1, 3)}<div class="two">${range('fx', 'Left or right', 0, 1)}${range('fy', 'Up or down', 0, 1)}</div></div>
         <div class="two">${box('no', 'Employee number', 'text', 'maxlength="14"')}<label class="fld"><span>Blood group</span><select name="blood"><option value="">Not printed</option>${BLOODS.map(b => `<option ${b === d.blood ? 'selected' : ''}>${b}</option>`).join('')}</select></label></div>
         ${box('sos', 'Phone in an emergency', 'tel', 'maxlength="30"')}
         <div class="two">${box('issued', 'Issued', 'date')}${box('valid', 'Valid until', 'date')}</div>
@@ -6897,8 +6987,8 @@ function cardSheet(id, workerId, view = 'id') {
     </form>`);
   back = from || cardsSheet;
   const f = $('#sheet form');
+  cardPic = placing = null;
   showCardView(f, view);
-  cardPic = null;
   drawCards(f);
   usePhoto(f, cardPhotoFile(c, w), c && c.frame);
 }
@@ -6917,10 +7007,9 @@ async function cardPicture(blob) {
   return { src, w: i.naturalWidth, h: i.naturalHeight };
 }
 function setCardPic(f, pic, [z, x, y]) {
-  cardPic = pic;
   const within = (v, a, b) => Math.min(b, Math.max(a, v));
-  f.elements.fz.value = within(z, 1, 3); f.elements.fx.value = within(x, 0, 1); f.elements.fy.value = within(y, 0, 1);
-  $('.card-frame', f).hidden = false; $('.pic-w', f).textContent = 'Choose another photo';
+  cardPic = { ...pic, at: [within(z, 1, CARD_ZOOM), within(x, 0, 1), within(y, 0, 1)] };
+  $('.pic-move', f).hidden = false; $('.pic-w', f).textContent = 'Choose another photo';
   drawCards(f);
 }
 async function cardPicked(input) { // a photo chosen for the card alone: their picture in the staff list stays
@@ -6929,20 +7018,20 @@ async function cardPicked(input) { // a photo chosen for the card alone: their p
   $('.err', f).textContent = '';
   try {
     const p = await prepareFile(file), pic = await cardPicture(new Blob([p.data], { type: p.mime }));
-    if (f.isConnected) setCardPic(f, { ...pic, file: p }, [1, .5, .44]);
+    if (f.isConnected) { setCardPic(f, { ...pic, file: p }, [1, .5, .44]); sheetTyped = true; placeCardPic(f); } // a new photo is placed by hand straight away
   } catch (e) { formErr(f, null, e.message); }
   input.value = '';
 }
 function showCardView(f, view) {
-  f.dataset.view = view;
+  f.dataset.view = view; placing = null; delete f.dataset.placing;
   $$('[data-for]', f).forEach(x => { x.hidden = x.dataset.for !== view; });
   $$('.card-seg button', f).forEach(b => { const on = b.dataset.k === view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 // what is typed now, as the drawing wants it
 const cardFields = f => Object.fromEntries(['name', 'job', 'phone', 'whatsapp', 'email', 'no', 'blood', 'sos', 'issued', 'valid'].map(k => [k, clean(f.elements[k].value)]));
-const cardFrame = f => ['fz', 'fx', 'fy'].map(k => Math.round(f.elements[k].value * 100) / 100);
+const cardFrame = () => cardPic.at.map(n => Math.round(n * 1e4) / 1e4);
 function cardPair(K, f) {
-  const v = cardFields(f), [zoom, x, y] = cardFrame(f);
+  const v = cardFields(f), [zoom, x, y] = cardPic ? cardPic.at : [];
   return K.draw(f.dataset.view, { ...v, idNo: v.no, photo: cardPic && { ...cardPic, zoom, x, y } }, cardCompany());
 }
 async function drawCards(f) {
@@ -6950,8 +7039,9 @@ async function drawCards(f) {
   try {
     const K = await cardKit();
     if (!f.isConnected) return;
-    const v = cardFields(f), k = f.dataset.view, lost = [...new Set(Object.values(v).flatMap(K.cannot))], soft = k === 'id' && cardPic && Math.min(cardPic.w / 60, cardPic.h / 50) / f.elements.fz.value * 25.4 < 200;
-    see.innerHTML = `<div class="card-pair ${k}">${cardPair(K, f).map((c, i) => `<figure>${K.svg({ ...c, say: `${CARD_KIND[k].t}, ${i ? 'back' : 'front'}` })}</figure>`).join('')}</div><p class="muted center">${CARD_KIND[k].size}</p>
+    const v = cardFields(f), k = f.dataset.view, lost = [...new Set(Object.values(v).flatMap(K.cannot))], soft = k === 'id' && cardPic && cardPicSoft();
+    if (placing && k === 'id' && cardPic) return drawPlacing(f, K, see);
+    see.innerHTML = `<div class="card-pair ${k}">${cardPair(K, f).map((c, i) => `<figure${k === 'id' && !i && cardPic ? ' data-act="placeOn" title="Move or zoom the photo"' : ''}>${K.svg({ ...c, say: `${CARD_KIND[k].t}, ${i ? 'back' : 'front'}` })}</figure>`).join('')}</div><p class="muted center">${CARD_KIND[k].size}</p>
       ${lost.length ? `<p class="note">These letters cannot be printed and are left out: ${esc(lost.join(' '))}</p>` : ''}${k === 'id' && !cardPic ? '<p class="note">Add a photo before you print the ID card.</p>' : soft ? '<p class="note">This photo is small and may print soft. Use a larger one if you have it.</p>' : ''}`;
   } catch (e) { if (f.isConnected) see.innerHTML = `<p class="note">${esc(e.message)}</p>`; }
 }
@@ -6967,7 +7057,7 @@ async function keepCard(f, made) {
   if (v.issued && v.valid && v.valid <= v.issued) return wrong('valid', 'It must end after the day it is issued');
   if (old && f.dataset.was !== (old.editedAt || '')) return wrong('', 'These cards were changed on another phone while you were typing. Close this and open it again.');
   const by = myName() || S.lastBy || '', pic = cardPic && cardPic.file, [[id], seq] = old ? [[old.id], S.seq] : nextIds('Z', 1, S.seq);
-  const rec = { ...old, id, ...(f.dataset.w ? { worker: f.dataset.w } : {}), ...v, ...(cardPic ? { frame: cardFrame(f) } : {}), made: { ...(old || {}).made, ...(made ? { [made]: today() } : {}) }, ...(old ? {} : { by, createdAt: stampSec() }) };
+  const rec = { ...old, id, ...(f.dataset.w ? { worker: f.dataset.w } : {}), ...v, ...(cardPic ? { frame: cardFrame() } : {}), made: { ...(old || {}).made, ...(made ? { [made]: today() } : {}) }, ...(old ? {} : { by, createdAt: stampSec() }) };
   const same = old && JSON.stringify(rec) === JSON.stringify(old) && !pic;
   if (!same) {
     const next = { ...rec, editedAt: stampSec(), editedBy: by };
@@ -12680,7 +12770,7 @@ const ACTIONS = {
   delBank: b => deleteBank(b.dataset.id),
   copyBank: b => copyBank(b),
   docs: () => docsSheet(),
-  cards: () => cardsSheet(), card: b => cardSheet(b.dataset.id, b.dataset.w), cardView: b => { const f = b.closest('form'); showCardView(f, b.dataset.k); drawCards(f); }, cardOut: b => cardOut(b), cardDel: b => cardDelete(b.dataset.id),
+  cards: () => cardsSheet(), card: b => cardSheet(b.dataset.id, b.dataset.w), cardView: b => { const f = b.closest('form'); showCardView(f, b.dataset.k); drawCards(f); }, placeOn: b => placeCardPic(b.closest('form')), placeDone: b => endPlacing(b.closest('form')), placeBack: b => endPlacing(b.closest('form'), true), zoomStep, cardOut: b => cardOut(b), cardDel: b => cardDelete(b.dataset.id),
   addDoc: b => docForm(null, b.dataset.in),
   docGroup: b => docGroup(b.dataset.id),
   docCo: b => { b.closest('form').elements.owner.value = b.dataset.name; },
@@ -12807,7 +12897,8 @@ document.addEventListener('input', e => {
   if (t.name === 'rows' && t.form && t.form.dataset.form === 'import') previewImport(t.form);
   if (t.name === 'invite' && t.form) { inviteHint(t.form); if (parseInvite(t.value)) qrStart(); }
   if (t.id === 'cardQ') { $('#cardRes').innerHTML = cardRows(t.value); loadThumbs(); }
-  if (t.form && t.form.dataset.form === 'card' && t.type !== 'file') cardTyped(t.form);
+  if (t.name === 'cardZoom' && cardPic) shiftCardPic(t.form, 0, 0, t.value / cardPic.at[0]);
+  else if (t.form && t.form.dataset.form === 'card' && t.type !== 'file') cardTyped(t.form);
   if (t.id === 'findQ') $('#findRes').innerHTML = findHtml(t.value);
   if (t.id === 'q') { histQuery = t.value; $('#histRes').innerHTML = histResults(); }
   if (t.form && t.form.dataset.form === 'taskFilter' && t.name === 'q') filterTasks(t.form);
