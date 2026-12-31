@@ -279,8 +279,24 @@ function whenField(at, editable) {
 }
 
 /* ---------- views ---------- */
+// how far down a page is, and in History which payment is at the top: the days out of sight have only a guessed height (home.css),
+// and a sync may have put new payments above it
+const PLACE_TOP = 140;
+function placeNow() {
+  const y = scrollY, below = x => x.getBoundingClientRect().bottom > PLACE_TOP;
+  const list = y > 0 && render.tab === 'hist' && $$('#main .day + .list').find(below), row = list && [...list.children].find(below);
+  return row && row.dataset.id ? { y, id: row.dataset.id, top: row.getBoundingClientRect().top } : { y };
+}
+function toPlace(p) {
+  scrollTo(0, p.y);
+  const main = $('#main'), row = p.id && $(`#main .row[data-id="${CSS.escape(p.id)}"]`), enters = main.classList.contains('enter');
+  if (!row) return;
+  main.classList.remove('enter'); // measured where it will stand, not where it comes in from
+  for (let i = 0; i < 2; i++) scrollTo(0, scrollY + row.getBoundingClientRect().top - p.top); // twice: coming near, the days get their true height
+  main.classList.toggle('enter', enters);
+}
 function render() {
-  const main = $('#main');
+  const main = $('#main'), place = placeNow();
   const ready = !!S;
   $('#hdr').hidden = $('#tabs').hidden = !ready;
   document.body.classList.toggle('desk', ready && !mustSignIn() && isDesk()); // the side bar only once the app itself is shown
@@ -303,13 +319,12 @@ function render() {
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
-  const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
-  if (tab !== render.tab) noteTrail(render.tab, tab);
+  if (tab !== render.tab) noteTrail(render.tab, tab, place);
   if (render.tab === 'tasks') keepTasks();
   const figs = tab === render.tab ? figsIn(main) : [];
   main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
   if (tab === 'tasks') tasksDrawn();
-  if (y) scrollTo(0, y);
+  if (tab === render.tab && place.y) toPlace(place); // redrawn after an edit: stay where you were
   rollFigs(main, figs);
   main.classList.toggle('enter', tab !== render.tab); // a new page comes in softly; the same page redrawn just changes
   if (tab === 'staff' || tab === 'stock') loadThumbs();
@@ -400,7 +415,7 @@ function itemRow(x, k, showDate, inProject) {
 function dayGroups(items, draw, of = x => x, sum) {
   const groups = new Map();
   items.forEach(x => { const d = of(x).at.slice(0, 10); (groups.get(d) || groups.set(d, []).get(d)).push(x); });
-  return [...groups].map(([d, xs]) => `<div class="day"><span>${fmtDay(d).replace(` ${today().slice(0, 4)}`, '')}</span>${sum ? `<span>${noBreak(sumText(xs.map(of)))}</span>` : ''}</div><div class="card list">${xs.map(draw).join('')}</div>`).join('');
+  return [...groups].map(([d, xs]) => `<div class="day"><span>${fmtDay(d).replace(` ${today().slice(0, 4)}`, '')}</span>${sum ? `<span>${noBreak(sumText(xs.map(of)))}</span>` : ''}</div><div class="card list" style="--n:${xs.length}">${xs.map(draw).join('')}</div>`).join('');
 }
 
 const histList = () => (histKind === 'E' ? accountsE() : live(S[COLL[histKind]]));

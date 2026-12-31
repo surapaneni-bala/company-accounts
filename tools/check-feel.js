@@ -35,17 +35,21 @@ const SLOWER = 6, PAYMENTS = 400; // a processor six times slower than this comp
   const parts = await Promise.allSettled([
     (async () => { /* ---------- a phone: the long pull ---------- */
       const w = await signIn(390), state = () => w.run("[document.querySelector('.puller').className, document.querySelector('.puller span').textContent, document.querySelector('.app').style.transform]");
-      await w.page('hist'); site.asked.length = 0; const syncs = () => site.asked.filter(a => !a.op).length;
+      await w.page('hist'); await w.run('window.__p = 0; pullSync = (f => (...a) => { window.__p++; return f(...a); })(pullSync)'); const syncs = () => w.run('window.__p'); // how often a pull asked for a sync: the app syncs by itself too
       await w.drag([200, 300], [204, 380]); let s = await state(); assert.ok(s[0] === 'puller on' && s[1] === 'Pull down to sync' && /translateY\([2-4]\d/.test(s[2]), s.join()); await w.touch('touchEnd'); await pause(500);
-      assert.deepStrictEqual([(await state())[0], (await state())[2], syncs()], ['puller', '', 0]); ok('a short pull: the page goes back to its place, nothing is asked of the sheet');
+      assert.deepStrictEqual([(await state())[0], (await state())[2], await syncs()], ['puller', '', 0]); ok('a short pull: the page goes back to its place, nothing is asked of the sheet');
       site.wait = 700; await w.drag([200, 250], [204, 480]); s = await state(); assert.ok(/go/.test(s[0]) && s[1] === 'Let go to sync', s.join()); await w.pic('pull'); await w.touch('touchEnd'); await pause(300);
-      s = await state(); assert.ok(/busy/.test(s[0]) && s[1] === 'Syncing…', s.join()); await w.pic('pull-busy'); await w.until("/done/.test(document.querySelector('.puller').className)", 6000); await pause(350); await w.pic('pull-done'); assert.ok(syncs() >= 1);
+      s = await state(); assert.ok(/busy/.test(s[0]) && s[1] === 'Syncing…', s.join()); await w.pic('pull-busy'); await w.until("/done/.test(document.querySelector('.puller').className)", 6000); await pause(350); await w.pic('pull-done'); assert.strictEqual(await syncs(), 1);
       await w.until("document.querySelector('.puller').className === 'puller' && !document.querySelector('.app').style.transform", 3000); ok('a long pull syncs, says so with its tick, and the page goes back'); site.wait = 0;
       await w.run('scrollTo(0, 400)'); await pause(60); await w.drag([200, 300], [204, 560]); assert.strictEqual((await state())[0], 'puller'); await w.touch('touchEnd'); await pause(300);
       await w.run('scrollTo(0, 0)'); await pause(60); await w.drag([200, 200], [330, 260]); assert.strictEqual((await state())[0], 'puller'); await w.touch('touchEnd');
       await w.run("detail('E', 'E-A-3')"); await pause(480); await w.drag([200, 420], [204, 700]); assert.strictEqual((await state())[0], 'puller'); await w.touch('touchEnd'); await w.run('closeAll()'); await pause(480);
-      ok('not from the middle of a page, not sideways, not over something that is open');
+      assert.strictEqual(await syncs(), 1); ok('not from the middle of a page, not sideways, not over something that is open');
       site.reply = () => 'drop'; await w.drag([200, 250], [204, 480]); await w.touch('touchEnd'); await w.until("/No internet|Could not sync/.test(document.querySelector('.puller span').textContent)", 6000); site.reply = null; await w.until("document.querySelector('.puller').className === 'puller'", 4000); ok('without internet it says so and lets go');
+      // History lays out only the days near the screen, yet going back finds the same payment at the same place
+      const seen = () => w.run("(() => { const r = [...document.querySelectorAll('.row.item')].find(x => x.getBoundingClientRect().top > 120); return [r.dataset.id, Math.round(r.getBoundingClientRect().top)]; })()");
+      await w.run("tab = 'menu'; render(); tab = 'hist'; render()"); assert.strictEqual(await w.run("getComputedStyle(document.querySelectorAll('.day + .list')[60]).contentVisibility"), 'auto'); await w.run('scrollTo(0, 9000)'); await pause(250); const was = await seen(), same = async () => { const now = await seen(); assert.strictEqual(now[0], was[0]); assert.ok(Math.abs(now[1] - was[1]) <= 1, `${now} for ${was}`); }; // a browser scrolls in whole pixels await w.run("tab = 'proj'; render()"); await pause(200); await w.run('goBack()'); await pause(250); await same(); await w.run('render()'); await pause(150); await same();
+      await w.run("window.__s = S; S = { ...S, expenses: [...S.expenses, { ...S.expenses[0], id: 'E-A-NEW' }] }; render()"); await pause(150); await same(); await w.run('S = window.__s; render()'); ok('History opens quickly; going back, a sync and a new payment above leave the same payment at the same place');
       await w.run('scrollTo(0, 0)'); await w.drag([200, 600], [200, 300], 8, 12); await w.touch('touchEnd'); await pause(300); assert.ok(await w.run('scrollY') > 100); ok('the page still scrolls as before');
       assert.deepStrictEqual(w.errors, []); await w.close();
     })(),

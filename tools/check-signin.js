@@ -346,7 +346,7 @@ const CHECKS = {
     const files = w => w.run("caches.keys().then(async l => (await Promise.all(l.filter(k => k.startsWith('accounts-')).map(async k => (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname)))).flat().sort())");
     const opens = async (w, at = '?apk=2') => { site.cut = () => true; await w.call('Page.navigate', { url: site.url + at }); await w.until("typeof lockApp === 'function' && pin && pin.mode === 'check'"); };
     const kept = async w => { await w.run('accountSheet()'); return w.until("!/Checking/.test(document.querySelector('#keptSub').textContent) && document.querySelector('#keptSub').textContent"); };
-    let w = await join('admin'); await w.until("!!navigator.serviceWorker.controller && sync.state === 'ok'"); const had = await w.run('[S.company, S.expenses.length]'); assert.strictEqual(had[1], 1); assert.strictEqual((await files(w)).length, 10); assert.match(await kept(w), /^Ready: the app opens on this phone without internet/); await w.run('closeAll()');
+    let w = await join('admin'); await w.until("!!navigator.serviceWorker.controller && sync.state === 'ok'"); const had = await w.run('[S.company, S.expenses.length]'); assert.strictEqual(had[1], 1); assert.strictEqual((await files(w)).length, 11); assert.match(await kept(w), /^Ready: the app opens on this phone without internet/); await w.run('closeAll()');
     for (const at of ['?apk=2', '', '?do=expense']) await opens(w, at);
     await typeCode(w); await w.until('!pin'); await w.until("sync.state === 'offline'"); assert.deepStrictEqual(await w.run('[S.company, S.expenses.length]'), had);
     ok('no internet at all: the app opens from the Android app, the icon and its menu, with the code and the records');
@@ -355,7 +355,7 @@ const CHECKS = {
     await opens(w); ok('the internet goes during "Update now": it says so, and the app that was there still opens');
     site.cut = null; await w.go(site.url); await unlockApp(w); await w.until("APP_VERSION === 'aaaaaaaaaa'"); await opens(w); await w.close(); ok('with internet again the new version comes by itself, and opens without internet');
     site.next = ''; site.cut = p => /cards|logo/.test(p); w = await join(); await w.until('!!navigator.serviceWorker.controller', 20000); assert.strictEqual((await files(w)).length, 7);
-    await opens(w); site.cut = null; await typeCode(w); await w.until('!pin'); await w.run("dispatchEvent(new Event('online'))"); await w.until("caches.match('cards.js', { ignoreSearch: true }).then(r => !!r)"); assert.strictEqual((await files(w)).length, 10);
+    await opens(w); site.cut = null; await typeCode(w); await w.until('!pin'); await w.run("dispatchEvent(new Event('online'))"); await w.until("caches.match('cards.js', { ignoreSearch: true }).then(r => !!r)"); assert.strictEqual((await files(w)).length, 11);
     await w.close(); ok('files that do not get through no longer cost the whole copy: the app opens, and they come later');
     site.cut = p => p === '/sw.js'; w = await join(); assert.match(await kept(w), /^Not ready yet/); site.cut = null; await w.run("dispatchEvent(new Event('online'))"); await w.until('!!navigator.serviceWorker.controller'); assert.match(await kept(w), /^Ready/);
     await opens(w); clean(w); await w.close(); site.close(); ok('nothing got through at first: My account says it is not ready, it is asked for again when the internet is back, and then opens');

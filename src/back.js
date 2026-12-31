@@ -6,12 +6,12 @@
 // computer have a back of their own (a slide, a button, a key), which used to close the app: each step is a place in their history.
 const PAGE_NAME = { menu: 'Overview', home: 'Accounts', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' };
 const ownBack = isIPad || /iPhone|iPod/.test(navigator.userAgent) || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mac);
-let trail = []; // the pages to go back to, the newest last: { t, y = how far down it was }
+let trail = []; // the pages to go back to, the newest last: { t, y, id, top = how far down it was (placeNow) }
 const rootPage = () => (can('staff') ? 'menu' : 'home');
 // called by render when another page is about to be drawn. A page that is on the way back already is not added a second time
-function noteTrail(from, to) {
+function noteTrail(from, to, place) {
   const at = trail.findIndex(p => p.t === to);
-  trail = to === rootPage() ? [] : at >= 0 ? trail.slice(0, at) : from ? [...trail, { t: from, y: scrollY }] : [{ t: rootPage(), y: 0 }];
+  trail = to === rootPage() ? [] : at >= 0 ? trail.slice(0, at) : from ? [...trail, { t: from, ...place }] : [{ t: rootPage(), y: 0 }];
 }
 let sheets = []; // the same for what is open on the page: the ones it was opened from, each with what draws it again (comeBack)
 const sheetKey = () => (($('#sheetIn h2') || {}).textContent || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // one drawn again keeps its title
@@ -37,12 +37,13 @@ async function goBack() {
   if ($('#sheet').open) return sheetBack(); // what was typed is asked about
   if (taskOpenHere()) return goTasks();
   const p = trail[trail.length - 1];
-  tab = p.t; render(); scrollTo(0, p.y);
+  tab = p.t; render(); toPlace(p);
 }
 
 /* the back of Android and of a computer's browser: as many places in its history as there are steps */
 const BACK_ID = Math.random().toString(36).slice(2), BACK_MAX = 12;
 let places = 0, rewinding = null, backOff = false;
+if (!ownBack) history.scrollRestoration = 'manual'; // the place in a list is put back by goBack; the browser's own guess came after it and went to the top (31 Dec 2026)
 function noteSteps() {
   if (ownBack || backOff || noteSteps.soon) return;
   noteSteps.soon = setTimeout(() => {
