@@ -12,14 +12,16 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
 
 // site.next = '' or a word: every app file then says it is another version (an update was published)
 // site.wait = how long the sheet takes to answer, in ms (half of it before it looks, half after, as Google's does)
+// site.cut = null or (path → true to break the connection): () => true is no internet at all
 // site.reply = null or (req body → an answer to give instead of the sheet's own): a hiccup, a busy sheet
 async function startSite(codeFile = path.join(__dirname, '../apps-script/Code.gs')) {
-  const docs = path.join(__dirname, '../docs'), gas = loadGas(fs.readFileSync(codeFile, 'utf8')), site = { gas, next: '', wait: 0, reply: null, asked: [] };
+  const docs = path.join(__dirname, '../docs'), gas = loadGas(fs.readFileSync(codeFile, 'utf8')), site = { gas, next: '', wait: 0, reply: null, cut: null, asked: [] };
   gas.setup();
   const version = JSON.parse(fs.readFileSync(path.join(docs, 'version.json'), 'utf8')).version;
   site.post = body => JSON.parse(gas.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).getContent());
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (site.cut && site.cut(p)) return req.socket.destroy(); // no internet, or a file that does not get through
     if (p === '/exec') {
       let body = '';
       req.on('data', c => { body += c; });

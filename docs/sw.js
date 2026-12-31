@@ -1,13 +1,32 @@
 // Keeps a copy of the app on the phone/computer so it opens with no internet.
 // The test copy is built with its own prefix (tools/build.js --test), so the two never delete each other's saved copy.
 const PREFIX = 'accounts-';
-const CACHE = PREFIX + '37f1920964';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'logo-sbb.png', 'watermark.png', 'cards.js'];
+const VERSION = '5f8d09c95e', CACHE = PREFIX + VERSION;
+const REST = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'logo-wide-dark.png', 'logo-sbb.png', 'watermark.png', 'cards.js'];
+// Straight from the internet, never a stored older copy.
+const fresh = f => fetch(new Request(f, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; });
 
+// The page is the app: with it alone the app opens without internet. The pictures and the card designs come with it if they get through
+// in time, else later (the open app asks for what is missing). One file lost on a weak network used to lose the whole copy (31 Dec 2026).
+async function keepPage(c) {
+  const page = await fresh('./');
+  if (!(await page.clone().text()).includes(VERSION)) throw new Error('The new page is not out everywhere yet'); // the old copy stays; asked again later
+  await Promise.all([c.put('./', page.clone()), c.put('index.html', page)]);
+}
 self.addEventListener('install', e => {
-  // cache: 'reload' = straight from the internet, never a stored older copy of the page
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    await keepPage(await caches.open(CACHE));
+    await Promise.race([fill(), new Promise(r => setTimeout(r, 15e3))]);
+    await self.skipWaiting();
+  })());
 });
+let filling = null;
+const fill = () => (filling = filling || (async () => {
+  const c = await caches.open(CACHE);
+  if (!await c.match('index.html')) await keepPage(c).catch(() => {});
+  await Promise.allSettled(REST.map(async f => { if (!await c.match(f)) await c.put(f, await fresh(f)); }));
+})().finally(() => { filling = null; }));
+self.addEventListener('message', e => { if (e.data && e.data.fill) e.waitUntil(fill()); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k))))
