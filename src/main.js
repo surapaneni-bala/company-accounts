@@ -438,20 +438,23 @@ scheduleSync(0);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // a new version was installed in the background: switch to it now, not on the next open
   const hadCopy = !!navigator.serviceWorker.controller;
-  let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadCopy || reloading) return; // very first install: this page is already the newest
-    // never in the middle of something: a form, a question, or the code being typed (it was asked for twice)
-    const go = () => {
-      const busy = [$('#lock'), $('#pw'), $('.askbox'), $('#sheet')].find(d => d && d.open);
-      if (busy) return busy.addEventListener('close', () => setTimeout(go), { once: true });
-      reloading = true; markUpdate(); unwindBack().then(() => location.reload());
-    };
+    if (!hadCopy) return; // very first install: this page is already the newest
     if ($('#sheet').open) toast('A new version is ready. It opens when you close this window');
-    go();
+    restartApp();
   });
-  navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline copy not installed:', e.message));
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
-  });
+  // asked for at the start, whenever the app is looked at or the internet is back, and every minute until there is a copy; then for
+  // whatever is still missing of it
+  const keepCopy = async () => {
+    clearTimeout(keepCopy.t);
+    try {
+      const had = await navigator.serviceWorker.getRegistration(), reg = had || await navigator.serviceWorker.register('sw.js');
+      if (!reg.active) keepCopy.t = setTimeout(keepCopy, 60e3);
+      if (had) await had.update();
+      if (reg.active) reg.active.postMessage({ fill: true });
+    } catch (e) { console.warn('Offline copy not installed:', e.message); }
+  };
+  keepCopy();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) keepCopy(); });
+  addEventListener('online', keepCopy);
 }

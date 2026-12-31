@@ -302,9 +302,11 @@ function accountSheet() {
       ['key', 'Password', 'Change your password', 'changePw']])}
     ${setGroup('Devices', [
       ['computer', 'Linked devices', isPhone() ? 'Sign in a computer or iPad, or sign one out' : 'Where you are signed in', 'devices'],
-      !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp']])}
+      !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp'],
+      ['save', 'Without internet', '<span id="keptSub">Checking…</span>']])}
     <button class="btn danger" data-act="signOut" style="margin-top:28px">Sign out of this ${thisDevice()}</button>`);
   here = accountSheet;
+  keptHere().catch(() => false).then(yes => { if ($('#keptSub')) $('#keptSub').textContent = yes ? `Ready: the app opens on this ${thisDevice()} without internet` : 'Not ready yet. Keep the app open for a minute with good internet, then look here again'; });
   bioAvailable().then(ok => {
     if (!$('#bioSub')) return;
     const on = !!(session.quick && session.quick.cred);

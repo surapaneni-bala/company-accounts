@@ -1,6 +1,6 @@
 /* ---------- app updates ---------- */
 // GitHub Pages lets phones keep the app files for 10 minutes, so the app asks for version.json
-// (never cached) to learn about a newer version, and "Update now" fetches a completely fresh copy.
+// (never cached) to learn about a newer version, and "Update now" fetches it whole before anything changes.
 // The app's address can also change (to the company's own domain): version.json then names the new home, and
 // a phone still on the old address is asked to move — only once its waiting changes have reached the sheet,
 // because the old address's storage stays behind.
@@ -39,22 +39,40 @@ const justUpdated = (() => {
   try { const age = Date.now() - Number(sessionStorage.getItem(FRESH_KEY)); sessionStorage.removeItem(FRESH_KEY); return age >= 0 && age < FRESH_MS && !document.hidden; } catch { return false; }
 })();
 function markUpdate() { try { if (quick() && !pin && !document.hidden) sessionStorage.setItem(FRESH_KEY, Date.now()); } catch { /* the code is asked */ } }
+// The new version is fetched whole while the old one stays and goes on working; only then does the app start again. It used to throw the
+// old copy away first: with the internet gone in between, the phone was left with no app at all (31 Dec 2026).
+let updating = false, restarting = false;
 async function updateApp() {
+  if (updating) return toast('The new version is still coming in');
   let v;
   try { const info = await latestInfo(); if (elsewhere(info.home)) { movedTo = info.home; render(); return moveApp(); } v = info.version; }
   catch { return say('No internet. Connect to the internet to update the app.'); }
   if (v === APP_VERSION) { newerVersion = ''; render(); return toast(`You have the newest version ✓ (${APP_VERSION.slice(0, 7)})`); }
-  toast('Updating the app…');
-  // only this app's saved files are removed — your records are stored separately and stay
-  try {
-    await Promise.all((await caches.keys()).filter(k => k.startsWith(CACHE_PREFIX)).map(k => caches.delete(k)));
-    const reg = await navigator.serviceWorker.getRegistration(); // the one for this page only
-    if (reg) await reg.unregister();
-  } catch (e) { console.warn('Could not clear the old app files:', e.message); }
-  markUpdate(); await unwindBack();
-  location.replace(`${location.pathname}?v=${v}`); // a new address, so no stored copy can be used
+  closeAll(); toast('Updating the app…');
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null; // the one for this page only
+  if (!reg || !reg.active) { markUpdate(); await unwindBack(); return location.replace(`${location.pathname}?v=${v}`); } // nothing is kept here yet
+  updating = true; render();
+  const here = await newCopy(reg, v).catch(e => { console.warn('The update did not arrive:', e.message); return false; });
+  updating = false; render();
+  if (here) return restartApp();
+  say('The new version has not arrived yet. The app stays as it is and goes on working. Try again in a few minutes, with good internet.');
 }
-const updateBanner = () => (newerVersion ? `<div class="banner new"><span>🆕 A new version of the app is ready.</span><button class="btn small" data-act="updateApp">Update now</button></div>` : '');
+async function newCopy(reg, v) {
+  await reg.update();
+  const w = reg.installing || reg.waiting;
+  if (w) await new Promise((ok, no) => { const see = () => (w.state === 'activated' ? ok() : w.state === 'redundant' && no(new Error('not complete'))); w.addEventListener('statechange', see); see(); });
+  return !!w || caches.has(CACHE_PREFIX + v);
+}
+// into the version that has arrived, but never in the middle of something: a form, a question, or the code being typed
+function restartApp() {
+  if (restarting) return;
+  const busy = [$('#lock'), $('#pw'), $('.askbox'), $('#sheet')].find(d => d && d.open);
+  if (busy) return busy.addEventListener('close', () => setTimeout(restartApp), { once: true });
+  restarting = true; markUpdate(); unwindBack().then(() => location.reload());
+}
+// is the app itself kept on this device, so that it opens without internet?
+const keptHere = async () => !!(navigator.serviceWorker?.controller && await caches.match('index.html'));
+const updateBanner = () => (newerVersion ? `<div class="banner new"><span>🆕 ${updating ? 'The new version is coming in. You can go on working.' : 'A new version of the app is ready.'}</span>${updating ? '' : '<button class="btn small" data-act="updateApp">Update now</button>'}</div>` : '');
 
 /* ---------- installing the app: phones (owner, 12 Oct 2026) and desktops (23 Dec 2026: "make the app on my desktop") ---------- */
 // Chrome and Edge tell the page when it can be installed (beforeinstallprompt); their box may only open from a tap. Safari and
