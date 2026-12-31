@@ -45,14 +45,14 @@ const scriptV = fs.readFileSync(path.join(root, 'apps-script', 'Code.gs'), 'utf8
 const appV = fs.readFileSync(path.join(root, 'src', 'sync.js'), 'utf8').match(/^const NEWEST_SCRIPT = (\d+);/m)[1];
 if (scriptV !== appV) throw new Error(`Code.gs is version ${scriptV} but src/sync.js NEWEST_SCRIPT is ${appV}`);
 
-const js = ['core.js', 'ui.js', 'calc.js', 'files.js', 'photomove.js', 'slipread.js', 'slip.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'cardpage.js', 'invoices.js', 'advances.js', 'buying.js', 'tasks.js', 'taskpage.js', 'tasklink.js', 'suppliers.js', 'buypdf.js', 'stock.js', 'paylinks.js', 'way.js', 'waypapers.js', 'bundle.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'back.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
+const js = ['core.js', 'ui.js', 'look.js', 'calc.js', 'files.js', 'photomove.js', 'slipread.js', 'slip.js', 'sync.js', 'auth.js', 'staff.js', 'regular.js', 'banks.js', 'vault.js', 'cardpage.js', 'invoices.js', 'advances.js', 'buying.js', 'tasks.js', 'taskpage.js', 'tasklink.js', 'suppliers.js', 'buypdf.js', 'stock.js', 'paylinks.js', 'way.js', 'waypapers.js', 'bundle.js', 'delivery.js', 'ssp.js', 'checks.js', 'import.js', 'update.js', 'notify.js', 'ask.js', 'push.js', 'golink.js', 'back.js', 'motion.js', 'explain.js', 'plain.js', 'desk.js', 'right.js', 'wages.js', 'linkdev.js', 'find.js', 'home.js', 'main.js'].map(read).join('\n');
 // a build whose code does not even parse must never reach a phone (a stray comment once ate a closing brace)
 new (require('vm').Script)(js, { filename: 'app.js' });
 // all files share one space: a second function of the same name would silently take the first one's place (29 Dec 2026: it broke the quotes of a task)
 const named = [...js.matchAll(/^(?:async )?function\s*\*?\s*(\w+)/gm)].map(m => m[1]), twice = named.filter((n, i) => named.indexOf(n) !== i);
 if (twice.length) throw new Error(`Two functions have the same name: ${twice.join(', ')}`);
 // the look: base (what was there), system (the shared parts), then one file an area
-const css = ['base', 'system', 'home', 'notify', 'signin', 'people', 'trade', 'docs', 'cards', 'tasks', 'desk'].map(f => read(`css/${f}.css`)).join('\n')
+const css = ['base', 'system', 'home', 'notify', 'signin', 'people', 'trade', 'docs', 'cards', 'tasks', 'desk', 'motion', 'dark'].map(f => read(`css/${f}.css`)).join('\n')
   // the text size chosen in Settings (--fs, core.js): every reading size follows it; the large figures (over 24px) stay as they are
   .replace(/(font-size:\s*|--t-[a-z]+:\s*|font:[^;{}]*?)(\d*\.?\d+)px/g, (all, before, n) => (+n > 0 && +n <= 24 ? `${before}calc(${n}px * var(--fs, 1))` : all));
 // the visiting and ID cards' drawing (lettering, inks, PDF) is large and seldom needed: a file of its own, named by its content
@@ -73,6 +73,6 @@ const cname = path.join(root, 'docs', 'CNAME');
 const home = fs.existsSync(cname) ? `https://${fs.readFileSync(cname, 'utf8').trim()}/${TEST ? 'test/' : ''}` : '';
 fs.writeFileSync(path.join(out, 'version.json'), JSON.stringify(home ? { version, home } : { version }) + '\n'); // the app asks for this to spot updates
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), read('manifest.webmanifest'));
-for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'logo-sbb.png', 'watermark.png', 'badge.png']) fs.copyFileSync(path.join(root, 'src', f), path.join(out, f));
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'logo-wide-dark.png', 'logo-sbb.png', 'watermark.png', 'badge.png']) fs.copyFileSync(path.join(root, 'src', f), path.join(out, f));
 fs.copyFileSync(path.join(root, 'apps-script', 'Code.gs'), path.join(out, 'sheet-script.txt')); // .txt so browsers show it, ready to copy
 console.log(`built ${path.relative(root, out)}/ — index.html ${(html.length / 1024).toFixed(0)} KB, version ${version}${TEST ? ' (TEST COPY)' : ''}`);

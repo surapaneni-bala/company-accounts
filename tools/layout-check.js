@@ -10,6 +10,7 @@
 // 3. Run:           node tools/layout-check.js http://127.0.0.1:8795/ [--shots DIR] [--widths 768,1024] [--only menu,accounts]
 //    --widths 820x1180,1180x820   a width with a height is an iPad: touch, and Safari's way of calling itself a Mac
 //    --text 1.3     with the text size set to Larger
+//    --look dark    in the dark look (Settings, Appearance), and every word there is checked against what is behind it; --look light: the same check in the light one
 //    --shots DIR    also saves a picture of every screen at every width (DIR/<width>-<nn>-<screen>.png)
 // Exits 1 when something is found; prints each screen, width and element.
 'use strict';
@@ -19,6 +20,7 @@ const args = process.argv.slice(2), url = args.find(a => /^https?:/.test(a)) || 
 const shots = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : '';
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : []; // --only menu,accounts: just these screens
 const TEXT = args.includes('--text') ? args[args.indexOf('--text') + 1] : '1'; // --text 1.3: with the letters larger (Settings → Text size)
+const LOOK = args.includes('--look') ? args[args.indexOf('--look') + 1] : ''; // --look dark
 const WIDTHS = args.includes('--widths') ? args[args.indexOf('--widths') + 1].split(',').map(w => (w.includes('x') ? w : Number(w))) : [300, 320, 360, 375, 412]; // 300: a 360px phone with large text (Android font size, also in the APK)
 
 // runs in the page: sample records for every screen; window.__show(i) opens screen i
@@ -104,7 +106,7 @@ const SETUP = () => {
     ['task decided', () => { withTasks(); goTask('N-51'); }], ['task to check', () => { withTasks(); goTask('N-52'); }], ['task quotes', () => { withTasks(); goTask('N-53'); }], ['task done', () => { withTasks(); goTask('N-55'); }], ['new task', () => { withTasks(); taskForm(); }], ['edit task', () => { withTasks(); taskForm(needOf('N-51')); }], ['task payment', () => { withTasks(); payTask('N-51'); }],
     ['task link a payment', () => { withTasks(); linkTaskSheet('N-51'); }], ['payment of a task', () => { withTasks(); detail('E', 'E-90'); }], ['payment to which task', () => { withTasks(); taskOfPay('E-1'); }],
     ['tasks menu', () => { withTasks(); main('menu')(); }], ['tasks bell', () => { withTasks(); bellSheet(); }], ['tasks manager', () => { withTasks(); asManager(() => { taskView = { ...FRESH }; goTasks(); }); }], ['task manager', () => { withTasks(); asManager(() => goTask('N-54')); }],
-    ['text size', () => { noTasks(); textSizeSheet(); }],
+    ['appearance', () => lookSheet()], ['text size', () => { noTasks(); textSizeSheet(); }],
     ['item', () => goTask('N-1')], ['item form', () => needForm(needOf('N-1'))], ['quote', () => quoteForm('N-1')], ['order', () => orderForm('N-2')],
     ['suppliers', () => suppliersSheet()], ['supplier', () => supplierDetail('U-1')], ['supplier form', () => supplierForm()], ['inspection', () => inspectSheet('U-1')],
     ['budgets', () => budgetsSheet()], ['SSP', () => sspSheet()], ['change form', () => exchangeForm()], ['change', () => exchangeDetail('X-1')],
@@ -183,12 +185,12 @@ const SETUP = () => {
     ['welcome back', () => { rememberHere({ name: 'Tomas Sample', username: 'tomas' }); rememberHere({ name: 'Rita Office-Manager With-A-Long-Name', username: 'rita' }); session = { out: true, why: 'You were signed out from another device.' }; asWho = null; render(); }],
     ['welcome', () => { window.__S = S; S = null; session = null; setupMode = ''; render(); }], ['new company', () => { setupMode = 'new'; render(); }],
   ];
-  window.__show = i => { if (!screens[i][0].startsWith('wrong money')) document.querySelectorAll('.askbox').forEach(d => d.close()); screens[i][1](); const d = document.querySelector('#sheet[open]'); if (d) d.scrollTop = 0; };
+  window.__show = i => { if (!screens[i][0].startsWith('wrong money')) document.querySelectorAll('.askbox, .menu').forEach(d => d.close()); screens[i][1](); const d = document.querySelector('#sheet[open]'); if (d) d.scrollTop = 0; };
   return screens.map(s => s[0]);
 };
 // runs in the page after a screen opened: what does not fit
 const CHECK = () => {
-  const W = innerWidth, out = [], sheet = document.querySelector('#sheet[open]'), root = sheet || document.querySelector('main') || document.body;
+  const W = innerWidth, out = [], sheet = document.querySelector('#sheet[open]'), root = document.querySelector('.menu[open]') || sheet || document.querySelector('main') || document.body;
   const name = el => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}${el.name ? `[name=${el.name}]` : ''}`;
   const text = el => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const shown = el => el.getClientRects().length && !el.closest('[hidden]');
@@ -236,6 +238,26 @@ const CHECK = () => {
   return out;
 };
 
+// runs in the page: words that are hard to read on what is behind them (under 4.5 to 1; large ones 3 to 1), and icons under 3 to 1
+const CONTRAST = () => {
+  const rgba = c => { const m = c.match(/^rgba?\(([^)]+)\)/); if (m) { const [r, g, b, a = 1] = m[1].split(/[ ,/]+/).map(Number); return [r, g, b, a]; } const k = c.match(/^color\(srgb ([^)]+)\)/); if (!k) return [0, 0, 0, 0]; const [r, g, b, a = 1] = k[1].split(/[ /]+/).map(Number); return [r * 255, g * 255, b * 255, a]; };
+  const over = (t, u) => [0, 1, 2].map(i => t[i] * t[3] + u[i] * (1 - t[3])).concat(1), lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  const behind = el => { const l = []; for (let x = el; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.backgroundImage !== 'none') return null; const plate = getComputedStyle(x, '::before'), c = plate.zIndex === '-1' && plate.position === 'absolute' ? rgba(plate.backgroundColor) : rgba(cs.backgroundColor); /* the chosen one of a row lies on a plate of its own (motion.css) */ if (c[3]) l.push(c); if (c[3] === 1) break; if (x.tagName === 'DIALOG' && !l.length) return null; } let c = rgba(getComputedStyle(document.documentElement).backgroundColor); if (!c[3]) c = [255, 255, 255, 1]; return l.reverse().reduce((u, t) => over(t, u), c); };
+  const box = [...document.querySelectorAll('dialog[open]')].pop(), out = new Map(), name = el => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : ''}`;
+  const fade = el => { let o = 1; for (let x = el; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o; };
+  [...(box || document.body).querySelectorAll('*')].forEach(el => {
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || el.closest('canvas, [inert], :disabled, .place, .framer, .scan')) return;
+    const words = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !['radio', 'checkbox', 'range', 'file', 'hidden'].includes(el.type) && el.value), icon = el.matches('svg.ic, nav svg');
+    if ((!words && !icon) || (icon && el.closest('.dim'))) return;
+    const b = behind(el), cs = getComputedStyle(el); if (!b) return;
+    const c = rgba(icon ? cs.stroke === 'none' ? cs.fill : cs.stroke : cs.color); c[3] *= fade(el); if (!c[3]) return;
+    const size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.6 && +cs.fontWeight >= 700), need = icon || large ? 3 : 4.5, r = ratio(over(c, b), b);
+    if (r < need - .05) { const k = `${name(el)}${el.parentElement ? ' in ' + name(el.parentElement) : ''}`; if (!out.has(k)) out.set(k, `hard to read (${r.toFixed(1)} to 1): ${k} "${(icon ? 'icon' : el.textContent || el.value).trim().slice(0, 30)}"`); }
+  });
+  return [...out.values()];
+};
+
 // every width in its own private window (a browser context), all at the same time: a minute instead of five
 const DEBUG = `http://127.0.0.1:${process.env.CDP || 9333}`; // CDP=9341: another Chrome, so sizes can be checked side by side
 const IPAD_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15';
@@ -267,6 +289,7 @@ async function checkWidth(browser, w, newest, share) {
   for (let t = 0; t < 80 && !ready; t++) { await pause(250); ready = await tab.run(`typeof APP_VERSION === 'string' && APP_VERSION === ${JSON.stringify(newest)} && typeof noRecords === 'function' && document.readyState === 'complete'`); }
   const names = ready ? await tab.run(`(${SETUP})()`) : null;
   if (ready && TEXT !== '1') await tab.run(`setTextSize(${JSON.stringify(TEXT)})`);
+  if (ready && LOOK) await tab.run(`localStorage.setItem('look', ${JSON.stringify(LOOK)}), showLook()`);
   if (!Array.isArray(names)) problems.push(ready ? 'could not set up the screens' : `the page never showed build ${newest}`);
   const all = (names || []).length;
   for (let i = Math.floor(all * share / SHARES); i < Math.floor(all * (share + 1) / SHARES); i++) {
@@ -277,6 +300,11 @@ async function checkWidth(browser, w, newest, share) {
     await tab.run(`Promise.race([new Promise(r => setTimeout(r, 900)), Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})))])`);
     if (opened !== 'ok') { problems.push(`${names[i]}: could not open (${opened})`); continue; }
     (await tab.run(`(${CHECK})()`) || []).forEach(p => problems.push(`${names[i]}: ${p}`));
+    if (LOOK) {
+      let hard = await tab.run(`(${CONTRAST})()`) || ['could not measure the colours'];
+      if (hard.length) { await pause(700); hard = await tab.run(`(${CONTRAST})()`) || hard; } // colours that were still changing
+      hard.forEach(p => problems.push(`${names[i]}: ${p}`));
+    }
     if (shots) {
       const shot = await tab.call('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(path.join(shots, `${w}-${String(i).padStart(2, '0')}-${names[i].replace(/\W+/g, '-')}.png`), Buffer.from(shot.result.data, 'base64'));

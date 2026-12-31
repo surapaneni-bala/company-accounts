@@ -190,7 +190,7 @@ async function doSetupLogins(f) {
 
 /* admins: give, change and close logins */
 async function usersSheet() {
-  openSheet(`${head('Logins')}<p class="muted">Loading…</p>`);
+  openSheet(`${head('Logins')}${skeleton(4)}`);
   let res;
   try { res = await callServer(S.link, { op: 'users' }); }
   catch (e) { return openSheet(`${head('Logins')}<p class="err">${esc(e.offline ? 'No internet. Managing logins needs internet.' : e.message)}</p>`); }

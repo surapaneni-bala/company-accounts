@@ -357,8 +357,11 @@ async function attachPicked(input) {
 async function showFile(id) {
   const f = fileMeta(id);
   if (!f) return;
-  let blob;
-  try { blob = await fileBlob(id); if (f.cancelled && !f.stamped && f.mime === 'application/pdf') blob = await stampCancelled(blob, f); } catch (e) { return toast(e.offline ? `No internet — this file is not on this ${thisDevice()} yet.` : e.message); }
+  const got = fileBlob(id); got.catch(() => {});
+  let blob, wait = await Promise.race([got.then(() => false, () => false), pause(160).then(() => true)]); // still on its way from Drive: its shape first
+  if (wait) openSheet(`<div id="fileWait">${head('Opening…', '', f.name)}${skeleton(0, true)}</div>`);
+  try { blob = await got; if (f.cancelled && !f.stamped && f.mime === 'application/pdf') blob = await stampCancelled(blob, f); } catch (e) { if (onSheet('#fileWait')) closeSheet(); return toast(e.offline ? `No internet — this file is not on this ${thisDevice()} yet.` : e.message); }
+  if (wait && !onSheet('#fileWait')) return; // closed meanwhile
   shown = { blob, name: f.cancelled ? `CANCELLED ${f.name}` : f.name };
   const title = f.no || PAPER_NAME[f.paper] || FILE_NAME[f.type] || 'File';
   openSheet(`${head(title, '', f.name)}

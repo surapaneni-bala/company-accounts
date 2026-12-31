@@ -89,8 +89,9 @@ const randHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b
 const defCur = () => 'USD'; // never the last one used: a payment must not take the money of the one before it (right.js)
 const lastCurIn = list => (live(list).sort(byAt).pop() || {}).cur || 'USD';
 
+const [WHOLE, CENTS] = [0, 2].map(d => new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: 2 })); // made once: making one is slow, a list needs hundreds
 function money(n, cur) {
-  const s = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const s = (n % 1 ? CENTS : WHOLE).format(Math.abs(n));
   return (n < 0 ? '−' : '') + SYM[cur] + s;
 }
 // "$1,200 · SSP 50,000" — only the currencies that have money in them
@@ -207,7 +208,7 @@ function toast(msg, act) {
 // on top closes: an entry opened from a project or an employee goes back there after it is edited or closed.
 let here = null, back = null;
 function openSheet(html) {
-  const d = $('#sheet'), from = d.open && here ? { fn: here, key: sheetKey(), y: d.scrollTop } : null, first = !d.open; $('#sheetIn').innerHTML = html;
+  const d = $('#sheet'), from = d.open && here ? { fn: here, key: sheetKey(), y: d.scrollTop } : null, first = !d.open; $('#sheetIn').classList.toggle('handoff', !first && !!$('.skel', d)); $('#sheetIn').innerHTML = html;
   if (first) { back = null; d.showModal(); lockOnTop(); }
   noteSheet(from, first);
   here = null; sheetTyped = false; noteSteps();
@@ -305,14 +306,16 @@ function render() {
   const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
   if (tab !== render.tab) noteTrail(render.tab, tab);
   if (render.tab === 'tasks') keepTasks();
+  const figs = tab === render.tab ? figsIn(main) : [];
   main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
   if (tab === 'tasks') tasksDrawn();
   if (y) scrollTo(0, y);
+  rollFigs(main, figs);
   main.classList.toggle('enter', tab !== render.tab); // a new page comes in softly; the same page redrawn just changes
   if (tab === 'staff' || tab === 'stock') loadThumbs();
   if (tab === 'sheet') paintBrandThumbs();
   render.tab = tab;
-  renderLock(); paintSync(); paintBell(); paintSide(); noteSteps();
+  renderLock(); paintSync(); paintBell(); paintSide(); noteSteps(); greet();
 }
 
 let setupMode = ''; // '' = decide when drawn: an invite link in the address opens 'join'
@@ -367,7 +370,7 @@ function balances() {
   live(S.exchanges).forEach(x => { b.USD[x.from] -= cents(x.usd); b.SSP[x.to] += cents(x.ssp); }); // dollars changed into SSP (ssp.js)
   return Object.fromEntries(CURS.map(c => [c, { Cash: b[c].Cash / 100, Bank: b[c].Bank / 100, Total: (b[c].Cash + b[c].Bank) / 100 }]));
 }
-const plain = n => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const plain = n => (n < 0 ? '−' : '') + (n % 1 ? CENTS : WHOLE).format(Math.abs(n));
 
 // what a payment is, as an icon: [icon, its colour]
 function kindTile(x, k) {
@@ -473,6 +476,7 @@ function viewSheet() {
         !isInstalled() && ['get', `Install on this ${thisDevice()}`, isPhone() ? 'Opens from your home screen' : 'Opens in its own window', 'installApp'],
         ['loop', newerVersion ? 'A new version is ready' : 'Check for an update', `Version ${APP_VERSION.slice(0, 7)} · device ${esc(S.dev)}`, 'updateApp', newerVersion ? '<i class="tag new">Update now</i>' : ''],
         ['text', 'Text size', (TEXT_SIZES.find(([v]) => v === textSize()) || [])[1], 'textSize'],
+        ['moon', 'Appearance', LOOKS.find(([k]) => k === lookSet())[1], 'look'],
         ['lock', 'Lock now', 'Ask for the code again before a change', 'lock']])}</div>
     <div>${setGroup('Company', [
       admin && ['tower', signedIn() ? 'Company name' : 'Company name and password', esc(S.company), 'settings'],

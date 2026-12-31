@@ -3,6 +3,7 @@
 // did; what is about to be shown is read once and each known emoji becomes its icon (text boxes, lists to choose from, messages
 // people typed and the PDFs keep theirs).
 const ICON = {
+  moon: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>',
   back: '<path d="M14.8 5 7.8 12l7 7"/>',
   text: '<path d="M3 18.5 8 6l5 12.5M4.7 14.5h6.6M14.5 18.5l3-7.5 3 7.5M15.6 16h3.8"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.6"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/>',
@@ -62,7 +63,7 @@ const ICON = {
   cal: '<rect x="4" y="5.5" width="16" height="14.5" rx="2.2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', print: '<path d="M7 9V4h10v5M7 16H4V9h16v7h-3M7 13.5h10V20H7z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.7M12 17.8v2.7M3.5 12h2.7M17.8 12h2.7M6 6l1.9 1.9M16.1 16.1 18 18M18 6l-1.9 1.9M7.9 16.1 6 18"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>', eyeoff: '<path d="M9.5 5.9A9.5 9.5 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.7M6.3 7.5A15.5 15.5 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9M4 4l16 16"/>',
-  new: '<path d="M12 3.5 14 9.5l6.5 2-6.5 2.2L12 20l-2-6.3-6.5-2.2L10 9.5z"/>', tick: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.5 2.5 5-5.3"/>', no: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>', stop: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>',
+  new: '<path d="M12 3.5 14 9.5l6.5 2-6.5 2.2L12 20l-2-6.3-6.5-2.2L10 9.5z"/>', tick: '<circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.3 2.5 2.5 5-5.3" pathLength="1"/>', no: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>', stop: '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>',
   brick: '<path d="M3.5 6h17v12h-17zM3.5 10h17M3.5 14h17M9 6v4M15 6v4M6.5 10v4M12 10v4M17.5 10v4M9 14v4M15 14v4"/>', tap: '<path d="M9 5h6M12 5v4M5 9h10a4 4 0 0 1 4 4v2h-4v-2H5zM17 18v1.5"/>', sofa: '<path d="M5.5 11V7h13v4M3.5 11.5h3v3h11v-3h3V18h-17zM6 18v2M18 18v2"/>', bolt: '<path d="M13 3 5.5 13.5H12L11 21l7.5-10.5H12z"/>', dish: '<path d="M4 6a12 12 0 0 0 13.5 13.5zM10.5 13 15 8.5M15 4.5A5 5 0 0 1 19.5 9M8 20h6"/>',
   face: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M9 9v1.4M15 9v1.4M12.3 9v3.4h-.9M9.2 15a4.2 4.2 0 0 0 5.6 0"/>', del: '<path d="M9 5.5h11v13H9L3.5 12zM12 9.7l4.6 4.6M16.6 9.7 12 14.3"/>',
   qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM20 14v.5M14 20v-.5"/>', more: '<path d="M5.5 12h.1M12 12h.1M18.5 12h.1"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
@@ -107,6 +108,7 @@ function askBox({ text, ok = 'Continue', cancel = 'Cancel', danger = false, valu
     if (choices) setTimeout(() => { $('.askbox-c', d).inert = false; }, HOLD_MS);
     $('[data-no]', d)?.addEventListener('click', () => d.close('no'));
     d.addEventListener('close', () => { const yes = d.returnValue === 'ok', v = typed && $('[name=v]', d).value; d.remove(); done(choices ? picked : typed ? (yes ? v : null) : yes || (d.returnValue === 'no' ? false : null)); });
+    if (danger && /^Delete/.test(ok)) holdButton($('[value=ok]', d));
     d.showModal(); lockOnTop();
     (typed ? $('[name=v]', d) : choices ? $('h2', d) : $('.askbox-b .btn:last-child', d)).focus();
     if (typed) $('[name=v]', d).select();

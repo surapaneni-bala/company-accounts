@@ -368,6 +368,10 @@ const payKey = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[^a
 const WAGE_BATCH = 'BW'; // saved together on the daily wages sheet: a day's wage, whatever the work is called
 const isWage = e => !e.worker && (String(e.batch || '').startsWith(`${WAGE_BATCH}-`) || WAGE_RE.test(e.reason || ''));
 const middle = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+// what such payments come to, worked out once for each group: every payment is held against the same few groups (31 Dec 2026: it was sorted
+// again for each one, two thirds of the time it took to draw a page with 3,000 payments)
+const usualOf = new WeakMap();
+const usualUsd = g => { if (!usualOf.has(g)) usualOf.set(g, middle(g.map(x => x.usd))); return usualOf.get(g); };
 function moneyHabits(past, rate) {
   const who = new Map(), why = new Map(), wage = [], add = (m, k, x) => { if (k) { if (!m.has(k)) m.set(k, []); m.get(k).push(x); } };
   past.forEach(p => {
@@ -388,7 +392,7 @@ function curDoubt(e, habits, rate) {
   // all day wages together speak first: they are many, so a few wrong ones cannot make wrong look ordinary
   const groups = [[isWage(e) ? habits.wage : null, 'wage'], [habits.why.get(payKey(e.reason)), 'why'], [habits.who.get(payKey(e.paidTo)), 'who']].filter(([g]) => g && g.length >= HABIT_MIN);
   for (const [g, by] of groups) {
-    const mid = middle(g.map(x => x.usd));
+    const mid = usualUsd(g);
     if (off(typed, mid) < FAR) return null; // ordinary for this reason or this person
     if (off(swapped, mid) > ORDINARY) continue;
     const same = g.filter(x => x.cur === other), usual = same.length * 2 > g.length ? middle(same.map(x => x.amount)) : null; // "usually" needs most of them

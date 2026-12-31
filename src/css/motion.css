@@ -1,0 +1,48 @@
+/* ---------- the small movements (motion.js, 31 Dec 2026) ---------- */
+/* the chosen one of a row lies on a plate that can glide; the plate is under the words of the whole row */
+.seg, .segs, #tabs .wrap, #side nav { isolation: isolate; }
+.seg button, .segs span, .seg-date, nav.tabs button, .side-i { position: relative; }
+.seg button.on, .segs input:checked + span, .seg-date.on, .side-i.on, nav.tabs button.on { background: none; box-shadow: none; }
+.seg button.on::before, .segs input:checked + span::before, .seg-date.on::before, .side-i.on::before, nav.tabs button.on::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; transform-origin: 0 0; background: var(--thumb); box-shadow: 0 1px 3px rgba(28,31,80,.14), 0 0 0 .5px rgba(28,31,80,.05); }
+.side-i.on::before { background: var(--brand-fill); box-shadow: none; } nav.tabs button.on::before { inset: 0 max(0px, calc(50% - 44px)); border-radius: 15px; background: var(--brand-soft); box-shadow: none; }
+.side-i { transition: color .16s; } .side-i.on svg { transition: color .16s; }
+.sw:active::after, .switch:active::after { scale: 1.12 .94; } .sw::after, .switch::after { transition: transform .28s var(--spring), scale .2s var(--ease); }
+
+.roll { display: inline-block; position: relative; clip-path: inset(0 -.04em); } .roll i, .roll b { display: block; font: inherit; } .roll i { position: absolute; inset: 0; }
+
+/* a tick is drawn, not just there */
+@media (prefers-reduced-motion: no-preference) {
+  .roll b { animation: roll-in .3s cubic-bezier(.3,1.2,.5,1) backwards; animation-delay: calc(var(--i) * 20ms); } @keyframes roll-in { from { transform: translateY(100%); } }
+  .roll i { animation: roll-out .3s cubic-bezier(.3,1.2,.5,1) both; animation-delay: calc(var(--i) * 20ms); } @keyframes roll-out { to { transform: translateY(-100%); } }
+  .toast.show .ic.ok path, .cost-row.linked .state.ok .ic path, .puller.done path { stroke-dasharray: 1; animation: draw .34s .12s cubic-bezier(.6,0,.3,1) backwards; } @keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } }
+  .handoff { animation: handoff .26s ease-out; } @keyframes handoff { from { opacity: 0; } }
+  .find-top .find-in { animation: unroll .36s cubic-bezier(.22,1,.36,1); } @keyframes unroll { from { clip-path: inset(0 calc(100% - 50px) 0 0 round 15px); } to { clip-path: inset(0 0 0 0 round 15px); } }
+  .find-top .find-in input { animation: handoff .3s .1s backwards; }
+  .skel::after { animation: skel 1.3s ease-in-out infinite; } @keyframes skel { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+  .puller.busy svg { animation: spin .8s linear infinite; }
+}
+
+/* the menu that grows out of a button */
+.menu { position: fixed; margin: 0; padding: 0; border: 0; width: max-content; min-width: 214px; max-width: min(330px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: var(--lift); } .menu::backdrop { background: rgba(10,12,30,.14); }
+.menu > div { padding: 6px; } .menu button { position: relative; display: flex; align-items: center; gap: 13px; width: 100%; min-height: 48px; padding: 9px 16px 9px 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.menu .ic { flex: none; width: 21px; height: 21px; margin: 0; color: var(--brand-2); } .menu b { display: block; font-size: var(--t-body); font-weight: 500; line-height: 1.25; } .menu small { display: block; margin-top: 1px; color: var(--muted); font-size: 13.5px; line-height: 1.3; }
+.menu button.red, .menu button.red .ic { color: var(--out); } .menu button:active { background: var(--fill); } .menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; } @media (hover: hover) { .menu button:hover { background: var(--fill); } }
+
+/* what is behind a payment slid to the left */
+.swipe { position: fixed; z-index: 4; overflow: hidden; } .swipe > div { display: flex; height: 100%; transform: translateX(100%); will-change: transform; }
+.swipe button { flex: 1 1 0; min-width: 0; display: grid; place-content: center; justify-items: center; gap: 5px; padding: 0 4px; border: 0; background: var(--brand-fill); color: #fff; font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; cursor: pointer; } .swipe .ic { width: 21px; height: 21px; margin: 0; } .swipe .ask { background: #565C8A; } .swipe .red { background: var(--out-fill); }
+.row.item { -webkit-touch-callout: none; }
+
+/* held down to delete: it fills from the left */
+.btn.hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .btn.hold span { position: relative; }
+.btn.hold::before { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.26); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s ease-out !important; } .btn.hold.held::before { transform: none; transition: transform .75s linear !important; }
+
+/* the shape of what is coming */
+.skel { position: relative; overflow: hidden; display: grid; gap: 22px; padding: 14px 2px 22px; } .skel > div { display: flex; align-items: center; gap: 14px; } .skel i { display: block; border-radius: 8px; background: var(--fill); } .skel > div > i { flex: none; width: 42px; height: 42px; border-radius: 13px; } .skel span { flex: 1; display: grid; gap: 9px; } .skel span i { height: 13px; width: 62%; } .skel span i + i { width: 38%; height: 11px; } .skel > div:nth-child(even) span i { width: 48%; }
+.skel::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--card) 72%, transparent) 50%, transparent 80%); transform: translateX(-100%); } .skel .sk-pic { width: 100%; height: min(58vh, 460px); border-radius: 18px; } .group .skel { padding: 16px; }
+
+/* pulled down to sync */
+html { overscroll-behavior-y: contain; } /* Chrome's own pull would load the whole app again */
+.puller { position: fixed; z-index: 3; top: env(safe-area-inset-top); left: 50%; display: flex; align-items: center; gap: 9px; height: 40px; color: var(--ink-2); font-size: var(--t-foot); font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -20px); } .puller.on { visibility: visible; }
+.puller svg { width: 25px; height: 25px; fill: none; stroke: var(--brand-2); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; } .puller circle { transform: rotate(-90deg); transform-origin: 50% 50%; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p, 0)); } .puller path { visibility: hidden; }
+.puller.go { color: var(--brand); } .puller.busy circle { stroke-dashoffset: .28; } .puller.done { color: var(--in); } .puller.done svg { stroke: var(--in); } .puller.done circle { stroke-dashoffset: 0; } .puller.done path { visibility: visible; }

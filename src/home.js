@@ -65,17 +65,16 @@ const quickActions = () => `<div class="qacts">${[['addExpense', 'out', 'Pay'], 
   .map(([act, icon, label], i) => `<button data-act="${act}"><span class="qa-i ${i ? '' : 'main'}">${ico(icon)}</span>${label}</button>`).join('')}</div>`;
 // one row that opens something: an icon, what it is, a quiet line
 const goRow = ([act, icon, title, sub], tone = '') => `<button class="row go" data-act="${act}"><span class="ntile ${tone}">${ico(icon)}</span><span class="main"><span class="t"><span class="tt">${title}</span></span>${sub ? `<span class="s">${sub}</span>` : ''}</span></button>`;
-function homeMore() {
+function homeMore(b = $('[data-act=homeMore]')) {
   const adv = openAdvances(), late = can('staff') ? dueList().filter(([, d]) => isDueSoon(d)).length : 0, banks = live(S.banks).length;
-  openSheet(`${head('More')}
-    <div class="card list inset">${[
-      can('money') && ['addBulk', 'list', 'Many payments at once', 'One line each, saved together'],
-      can('money') && ['addMove', 'swap', 'Move money', 'Cash into the bank, or out of it'],
-      can('money') && ['addExchange', 'loop', 'Change USD to SSP', 'The rate and what you got'],
-      can('staff') && ['regulars', 'cal', 'Regular payments', late ? `${late} due or late` : 'Rent, internet, licences'],
-      (adv.length || can('edit')) && ['advances', 'shop', 'Advances', adv.length ? `${sumText(adv)} still with suppliers` : 'Paid before the goods came'],
-      ['banks', 'bank', 'Company bank details', banks ? plural(banks, 'account') : 'For clients to pay into'],
-    ].filter(Boolean).map(r => goRow(r)).join('')}</div>`);
+  menuFrom(b, [
+    can('money') && ['addBulk', 'list', 'Many payments at once', 'One line each, saved together'],
+    can('money') && ['addMove', 'swap', 'Move money', 'Cash into the bank, or out of it'],
+    can('money') && ['addExchange', 'loop', 'Change USD to SSP', 'The rate and what you got'],
+    can('staff') && ['regulars', 'cal', 'Regular payments', late ? `${late} due or late` : 'Rent, internet, licences'],
+    (adv.length || can('edit')) && ['advances', 'shop', 'Advances', adv.length ? `${sumText(adv)} still with suppliers` : 'Paid before the goods came'],
+    ['banks', 'bank', 'Company bank details', banks ? plural(banks, 'account') : 'For clients to pay into'],
+  ].filter(Boolean), 'More');
 }
 // everything that needs someone, in one place: the three most pressing lines, the rest behind the bell
 const NEEDS_SHOWN = 3;

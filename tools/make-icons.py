@@ -12,6 +12,7 @@ LOGO = ROOT / 'private' / 'brand' / 'logo.png'
 LETTERHEAD = ROOT / 'private' / 'brand' / 'letterhead-original-logo.png'
 MARK_RIGHT = 0.293  # the B mark is the left part of the logo, before the words start (fraction of the width)
 INK, PAPER, GREEN = '#1B2232', '#F3EFE7', '#0E7C57'
+NIGHT_NAVY, NIGHT_ORANGE = (143, 152, 255), (245, 130, 53)
 
 def mark():
     logo = Image.open(LOGO).convert('RGBA')
@@ -41,12 +42,28 @@ def ledger_icon(size):
     d.rounded_rectangle([cx - 9 * s, cy - 32 * s, cx + 9 * s, cy + 32 * s], radius=9 * s, fill='white')
     return im.resize((size, size), Image.LANCZOS)
 
+# the logo at night (Settings, Appearance): the same two colours, only the navy lighter so that it can be read. No white in it,
+# and not all of it in orange (owner, 28 and 31 Dec 2026)
+def night_logo():
+    im = Image.open(OUT / 'logo-wide.png').convert('RGBA')
+    navy, orange = (43, 43, 124), (233, 90, 8)
+    way = [o - n for n, o in zip(navy, orange)]
+    length, px = sum(w * w for w in way), im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            *c, a = px[x, y]
+            t = max(0, min(1, sum((v - n) * w for v, n, w in zip(c, navy, way)) / length))  # 0 navy, 1 orange: soft edges stay soft
+            px[x, y] = tuple(round(n + (o - n) * t) for n, o in zip(NIGHT_NAVY, NIGHT_ORANGE)) + (a,)
+    im.save(OUT / 'logo-wide-dark.png', optimize=True)
+    print('wrote logo-wide-dark.png')
+
 m = mark() if LOGO.exists() else None
 if LOGO.exists():  # the whole logo (mark and words) for the app's headings and slips without a letterhead
     full = Image.open(LOGO).convert('RGBA')
     full = full.crop(full.getbbox())
     full.resize((round(full.width * 180 / full.height), 180), Image.LANCZOS).save(OUT / 'logo-wide.png', optimize=True)
     print('wrote logo-wide.png')
+    night_logo()
 if LETTERHEAD.exists():  # the letterhead's faint "B", cut to its ink (between the header and the address strip)
     lh = Image.open(LETTERHEAD).convert('RGB')
     band = lh.crop((0, int(lh.height * 0.18), lh.width, int(lh.height * 0.9)))

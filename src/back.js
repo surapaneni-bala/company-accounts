@@ -32,7 +32,7 @@ const taskOpenHere = () => tab === 'tasks' && !!taskView.id && !taskWide(); // o
 const asksNow = () => !!$('dialog[open]:not(#sheet)'); // a question, the code or the password: answered first
 const backSteps = () => (!S || mustSignIn() || locked() ? 0 : sheetSteps() + (taskOpenHere() ? 1 : 0) + trail.length);
 async function goBack() {
-  if (asksNow()) return void ($('.askbox[open]') && $('.askbox[open]').close('')); // as Esc does; the code stays
+  if (asksNow()) return void ($('.menu[open]') || $('.askbox[open]') || { close() {} }).close(''); // as Esc does; the code stays
   if (!backSteps()) return;
   if ($('#sheet').open) return sheetBack(); // what was typed is asked about
   if (taskOpenHere()) return goTasks();

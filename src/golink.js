@@ -28,7 +28,7 @@ async function goOpen(to) {
   if (!await mayLeave()) return;
   const [k, id = ''] = to.split(':'), had = goHas(k, id);
   if (!had) { // not on this phone yet: one look at the sheet, not longer than a few seconds
-    openSheet(`<div class="go-wait" id="goWait" role="status"><span class="spin"></span><p>Opening…</p></div>`);
+    openSheet(`<div class="go-wait" id="goWait">${skeleton(3)}</div>`);
     await Promise.race([pause(GO_WAIT_MS), (async () => { while (syncBusy) await pause(150); if (!goHas(k, id)) await syncNow(); })()]);
     if (!appReady()) return goAsk(to); // locked meanwhile: after the code
     if (!onSheet('#goWait')) return; // closed meanwhile

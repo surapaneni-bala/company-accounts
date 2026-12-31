@@ -1,0 +1,24 @@
+/* ---------- the dark look (owner, 31 Dec 2026): look.js sets data-look on the page ----------
+   Navy at night, not black and not the light page turned round: what lies on top is a little lighter than what is under it, the
+   colours for words are bright, and the same colours as a surface stay deep enough for white words. What stands for paper (a
+   signature, a photo of a slip, a code to scan, another company's logo) stays white. */
+:root[data-look=dark] {
+  color-scheme: dark;
+  --paper: #0E1020; --card: #191C2F; --field: #20243A; --fill: #282C45; --fill-2: #343957;
+  --ink: #F2F3FA; --ink-2: #CBCFE2; --muted: #A5ABC6; --faint: #868DAE; --line: #2A2E47; --edge: #464C6E;
+  --brand: #AEB4FF; --brand-2: #BEC3FF; --brand-soft: #272B52; --accent: #FF9A5C; --accent-soft: #3B2418;
+  --in: #5FD3A4; --in-soft: #15352B; --out: #FF9A89; --out-soft: #3E1F1C; --warn: #F2C063; --warn-soft: #372C14;
+  --focus: #8E9BFF;
+  --brand-fill: #4348B0; --brand-2-fill: #5358C6; --accent-fill: #CC4700; --in-fill: #0B7A55; --in-fill-2: #0E8A61; --out-fill: #C23A20; --warn-fill: #8A5300; --ink-fill: #3A3F66;
+  --side: #131629; --bar: rgba(25,28,47,.88); --veil: rgba(4,5,14,.66); --off: #565C7E; --toast: #2D3254; --rim: rgba(255,255,255,.09); --hot-ink: #FFB183; --thumb: #474D74; --hover: rgba(255,255,255,.06);
+  --shadow: 0 0 0 .5px rgba(255,255,255,.07), 0 1px 2px rgba(0,0,0,.3); --lift: 0 0 0 .5px rgba(255,255,255,.1), 0 22px 50px -16px rgba(0,0,0,.85);
+}
+@media (prefers-contrast: more) { :root[data-look=dark] { --muted: #CBCFE2; --faint: #A5ABC6; --line: #464C6E; --edge: #868DAE; } }
+[data-look=dark] ::selection { background: rgba(142,155,255,.35); }
+[data-look=dark] .purse { background: #2B2F78; box-shadow: 0 0 0 .5px rgba(255,255,255,.08); }
+/* our logo at night: orange, and a navy light enough to read (tools/make-icons.py) */
+[data-look=dark] :is(.co-logo, .wide-logo, body:not(.rail) .side-logo) { content: url(logo-wide-dark.png); }
+[data-look=dark] .doc-logo[src="logo-wide.png"] { content: url(logo-wide-dark.png); }
+[data-look=dark] .doc-logo:not([src="logo-wide.png"]) { width: fit-content; padding: 7px 10px; border-radius: 12px; background: #fff; } /* another company's own, black on nothing */
+[data-look=dark] .side-logo { mix-blend-mode: normal; }
+[data-look=dark] .qr-over { background: rgba(255,255,255,.95); color: #14172C; }

@@ -20,11 +20,11 @@ body.desk .find-btn { display: none; } /* the side bar has it */ body.desk .go-t
 
 /* a figure as large as its box allows: --n = its characters */
 .fig { display: block; font-size: clamp(19px, calc(100cqi / (var(--n, 8) * .6)), var(--fig, 44px)); font-weight: 700; letter-spacing: -.035em; line-height: 1.12; white-space: nowrap; }
-.fig small { margin-right: .14em; font-size: .56em; font-weight: 500; letter-spacing: 0; vertical-align: .3em; opacity: .7; }
+.fig small { margin-right: .14em; font-size: .56em; font-weight: 500; letter-spacing: 0; vertical-align: .3em; opacity: .78; }
 .fig.mask { padding: 0; border: 0; background: none; letter-spacing: .06em; cursor: pointer; text-align: left; font-size: 34px; }
 
 /* the balance */
-.purse { padding: 14px 20px 18px; border-radius: var(--r-lg); background: var(--brand); color: #fff; box-shadow: 0 18px 36px -24px rgba(28,31,80,.75); }
+.purse { padding: 14px 20px 18px; border-radius: var(--r-lg); background: var(--brand-fill); color: #fff; box-shadow: 0 18px 36px -24px rgba(28,31,80,.75); }
 .purse-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
 .purse h2 { margin: 0; font-size: var(--t-sub); font-weight: 500; letter-spacing: -.01em; color: rgba(255,255,255,.78); }
 .purse-eye { width: 44px; height: 44px; margin-right: -10px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: rgba(255,255,255,.85); cursor: pointer; } .purse-eye .ic { width: 22px; height: 22px; }
@@ -42,8 +42,8 @@ body.desk .find-btn { display: none; } /* the side bar has it */ body.desk .go-t
 .qacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 18px 0 0; }
 .qacts button { display: grid; justify-items: center; align-content: start; gap: 7px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 500; line-height: 1.2; color: var(--ink-2); cursor: pointer; }
 .qa-i { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 19px; background: var(--card); color: var(--brand); box-shadow: var(--shadow); transition: transform .2s var(--ease), background .15s; }
-.qa-i .ic { width: 25px; height: 25px; margin: 0; } .qa-i.main { background: var(--brand); color: #fff; } .qacts button:last-child .ic { stroke-width: 3; }
-@media (hover: hover) { .qacts button:hover .qa-i { background: var(--brand-soft); } .qacts button:hover .qa-i.main { background: var(--brand-2); } }
+.qa-i .ic { width: 25px; height: 25px; margin: 0; } .qa-i.main { background: var(--brand-fill); color: #fff; } .qacts button:last-child .ic { stroke-width: 3; }
+@media (hover: hover) { .qacts button:hover .qa-i { background: var(--brand-soft); } .qacts button:hover .qa-i.main { background: var(--brand-2-fill); } }
 
 /* rows that open something, and what needs someone */
 .list .row.go { align-items: center; padding-right: 36px; min-height: 60px; } .list .row.go { grid-template-columns: auto minmax(0, 1fr) auto; } .list .row.locked { padding-right: 16px; } .row.locked::after { display: none; }
@@ -93,7 +93,7 @@ h2.sec.quiet { font-size: var(--t-sub); font-weight: 500; color: var(--muted); l
 .proj { display: block; width: 100%; padding: 18px; border: 0; text-align: left; cursor: pointer; transition: transform .2s var(--ease), background .15s; }
 .pj-name { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.02em; line-height: 1.25; overflow-wrap: anywhere; }
 .pj-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; margin-top: 12px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; } .pj-top b { font-size: 21px; color: var(--ink); letter-spacing: -.02em; } .pj-top em { margin-left: auto; font-style: normal; font-weight: 600; color: var(--in); }
-.bar { height: 8px; margin: 7px 0 0; border-radius: 99px; background: var(--fill); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: inherit; background: var(--in); transform-origin: left; }
+.bar { height: 8px; margin: 7px 0 0; border-radius: 99px; background: var(--fill); overflow: hidden; } .bar i { display: block; height: 100%; border-radius: inherit; background: var(--in-fill); transform-origin: left; }
 .pj-lines { margin: 12px 0 0; } .pj-lines div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--t-sub); } .pj-lines div:last-child { padding-bottom: 0; }
 .pj-lines dt { color: var(--muted); } .pj-lines dd { margin: 0; text-align: right; } .pj-lines b { display: block; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; } .pj-lines div:last-child b { font-weight: 600; }
 .pj-general { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin-top: 12px; padding: 14px 18px; font-size: var(--t-sub); color: var(--muted); } .pj-general b { margin-left: auto; color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
@@ -109,7 +109,7 @@ details.more > summary::after { content: ""; width: 8px; height: 8px; margin: -4
 
 /* the payment forms: the money in one block, its amount the largest thing on the page */
 .money-in { margin: 0 0 18px; padding: 16px 16px 8px; border-radius: 20px; background: var(--field); } .money-in .fld { margin-bottom: 14px; } .money-in .fld:last-child { margin-bottom: 0; }
-.money-in .curseg span { background: var(--card); box-shadow: inset 0 0 0 1px var(--edge); } .money-in .curseg input:checked + span { background: var(--brand); box-shadow: none; }
+.money-in .curseg span { background: var(--card); box-shadow: inset 0 0 0 1px var(--edge); } .money-in .curseg input:checked + span { background: var(--brand-fill); box-shadow: none; }
 .money-in .amt-in { padding: 6px 16px; background: var(--card); } .money-in .amt-in input:not(#_) { font-size: clamp(30px, 10.5vw, 42px); font-weight: 700; background: none; width: 100%; } .money-in .fld > input { background: var(--card); }
 .cur-hint { margin: -4px 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted); } .cur-hint:empty { display: none; } .cur-hint b { color: var(--ink); }
 .use-last { min-height: 36px; margin: 2px 0; padding: 7px 13px; border: 0; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-size: 14px; font-weight: 600; cursor: pointer; }

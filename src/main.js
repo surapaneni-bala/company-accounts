@@ -30,7 +30,7 @@ const ACTIONS = {
   delRow: b => { const rows = $('.brows'); if (rows.children.length > 1) b.closest('.brow').remove(); else $$('input', b.closest('.brow')).forEach(i => (i.value = '')); updateBulk(rows.closest('form')); },
   hist: b => { histKind = b.dataset.k; histMonth = ''; render(); },
   histGo: b => { histKind = b.dataset.k; histMonth = histQuery = ''; tab = 'hist'; render(); scrollTo(0, 0); },
-  homeMore: () => homeMore(),
+  homeMore: b => homeMore(b),
   backup: () => doBackup(),
   restore: () => $('#restoreFile').click(),
   settings: async () => { if (await unlock('Enter the password to change settings.')) settingsForm(); },
@@ -186,7 +186,7 @@ const ACTIONS = {
   remakeInvoice: b => remakeInvoice(b.dataset.id),
   addLine: () => { $('.ilines').insertAdjacentHTML('beforeend', lineRow()); $('.iline:last-child input').focus(); },
   advances: () => advancesSheet(),
-  textSize: () => textSizeSheet(), tasks: () => goTasks(), tickTask: b => tickTask(b), linkTask: b => linkTaskSheet(b.dataset.id), pickTaskPay: b => linkTask(b.dataset.id, b.dataset.task), unlinkTask: b => unlinkTask(b.dataset.id), taskOfPay: b => taskOfPay(b.dataset.id), slipTask: b => slipTask(b), newTask: () => taskForm(), editTask: b => taskForm(needOf(b.dataset.id)), payTask: b => payTask(b.dataset.id), taskBack: b => taskBack(b.dataset.id),
+  textSize: () => textSizeSheet(), look: () => lookSheet(), tasks: () => goTasks(), tickTask: b => tickTask(b), linkTask: b => linkTaskSheet(b.dataset.id), pickTaskPay: b => linkTask(b.dataset.id, b.dataset.task), unlinkTask: b => unlinkTask(b.dataset.id), taskOfPay: b => taskOfPay(b.dataset.id), slipTask: b => slipTask(b), newTask: () => taskForm(), editTask: b => taskForm(needOf(b.dataset.id)), payTask: b => payTask(b.dataset.id), taskBack: b => taskBack(b.dataset.id),
   budgets: () => budgetsSheet(),
   ssp: () => sspSheet(),
   doubles: () => doublesSheet(),
@@ -346,6 +346,7 @@ document.addEventListener('change', e => {
   if (t.name === 'role' && t.form && t.form.dataset.form === 'user') { $('.sees', t.form).hidden = t.value !== 'manager'; $('.off-fld', t.form).hidden = t.value !== 'manager'; $('.cards-fld', t.form).hidden = t.value === 'admin'; }
   if (t.form && t.form.dataset.form === 'worker') refreshOld(t.form);
   if (t.name === 'kind' && t.form && t.form.dataset.form === 'doc') refreshDocKind(t.form);
+  if (t.name === 'look' && t.form && t.form.dataset.form === 'look') setLook(t.value, t.closest('label'));
   if (t.name === 'size' && t.form && t.form.dataset.form === 'textSize') { setTextSize(t.value); render(); }
   if (t.name === 'periods' && t.form && t.form.dataset.form === 'expense') refreshPeriods(t.form);
   if (t.form && t.form.dataset.form === 'invoice') refreshInvoice(t.form);

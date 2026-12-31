@@ -138,14 +138,14 @@ async function devicesSheet(byLink = false) {
   openSheet(`${head('Linked devices', '', 'Where you are signed in')}
     ${byLink === true ? '<p class="note">To sign in the computer in front of you, tap <b>Link a computer or iPad</b> and scan its code here. If someone sent you a code or a link, do not use it.</p>' : ''}
     ${isPhone() ? `<button class="btn primary" data-act="linkScan">${ico('qr')} Link a computer or iPad</button>` : `<p class="note">${ico('phone')} To sign in another computer, open Linked devices on your phone and scan the code that computer shows.</p>`}
-    <div class="group" id="devList"><div class="dev"><span class="spin" role="status" aria-label="Loading"></span></div></div>
+    <div class="group" id="devList">${skeleton(2)}</div>
     <p class="hint under">Lost one? Sign it out here, and ask an admin to give you a new password too.</p>
     ${isPhone() ? '<br>' + setGroup('', [['send', 'First time on that computer?', 'Send it the link. Opened there, it shows the code', 'sendLink']]) : ''}`);
   comeBack(devicesSheet);
   try { paintDevices(await callServer(S.link, { op: 'devices' })); }
   catch (e) { const l = $('#devList'); if (l) l.innerHTML = `<p class="dev muted">${e.offline ? 'No internet. The list shows when it is back.' : oldScript() ? `The list starts once the Google Sheet has script version ${LINK_SCRIPT}.` : esc(e.message)}</p>`; }
 }
-const paintDevices = res => { const l = $('#devList'); if (l) l.innerHTML = [...res.devices].sort((a, b) => b.here - a.here).map(devRow).join(''); };
+const paintDevices = res => { const l = $('#devList'); if (l) l.classList.toggle('handoff', !!$('.skel', l)), l.innerHTML = [...res.devices].sort((a, b) => b.here - a.here).map(devRow).join(''); };
 async function endDevice(b) {
   if (!await sure(`Sign out ${b.dataset.name}?\n\nThe company records leave it the next time it is online. It comes back with the password, or a new scan.`, 'Sign out', true)) return;
   try { paintDevices(await callServer(S.link, { op: 'endDevice', id: b.dataset.id })); toast('Signed out ✓'); } catch (e) { say(e.offline ? 'No internet.' : e.message); }
