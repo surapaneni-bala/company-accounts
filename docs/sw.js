@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the phone/computer so it opens with no internet.
 // The test copy is built with its own prefix (tools/build.js --test), so the two never delete each other's saved copy.
 const PREFIX = 'accounts-';
-const VERSION = '5f8d09c95e', CACHE = PREFIX + VERSION;
+const VERSION = '87cb41b50d', CACHE = PREFIX + VERSION;
 const REST = ['manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'logo-wide.png', 'logo-wide-dark.png', 'logo-sbb.png', 'watermark.png', 'cards.js'];
 // Straight from the internet, never a stored older copy.
 const fresh = f => fetch(new Request(f, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; });

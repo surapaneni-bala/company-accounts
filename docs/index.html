@@ -786,6 +786,8 @@ body.desk .quick { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflo
 .slip-got { display: grid; gap: 12px; padding: 14px; } .slip-got > p, .slip-got ul { margin: 0; font-size: var(--t-sub); color: var(--ink-2); } .slip-got ul { display: grid; gap: 6px; padding-left: 20px; } .slip-got li.warn { color: var(--warn); font-weight: 600; } .slip-got .fld { margin: 0; }
 .slip-top { display: flex; align-items: center; gap: 13px; } .slip-top > span:nth-child(2) { flex: 1; min-width: 0; } .slip-top small { display: block; overflow-wrap: anywhere; } .slip-top .link { flex: none; min-height: 44px; }
 .slip-dup { padding: 12px 14px; border-radius: 13px; background: var(--warn-soft); } .slip-dup p { margin: 0 0 10px; font-size: var(--t-sub); overflow-wrap: anywhere; } .slip-dup b { color: var(--warn); } .slip-btns { display: flex; flex-wrap: wrap; gap: 8px; } .slip-btns .btn { flex: 1 1 8em; width: auto; } .slip-btns .btn.ghost { background: var(--card); }
+/* History: the days out of sight are not laid out until they come near (31 Dec 2026: on a slow phone it opened in 0.9 s with 600 payments, now 0.25 s) */
+#main[data-tab=hist] .day + .list { content-visibility: auto; contain-intrinsic-size: auto calc(var(--n) * 72px); } body.desk #main[data-tab=hist] .day + .list { contain-intrinsic-size: auto calc(var(--n) * 54px); }
 
 /* ---------- notifications, conversations, what everyone did (owner, 23 Dec 2026: "like how high end apps get") ---------- */
 /* a title, its detail, the last line small: used by every row here */
@@ -1539,7 +1541,7 @@ html { overscroll-behavior-y: contain; } /* Chrome's own pull would load the who
 
 <script>
 'use strict';
-const APP_VERSION = '5f8d09c95e'; // filled in by tools/build.js
+const APP_VERSION = '87cb41b50d'; // filled in by tools/build.js
 const KEY = 'company-accounts-v1';
 const UNLOCK_MS = 5 * 60 * 1000;
 const BACKUP_NAG_DAYS = 7;
@@ -1819,8 +1821,24 @@ function whenField(at, editable) {
 }
 
 /* ---------- views ---------- */
+// how far down a page is, and in History which payment is at the top: the days out of sight have only a guessed height (home.css),
+// and a sync may have put new payments above it
+const PLACE_TOP = 140;
+function placeNow() {
+  const y = scrollY, below = x => x.getBoundingClientRect().bottom > PLACE_TOP;
+  const list = y > 0 && render.tab === 'hist' && $$('#main .day + .list').find(below), row = list && [...list.children].find(below);
+  return row && row.dataset.id ? { y, id: row.dataset.id, top: row.getBoundingClientRect().top } : { y };
+}
+function toPlace(p) {
+  scrollTo(0, p.y);
+  const main = $('#main'), row = p.id && $(`#main .row[data-id="${CSS.escape(p.id)}"]`), enters = main.classList.contains('enter');
+  if (!row) return;
+  main.classList.remove('enter'); // measured where it will stand, not where it comes in from
+  for (let i = 0; i < 2; i++) scrollTo(0, scrollY + row.getBoundingClientRect().top - p.top); // twice: coming near, the days get their true height
+  main.classList.toggle('enter', enters);
+}
 function render() {
-  const main = $('#main');
+  const main = $('#main'), place = placeNow();
   const ready = !!S;
   $('#hdr').hidden = $('#tabs').hidden = !ready;
   document.body.classList.toggle('desk', ready && !mustSignIn() && isDesk()); // the side bar only once the app itself is shown
@@ -1843,13 +1861,12 @@ function render() {
   $('#todayDate').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $$('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
   noteLaunch(); // which app file opened the app, a tapped notification (before drawing: the banners depend on it)
-  const y = tab === render.tab ? scrollY : 0; // redrawn after an edit: stay where you were
-  if (tab !== render.tab) noteTrail(render.tab, tab);
+  if (tab !== render.tab) noteTrail(render.tab, tab, place);
   if (render.tab === 'tasks') keepTasks();
   const figs = tab === render.tab ? figsIn(main) : [];
   main.innerHTML = { tasks: viewTasks, menu: viewMenu, home: viewHome, hist: viewHistory, proj: viewProjects, staff: viewStaff, sheet: viewSheet, stock: viewStock }[tab]();
   if (tab === 'tasks') tasksDrawn();
-  if (y) scrollTo(0, y);
+  if (tab === render.tab && place.y) toPlace(place); // redrawn after an edit: stay where you were
   rollFigs(main, figs);
   main.classList.toggle('enter', tab !== render.tab); // a new page comes in softly; the same page redrawn just changes
   if (tab === 'staff' || tab === 'stock') loadThumbs();
@@ -1940,7 +1957,7 @@ function itemRow(x, k, showDate, inProject) {
 function dayGroups(items, draw, of = x => x, sum) {
   const groups = new Map();
   items.forEach(x => { const d = of(x).at.slice(0, 10); (groups.get(d) || groups.set(d, []).get(d)).push(x); });
-  return [...groups].map(([d, xs]) => `<div class="day"><span>${fmtDay(d).replace(` ${today().slice(0, 4)}`, '')}</span>${sum ? `<span>${noBreak(sumText(xs.map(of)))}</span>` : ''}</div><div class="card list">${xs.map(draw).join('')}</div>`).join('');
+  return [...groups].map(([d, xs]) => `<div class="day"><span>${fmtDay(d).replace(` ${today().slice(0, 4)}`, '')}</span>${sum ? `<span>${noBreak(sumText(xs.map(of)))}</span>` : ''}</div><div class="card list" style="--n:${xs.length}">${xs.map(draw).join('')}</div>`).join('');
 }
 
 const histList = () => (histKind === 'E' ? accountsE() : live(S[COLL[histKind]]));
@@ -11770,12 +11787,12 @@ function chime() {
 // computer have a back of their own (a slide, a button, a key), which used to close the app: each step is a place in their history.
 const PAGE_NAME = { menu: 'Overview', home: 'Accounts', staff: 'Employees', hist: 'History', proj: 'Projects', sheet: 'Settings', stock: 'Warehouse', tasks: 'Tasks' };
 const ownBack = isIPad || /iPhone|iPod/.test(navigator.userAgent) || !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.mac);
-let trail = []; // the pages to go back to, the newest last: { t, y = how far down it was }
+let trail = []; // the pages to go back to, the newest last: { t, y, id, top = how far down it was (placeNow) }
 const rootPage = () => (can('staff') ? 'menu' : 'home');
 // called by render when another page is about to be drawn. A page that is on the way back already is not added a second time
-function noteTrail(from, to) {
+function noteTrail(from, to, place) {
   const at = trail.findIndex(p => p.t === to);
-  trail = to === rootPage() ? [] : at >= 0 ? trail.slice(0, at) : from ? [...trail, { t: from, y: scrollY }] : [{ t: rootPage(), y: 0 }];
+  trail = to === rootPage() ? [] : at >= 0 ? trail.slice(0, at) : from ? [...trail, { t: from, ...place }] : [{ t: rootPage(), y: 0 }];
 }
 let sheets = []; // the same for what is open on the page: the ones it was opened from, each with what draws it again (comeBack)
 const sheetKey = () => (($('#sheetIn h2') || {}).textContent || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); // one drawn again keeps its title
@@ -11801,12 +11818,13 @@ async function goBack() {
   if ($('#sheet').open) return sheetBack(); // what was typed is asked about
   if (taskOpenHere()) return goTasks();
   const p = trail[trail.length - 1];
-  tab = p.t; render(); scrollTo(0, p.y);
+  tab = p.t; render(); toPlace(p);
 }
 
 /* the back of Android and of a computer's browser: as many places in its history as there are steps */
 const BACK_ID = Math.random().toString(36).slice(2), BACK_MAX = 12;
 let places = 0, rewinding = null, backOff = false;
+if (!ownBack) history.scrollRestoration = 'manual'; // the place in a list is put back by goBack; the browser's own guess came after it and went to the top (31 Dec 2026)
 function noteSteps() {
   if (ownBack || backOff || noteSteps.soon) return;
   noteSteps.soon = setTimeout(() => {
